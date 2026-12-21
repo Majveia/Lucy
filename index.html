@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LUCY</title>
+<meta name="claude:search" content="LUCY, a playable universe about the first one who looked up">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:#000;transition:opacity 1.6s ease;z-index:50}
+#boot i{width:5px;height:5px;border-radius:50%;background:#ffe9c4;box-shadow:0 0 18px 4px #ffb65a88,0 0 70px 18px #ff9a3c33;animation:b 3.4s ease-in-out infinite}
+@keyframes b{0%,100%{transform:scale(.7);opacity:.45}50%{transform:scale(1.25);opacity:1}}
+#oops{position:fixed;inset:auto 0 12vh;text-align:center;font:400 15px/1.5 Georgia,serif;color:#cbbd9f;z-index:60;padding:0 24px}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="LUCY, an interactive universe"></canvas>
+<div id="boot"><i></i></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
