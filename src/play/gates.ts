@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Ctx, Gate, Realm, RealmId } from '../core/types';
 import { fxMaterial } from '../core/scene-kit';
 
-export const GATE_COLOR: Record<RealmId, THREE.ColorRepresentation> = { deep: 0x8fa8ff, nave: 0xb070ff, sea: 0x39b6ff, garden: 0x7dff9a, dunes: 0xffa23c, eye: 0xffe3b0, night: 0x9fc0ff, test: 0xffffff };
+export const GATE_COLOR: Record<RealmId, THREE.ColorRepresentation> = { deep: 0x8fa8ff, nave: 0xb070ff, sea: 0x39b6ff, garden: 0x7dff9a, dunes: 0xffa23c, eye: 0xffe3b0, night: 0x9fc0ff, between: 0xffffff, test: 0xffffff };
 
 /** Doors of light. The realm says where; this draws the ring and carries the rider through. */
 export class Gates {

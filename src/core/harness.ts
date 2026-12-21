@@ -13,6 +13,8 @@ export function installHarness(engine: Engine) {
   const api = {
     booted: false, engine, ctx, THREE,
     async load(id: RealmId) { await engine.enter(id); },
+    /** start a journey; keep calling run()/step() to live through it */
+    travel(id: RealmId, o?: any) { void engine.travel(id, o); },
     size(w: number, h: number) { engine.quality.dynamic = false; engine.quality.maxPixels = 1e9; engine.resize({ w, h, dpr: 1 }); },
     input: parseInput,
     async step(seconds: number, dt = 1 / 60) { const n = Math.round(seconds / dt); for (let i = 0; i < n; i++) { engine.tick(dt, false); if (i % 30 === 29) await nap(); } },

@@ -9,7 +9,7 @@ import type { CameraRig } from '../play/camera';
 import type { Input } from '../play/input';
 import type { Quality } from './quality';
 
-export type RealmId = 'night' | 'deep' | 'nave' | 'sea' | 'garden' | 'dunes' | 'eye' | 'test';
+export type RealmId = 'night' | 'deep' | 'nave' | 'sea' | 'garden' | 'dunes' | 'eye' | 'between' | 'test';
 /** the four realms that carry a song */
 export const SONGS = ['nave', 'sea', 'garden', 'dunes'] as const;
 export type SongId = (typeof SONGS)[number];
@@ -88,10 +88,25 @@ export abstract class Realm {
   introShot(): CineShot | null { return null; }
   /** camera move that frames the awakening; return null to stay in gameplay */
   awakenShot(): CineShot | null { return null; }
+  /** frees geometry, materials and every texture that is not shared; override (and call super) for render targets of your own */
   dispose(): void {
-    const kill = (o: THREE.Object3D) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const mt = m.material as any; if (Array.isArray(mt)) mt.forEach(x => x.dispose()); else mt?.dispose?.(); };
-    this.scene.traverse(kill); this.fx.traverse(kill);
+    const shared = new Set<any>(Object.values(this.ctx.U).map((u: any) => u.value)); const tex = (v: any) => { if (v?.isTexture && !shared.has(v)) v.dispose(); };
+    const mat = (m: any) => { if (!m) return; for (const k in m) tex(m[k]); if (m.uniforms) for (const k in m.uniforms) tex(m.uniforms[k]?.value); m.dispose(); };
+    const kill = (o: THREE.Object3D) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); (o as any).shadow?.dispose?.(); const mt = m.material as any; if (Array.isArray(mt)) mt.forEach(mat); else mat(mt); };
+    this.scene.traverse(kill); this.fx.traverse(kill); tex(this.scene.environment); tex(this.scene.background); for (const s of [this.volume, this.aerial]) if (s?.uniforms) for (const k in s.uniforms) tex(s.uniforms[k]?.value);
   }
+}
+
+/** The Between: the tunnel of light that carries the rider while the next world is being built. */
+export interface TransitRealm extends Realm {
+  /** called before every entry: where from, where to, in which colour */
+  route(from: RealmId | null, to: RealmId, color: THREE.Color): void;
+  /** 0..1, written by the engine: how far the destination is prepared (1 = it may open) */
+  ready: number;
+  /** true once the ride has lasted long enough, `ready` is 1 and the light at the end fills the view */
+  readonly done: boolean;
+  /** colour that floods the frame at the exit */
+  readonly exitColor: THREE.Color;
 }
 
 export interface CineState { pos: THREE.Vector3; target: THREE.Vector3; fov: number; roll: number; focus?: number; dof?: number }
