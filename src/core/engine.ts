@@ -11,6 +11,8 @@ import { Player } from '../play/player';
 import { CameraRig } from '../play/camera';
 import { Sparks } from '../play/sparks';
 import { Gates, GATE_COLOR } from '../play/gates';
+import { Fx } from '../play/fx';
+import { Others } from '../play/others';
 import { defaultLook, type Look } from './post-types';
 import { clamp, damp, smoother } from './math';
 import { stubAudio, stubRider, stubStory, stubUI } from './stubs';
@@ -19,7 +21,7 @@ import { stubAudio, stubRider, stubStory, stubUI } from './stubs';
 const REALMS = import.meta.glob('../realms/*/index.ts') as Record<string, () => Promise<any>>;
 
 export class Engine {
-  ctx!: Ctx; canvas: HTMLCanvasElement; r!: THREE.WebGLRenderer; pipeline!: Pipeline; quality!: Quality; sparks!: Sparks; gates!: Gates;
+  ctx!: Ctx; canvas: HTMLCanvasElement; r!: THREE.WebGLRenderer; pipeline!: Pipeline; quality!: Quality; sparks!: Sparks; gates!: Gates; fx!: Fx; others!: Others;
   private realms = new Map<RealmId, Realm>(); private building = new Map<RealmId, Promise<Realm>>(); realmTime = 0; private frameLook: Look = defaultLook(); private hit = 0; private last = 0; private running = false; private busy = false; private hold = false; private warmed = new Set<RealmId>(); private used: RealmId[] = []; private cssW = 0; private cssH = 0; private transV = 0; private transGoal = 0; private transRate = 1; fps = 60; gpuInfo = '';
   onError: (e: any) => void = e => console.error(e);
 
@@ -42,7 +44,7 @@ export class Engine {
     } as any as Ctx;
     ctx.input = new Input(this.canvas); ctx.audio = stubAudio(U); ctx.ui = stubUI(); ctx.story = stubStory(ctx); ctx.rider = stubRider(ctx); ctx.player = new Player(ctx); ctx.rig = new CameraRig(ctx);
     await bakeSharedTextures(r, U, ctx.base);
-    this.sparks = new Sparks(ctx); this.gates = new Gates(ctx);
+    this.sparks = new Sparks(ctx); this.gates = new Gates(ctx); this.fx = new Fx(ctx); this.others = new Others(ctx);
     this.resize(); addEventListener('resize', () => this.resize());
     this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.running = false; this.onError(new Error('The graphics context was lost. Reload to continue.')); });
     return ctx;
@@ -82,9 +84,9 @@ export class Engine {
   async enter(id: RealmId) {
     const { ctx } = this; this.hold = !!ctx.realm && this.transV > 0.99; try {
       const realm = await this.prepare(id); const prev = ctx.realm;
-      if (prev && prev !== realm) { prev.exit(); prev.scene.remove(ctx.rider.object); prev.fx.remove(ctx.rider.fx); this.sparks.detach(); this.gates.detach(); }
+      if (prev && prev !== realm) { prev.exit(); prev.scene.remove(ctx.rider.object); prev.fx.remove(ctx.rider.fx); this.sparks.detach(); this.gates.detach(); this.fx.detach(); this.others.detach(); }
       ctx.realm = realm; this.realmTime = 0; const c = ctx.camera; c.near = realm.near; c.far = realm.far; c.updateProjectionMatrix(); this.used = this.used.filter(x => x !== id); this.used.push(id); this.evict();
-      realm.scene.add(ctx.rider.object); realm.fx.add(ctx.rider.fx); this.sparks.attach(realm); this.gates.attach(realm);
+      realm.scene.add(ctx.rider.object); realm.fx.add(ctx.rider.fx); this.sparks.attach(realm); this.gates.attach(realm); this.fx.attach(realm); this.others.attach(realm);
       const s = realm.spawn; ctx.rig.yaw = s.yaw; ctx.rig.pitch = s.pitch; ctx.rig.axes(); ctx.player.teleport(s.position, s.yaw, s.speed, s.pitch); realm.enter(); ctx.rider.attach(realm); ctx.rider.teleport(); ctx.rig.snap(); if (id !== 'between') ctx.audio.setRealm(id);
       ctx.camera.updateMatrixWorld(); realm.update(0, 0); await this.pipeline.warm({ scene: realm.scene, fx: realm.fx, camera: ctx.camera, volume: realm.volume, aerial: realm.aerial }); this.pipeline.resetHistory();
       if (id !== 'between') { ctx.events.emit('realm', { id }); ctx.story.onRealmReady(realm); if (!ctx.shot && this.has('between')) setTimeout(() => { this.build('between').catch(e => console.error(e)); }, 2500); }
@@ -116,7 +118,7 @@ export class Engine {
     ctx.time += g; U.uTime.value += g; U.uDt.value = g; ctx.input.begin(dt); ctx.story.update(dt);
     const t = this.transGoal; this.transV += (t > this.transV ? 1 : -1) * Math.min(Math.abs(t - this.transV), dt * this.transRate); const tv = this.pipeline.transition.uTrans.value; tv.x = t > 0.5 ? smoother(0, 1, this.transV) : this.transV * this.transV * (3 - 2 * this.transV); tv.y = t; for (let i = this.waits.length - 1; i >= 0; i--) if (this.waits[i].f()) { const w = this.waits.splice(i, 1)[0]; w.r(); }
     if (realm) {
-      ctx.rig.look(dt); ctx.player.update(g); ctx.rig.update(dt); U.uAwaken.value = realm.awaken; this.realmTime += g; realm.update(g, this.realmTime); ctx.rider.update(g); this.sparks.update(g); this.gates.update(g);
+      ctx.rig.look(dt); ctx.player.update(g); ctx.rig.update(dt); U.uAwaken.value = realm.awaken; this.realmTime += g; realm.update(g, this.realmTime); ctx.rider.update(g); this.sparks.update(g); this.gates.update(g); this.fx.update(g); this.others.update(g);
     }
     ctx.audio.update(dt); ctx.ui.update(dt); U.uBeat.value.copy(ctx.audio.beat); U.uSpectrum.value.copy(ctx.audio.spectrum);
     if (render && realm && !this.hold) { this.pipeline.render({ scene: realm.scene, fx: realm.fx, camera: ctx.camera, volume: realm.volume, aerial: realm.aerial, look: this.look(realm), dt: Math.max(g, 1e-4), cut: ctx.rig.cut }); ctx.rig.cut = false; }
