@@ -24,7 +24,7 @@ void main(){
   for(int s=0;s<SLICES;s++){
     float phi=(float(s)+bn.x)*L_PI/float(SLICES); vec2 om=vec2(cos(phi),sin(phi));
     vec3 dirV=vec3(om,0.0); vec3 orth=dirV-V*dot(dirV,V); vec3 axis=normalize(cross(dirV,V)); vec3 pn=N-axis*dot(N,axis); float pl=length(pn)+1e-5;
-    float n=sign(dot(orth,pn))*acos(clamp(dot(pn,V)/pl,-1.0,1.0)); uint occ=0u;
+    /* signed so that a flat, tilted plane never occludes itself */ float n=-sign(dot(orth,pn))*acos(clamp(dot(pn,V)/pl,-1.0,1.0)); uint occ=0u;
     for(int side=0;side<2;side++){ float sd=side==0?-1.0:1.0;
       for(int j=0;j<STEPS;j++){
         float t=(float(j)+bn.y)/float(STEPS); t=t*t; vec2 off=om*sd*(1.0+t*rpx); vec2 suv=vUv+off/hr; if(suv.x<0.0||suv.y<0.0||suv.x>1.0||suv.y>1.0) break;

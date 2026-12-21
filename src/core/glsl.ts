@@ -90,6 +90,8 @@ uniform vec3  uPlayerVel;   // rider velocity, m/s
 uniform vec4  uPulse[4];    // song pulses: xyz origin, w birth time (uTime units, <0 = idle)
 uniform float uFlow;        // 0..1 flow state
 uniform float uAwaken;      // 0..1 awakening of the current realm
+uniform vec4  uRiderLight;  // rgb radiance of the light the rider carries, w range m
+uniform vec4  uWind;        // xyz m/s, w gustiness
 uniform vec4  uBeat;        // x kick envelope, y snare/clap env, z bar phase 0..1, w beat phase 0..1
 uniform vec4  uSpectrum;    // bass, low-mid, high-mid, treble energies 0..1
 uniform vec3  uSunDir;      // towards the sun/moon/key light
@@ -153,6 +155,8 @@ export const PULSE = /* glsl */ `
 #define LUCY_PULSE
 /* returns intensity of expanding song rings at world position p. speed m/s, width m */
 float l_pulse(vec3 p, float speed, float width){ float s=0.0; for(int i=0;i<4;i++){ float age=uTime-uPulse[i].w; if(uPulse[i].w<0.0||age<0.0||age>6.0) continue; float r=length(p-uPulse[i].xyz); float d=(r-age*speed)/(width*(1.0+age)); s+=exp(-d*d)*exp(-age*0.9)*smoothstep(0.0,0.08,age); } return s; }
+/* irradiance of the rider's own light on a surface (hand written materials only; three.js materials get it from a real PointLight) */
+vec3 l_riderGlow(vec3 p, vec3 n){ vec3 d=uPlayer+vec3(0.0,1.1,0.0)-p; float r2=dot(d,d); float w=clamp(1.0-r2/(uRiderLight.w*uRiderLight.w),0.0,1.0); return uRiderLight.rgb*(w*w/(r2+0.6))*(0.35+0.65*max(dot(n,d)/sqrt(r2+1e-4),0.0)); }
 #endif
 `;
 

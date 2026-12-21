@@ -41,7 +41,9 @@ export interface View {
 /** A ribbon of collectable lights. Points are world positions of a Catmull-Rom spline. */
 export interface SparkPath { points: THREE.Vector3[]; count: number; closed?: boolean; color?: THREE.ColorRepresentation }
 
-export interface Gate { to: RealmId; position: THREE.Vector3; normal: THREE.Vector3; radius: number }
+/** A door. `open` (default always) can hide it until the realm has awakened: `open: () => this.awaken > 0.95`.
+ *  `style: 'bare'` when the realm draws its own door and only wants the crossing logic. */
+export interface Gate { to: RealmId; position: THREE.Vector3; normal: THREE.Vector3; radius: number; open?: () => boolean; style?: 'ring' | 'bare' }
 
 /**
  * One world. Subclass it, build into `scene` (opaque, G-buffer lit) and `fx`

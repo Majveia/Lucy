@@ -12,6 +12,10 @@ export function createSharedUniforms() {
     uPlayer: { value: new THREE.Vector3() }, uPlayerVel: { value: new THREE.Vector3() },
     uPulse: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, -1)) },
     uFlow: { value: 0 }, uAwaken: { value: 0 },
+    /** light the rider carries: linear rgb * intensity, range in metres */
+    uRiderLight: { value: new THREE.Vector4(1.0, 0.62, 0.30, 16).multiplyScalar(1) },
+    /** xyz direction * speed (m/s), w gustiness 0..1. Realms set it; cloth, grass, sand and spray obey */
+    uWind: { value: new THREE.Vector4(1.5, 0, 0.6, 0.4) },
     uBeat: { value: new THREE.Vector4() }, uSpectrum: { value: new THREE.Vector4() },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
     tBlue: { value: null as THREE.Texture | null },
