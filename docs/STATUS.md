@@ -20,20 +20,20 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 | score and sound | audio | landed; to raise: mixer and limiter, codec delay in the bank, nobody has heard it yet |
 | controls, camera, interface | flow-ui | landed; to raise: player and camera rewrite, critic |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | playable, song and way home tested; to raise: architecture reads too dark, critic |
+| The Nave | nave | playable; architecture and light rebuilt; awakening and shards being finished; then independent critic |
 | The Mirror Sea | sea | playable, song and way home tested (docs/notes/sea.md); to raise: independent critic |
-| The Garden | garden | playable, song and way home tested (docs/notes/garden.md); being tuned |
-| The Dust | dunes | playable, song and way home tested; figures, wind and awakening being finished |
-| Inside the Eye | eye | being built |
-| sparks, doors, tunnel, light effects | threads | being built |
+| The Garden | garden | playable at 2.7 M triangles (docs/notes/garden.md); awakening being finished; then independent critic |
+| The Dust | dunes | playable; spray near the camera and awakening being finished; then independent critic |
+| Inside the Eye | eye | first version in the tree (entrance ring works); all five movements being landed; not yet in the preview |
+| sparks, doors, tunnel, light effects | threads | tunnel, doors and sparks work and are in the preview; the rider's own effects being finished |
 
 ## After the waves
 Independent critics per world and for the whole journey, integration test of the full arc on desktop, touch and gamepad, performance, README (credits, controls, honest notes on techniques, ElevenLabs free-tier licence and attribution), production build, private artifact for the user (then declare `downloads`, `ui`, `room`), PR text.
 
 ## Tests worth repeating
-- `tools/check/journey.mjs <base url of a production build> sea,nave,garden,dunes`: goes to each world, touches the heart, waits for the song to wake, checks that the last door leads home. In software rendering run one or two worlds per process and allow several minutes.
+- `tools/check/journey.mjs <base url of a production build> sea,nave,garden,dunes`: goes to each world, touches the heart, waits for the song to wake, checks that the last door leads home. Start with `deep,<world>` to take the visitor's way through the tunnel. In software rendering allow several minutes per world.
 - `tools/check/doors.js`: `node tools/shot.mjs deep --with rider --t 0.05 --size 96x54 --acc 1 --out x.png --eval "$(cat tools/check/doors.js)"` flies through every door of a world from both sides.
 
 ## Preview page
-- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the opening film, First Night, the Deep and the four song worlds (22 December, 15:30 UTC). Inside the Eye and the tunnel are not in it. Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night [more finished worlds]`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
+- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the opening film, First Night, the Deep and the four song worlds and the tunnel between them (22 December, 20:31 UTC). Inside the Eye is not in it yet: leave `eye` out of the build until the climax has landed. Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night [more finished worlds]`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
 - `src/core/stats.ts`: frame rate, resolution and GPU in the lower left corner of previews (key left of 1), because this container has no GPU.
