@@ -14,7 +14,7 @@ const q = new THREE.Vector3(), T = new THREE.Vector3(), col = new THREE.Color(),
 
 /** Strings of light. Follow them and the scale climbs; every path is a melody and a guide line. */
 export class Sparks {
-  chain = 0; total = 0; collected = 0;
+  chain = 0; total = 0; collected = 0; private hush = false;
   private realm: Realm | null = null; private objs: THREE.Mesh[] = []; private pos: THREE.Vector3[] = []; private path: number[] = []; private along: number[] = []; private left: number[] = []; private taken: Float32Array = new Float32Array(0); private cell = new Map<number, number[]>(); private stash = new Map<string, Float32Array>(); private chainT = 0;
   private data: Float32Array = new Float32Array(0); private state: THREE.DataTexture | null = null; private pl = Array.from({ length: PLUCKS }, () => new THREE.Vector4(0, -100, 0, -1)); private plI = 0; private plT = -1; private tail: THREE.InstancedBufferGeometry | null = null; private tailI = 0; private halo: THREE.Object3D | null = null; private look = 0;
   private uni = { uPl: { value: this.pl }, tS: { value: null as THREE.Texture | null }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uFw: { value: new THREE.Vector3(0, 0, -1) }, uHalo: { value: new THREE.Vector3() } };
@@ -75,6 +75,9 @@ export class Sparks {
   detach() { for (const o of this.objs) { o.parent?.remove(o); o.geometry.dispose(); (o.material as THREE.Material).dispose(); } this.objs.length = 0; this.state?.dispose(); this.state = null; this.uni.tS.value = null; this.tail = null; this.pos = []; this.path = []; this.along = []; this.left = []; this.cell.clear(); this.realm = null; this.halo = null; }
   private at(i: number) { return ((i >> 8) * 2 * 256 + (i & 255)) * 4; }
   update(dt: number) {
+    /* while a world wakes, nothing draws lines across the picture */
+    const rite = !!(this.ctx.story as any)?.rite; if (rite !== this.hush) { this.hush = rite; for (const o of this.objs) o.visible = !rite; }
+   
     if (!this.realm || !this.objs.length) return; const p = this.ctx.player, u = this.uni; this.chainT -= dt; if (this.chainT <= 0) this.chain = 0;
     u.uUp.value.copy(p.up); u.uFw.value.copy(p.fwd); if (!this.halo && this.look++ % 40 === 0) this.halo = this.realm.scene.getObjectByName('riderHalo') ?? null; const h = this.halo; if (h) u.uHalo.value.setFromMatrixPosition(h.matrixWorld); else u.uHalo.value.copy(p.body).addScaledVector(p.up, 1.62).addScaledVector(p.fwd, -0.2);
     const n = Math.max(1, Math.ceil((p.speed * dt) / 3)), R = 2.7 + Math.min(p.speed * 0.022, 2.6), R2 = R * R, t = this.taken;
