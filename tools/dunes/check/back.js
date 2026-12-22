@@ -1,0 +1,5 @@
+// node tools/shot.mjs dunes --with rider,story --size 640x360 --acc 3 --out shots/dunes/back.png --eval "$(cat tools/dunes/check/back.js)"
+// Throws the world away and builds it again, three times, as somebody who has already woken it: the night must be there, and nothing may leak.
+const E = L.engine, S = ctx.story, out = []; const say = k => out.push(`${k}: awaken=${ctx.realm.awaken} night=${ctx.realm.uNight?.value} gates ${ctx.realm.gates.map(g => g.to + ':' + (g.open ? g.open() : true))} textures ${E.r.info.memory.textures} geometries ${E.r.info.memory.geometries} gl ${E.r.getContext().getError()}`);
+say('asleep'); S.awakened.add('dunes'); for (let i = 0; i < 3; i++) { await E.enter('between').catch(() => E.enter('deep')); const r = E.realms.get('dunes'); E.realms.delete('dunes'); E.warmed.delete('dunes'); if (r.volume) E.pipeline.forgetVolume(r.volume); r.dispose(); const t = performance.now(); await E.enter('dunes'); await L.run(0.1, 1 / 30); say(`built again ${i + 1} in ${(performance.now() - t).toFixed(0)} ms, new ${ctx.realm !== r}`); }
+console.warn('BACK\n' + out.join('\n')); L.size(640, 360);

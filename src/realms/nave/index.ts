@@ -5,20 +5,18 @@ import { EnvBaker } from '../../core/scene-kit';
 import { keyShot } from '../../play/camera';
 import { clamp, lerp, smooth } from '../../core/math';
 import { assembleSteps, type Module } from './gen/build';
-import { AIS, AX, BAY, DAIS, HALOS, HEART, HW, LEDGE, NB, RAMPS, ROSE, SUN_A_ELEV, VLT, XT, ZC, ZE, ZW, ZX0, ZX1, crossZ, daisY, pierZ, rampY, sunA, sunB } from './gen/plan';
-import { NAVE_LIB, VOLUME, loadLight, naveUniforms, type Tex } from './light';
+import { AIS, AX, BAY, DAIS, HALOS, HEART, HW, LEDGE, NB, RAMPS, ROSE, SUN_A_ELEV, VLT, XT, ZC, ZE, ZW, ZX0, ZX1, crossZ, daisY, pierZ, rampAt, sunA, sunB } from './gen/plan';
+import { NAVE_LIB, Probes, VOLUME, loadLight, naveUniforms, type Tex } from './light';
 import { Stone } from './stone';
 import { Floor } from './floor';
 import { buildGlass, buildSky } from './glass';
-import { Life } from './life';
+import { DOOR, Life } from './life';
 
-/** how much of each baked set the eye is given: cold windows, candles, columns, ribs, rose */
-const GAIN = [4.5, 1.7, 1, 1, 4];
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z); const ZM = (ZX0 + ZX1) / 2; const ss = (a: number, b: number, x: number) => smooth(a, b, x);
 
 /** THE NAVE: stone that was stacked to hold the light, and that wants to dance. */
 export default class Nave extends Realm {
-  readonly id = 'nave' as const; private U = naveUniforms(); private stone!: Stone; private floor!: Floor; private life!: Life; private tex!: Tex; private glass!: THREE.Mesh; private sky!: THREE.Object3D; private env!: EnvBaker; private envK = -1; private sunL!: THREE.DirectionalLight; private coldL!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private hit: GroundHit = { y: 0, n: new THREE.Vector3(0, 1, 0), kind: 'stone' }; private lastBeat = 0; private nBeat = 0; private lastBar = 0; private spin = new THREE.Vector4(); private frame = -1; private fired = 0; private mirCam = new THREE.PerspectiveCamera(); private m4 = new THREE.Matrix4(); private own: { dispose(): void }[] = [];
+  readonly id = 'nave' as const; private U = naveUniforms(); private stone!: Stone; private floor!: Floor; private life!: Life; private tex!: Tex; private glass!: THREE.Mesh; private sky!: THREE.Object3D; private env!: EnvBaker; private envK = -1; private sunL!: THREE.DirectionalLight; private coldL!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private probeL!: THREE.DirectionalLight; private probes = new Probes(); private pw = new Float32Array(5); private hit: GroundHit = { y: 0, n: new THREE.Vector3(0, 1, 0), kind: 'stone' }; private lastBeat = 0; private nBeat = 0; private lastBar = 0; private spin = new THREE.Vector4(); private frame = -1; private fired = 0; private mirCam = new THREE.PerspectiveCamera(); private m4 = new THREE.Matrix4(); private own: { dispose(): void }[] = [];
   beats_ = 0; dropAt = 0.4;
   beats: { id: string; position: THREE.Vector3; radius: number }[] = [];
 
@@ -26,27 +24,27 @@ export default class Nave extends Realm {
     const { ctx } = this, U = ctx.U; this.near = 0.12; this.far = 900;
     this.look = defaultLook({ exposure: 1.0, contrast: 1.04, saturation: 1.1, bloom: 0.13, bloomScatter: 0.76, halation: 0.32, ao: 1, aoRadius: 1.4, gi: 0.35, ssr: 0, vignette: 0.26, grain: 0.022, aberration: 0.3, sharpen: 0.4, motionBlur: 0.5 });
     this.physics = { gravity: 15, cruise: 24, surge: 62, hover: 0.65, center: V(0, 0, (ZW + ZE) / 2), radius: 140, ceiling: 54 }; this.spawn = { position: V(0, 0.7, 2), yaw: 0, pitch: 0.02, speed: 10 }; U.uWind.value.set(0, 0, 0.7, 0.25);
-    this.stone = new Stone(ctx, this.U); const it = assembleSteps([0, 1, 2]); let mods: Module[] = [], atlasH = 0; for (;;) { const r = it.next(); if (r.done) { mods = r.value.mods; atlasH = r.value.atlasH; break; } await ctx.breathe(); }
+    this.stone = new Stone(ctx, this.U); const it = assembleSteps([0, 1, 2]); let mods: Module[] = [], atlasH = 0, key = 0; for (;;) { const r = it.next(); if (r.done) { mods = r.value.mods; atlasH = r.value.atlasH; key = r.value.key; break; } await ctx.breathe(); }
     for (const m of mods) { this.stone.add(m); await ctx.breathe(); }
-    this.tex = await loadLight(ctx, { w: 2048, h: atlasH }); const n = this.U; n.tGlass.value = this.tex.glass.texture; n.tRose.value = this.tex.rose; n.tLm.value = this.tex.lm.texture; n.tLd.value = this.tex.ld.texture; n.uLmK.value = this.tex.k.map((v, i) => v * GAIN[i]); n.uLmSize.value.set(2048, atlasH); this.own.push(this.tex.glass, this.tex.lm, this.tex.ld, (this.tex as any).roseRT);
-    this.floor = new Floor(ctx, n); const fm = mods.find(m => m.name === 'floor')!, fc = fm.charts.list[0]; this.floor.lm.value.set(fm.inst[0].lx + fc.x, fm.inst[0].ly + fc.y); this.glass = buildGlass(ctx, n); this.sky = buildSky(ctx, n); this.scene.add(this.stone.group, this.stone.mirrorGroup, this.floor.mesh, this.glass, this.sky); this.floor.mirror.hide = [this.stone.group, this.floor.mesh]; await ctx.breathe();
+    this.tex = await loadLight(ctx, { w: 2048, h: atlasH, key }); const n = this.U; n.tGlass.value = this.tex.glass.texture; n.tRose.value = this.tex.rose; n.tLm.value = this.tex.lm.texture; n.tLd.value = this.tex.ld.texture; n.uLmK.value = this.tex.k; n.uLmSize.value.set(2048, atlasH); this.own.push(this.tex.glass, this.tex.lm, this.tex.ld, (this.tex as any).roseRT);
+    await this.probes.load(ctx, this.tex.ok); this.floor = new Floor(ctx, n); const fm = mods.find(m => m.name === 'floor')!, fc = fm.charts.list[0]; this.floor.lm.value.set(fm.inst[0].lx + fc.x, fm.inst[0].ly + fc.y); this.glass = buildGlass(ctx, n); this.sky = buildSky(ctx, n); this.scene.add(this.stone.group, this.stone.mirrorGroup, this.floor.mesh, this.glass, this.sky); this.floor.mirror.hide = [this.stone.group, this.floor.mesh]; await ctx.breathe();
     this.life = new Life(ctx, n, mods); await this.life.build(this.scene, this.fx, this.floor.mirror); await ctx.breathe();
     // light for everything that is not of stone
-    this.sunL = new THREE.DirectionalLight(0xffc070, 1); this.sunL.position.set(...(sunA as [number, number, number])).multiplyScalar(50); this.coldL = new THREE.DirectionalLight(0x5a6cff, 1); this.coldL.position.set(...(sunB as [number, number, number])).multiplyScalar(50); this.hemi = new THREE.HemisphereLight(0x2c3870, 0xff8a3a, 0.4); for (const l of [this.sunL, this.coldL]) { this.scene.add(l, l.target); } this.scene.add(this.hemi);
+    this.sunL = new THREE.DirectionalLight(0xffc070, 1); this.sunL.position.set(...(sunA as [number, number, number])).multiplyScalar(50); this.coldL = new THREE.DirectionalLight(0x5a6cff, 1); this.coldL.position.set(...(sunB as [number, number, number])).multiplyScalar(50); this.hemi = new THREE.HemisphereLight(0x2c3870, 0xff8a3a, 0.4); this.probeL = new THREE.DirectionalLight(0xffffff, 0); for (const l of [this.sunL, this.coldL, this.probeL]) { this.scene.add(l, l.target); } this.scene.add(this.hemi);
     this.env = new EnvBaker(ctx.renderer, U, NAVE_LIB + 'vec3 env(vec3 d){ vec3 p=vec3(0.0,3.0,-60.0); vec3 c=n_refl(p,d,0.12); float k=clamp(1.0-uKb.w,0.0,1.0); c+=mix(vec3(0.010,0.012,0.022),vec3(0.05,0.028,0.012),smoothstep(0.35,-0.05,abs(d.y)))*(0.35+0.65*k); float b=smoothstep(0.10,0.0,abs(d.y+0.03))*smoothstep(0.1,0.5,abs(d.x)); c+=vec3(1.0,0.45,0.13)*b*0.55*uKa.x; float col=smoothstep(0.985,1.0,cos(atan(d.x,-d.z)*22.0))*smoothstep(-0.05,0.02,d.y); c+=uColC*col*uKa.w*0.8; return c; }', n as any);
     if (ctx.story?.awakened?.has('nave')) this.awaken = 1; this.apply(0, 0); this.bakeEnv();
     const S = (a: number[][], count: number, color?: number) => ({ points: a.map(p => V(p[0], p[1], p[2])), count, color });
-    this.paths = [S([[-4.2, 1.4, -34], [-5.6, 1.6, -46], [-5.2, 5.2, -58], [-8.5, 15, -70], [-10.6, 27.4, -84], [-10.8, 27.4, -106], [-10.6, 27.6, -124], [-5, 30, -138], [6, 28, -150], [10.6, 27.4, -158], [10.8, 27.4, -176], [6, 16, -186], [0, 6.5, -194]], 72, 0xffc46a), S([[5.6, 1.4, -40], [5.6, 1.4, -76], [5.4, 5.6, -92], [3, 7, -104], [0, 3, -118], [-9, 2, -132], [-20, 3, -139.5], [-27, 9, -139.5]], 40, 0xff9a4a), S([[17.2, 1.4, -20], [20.5, 1.8, -32], [23.6, 4.4, -44], [20.5, 1.8, -56], [17, 1.3, -70], [21, 2.0, -86], [23.8, 5, -98], [19, 1.4, -112]], 44, 0x86a0ff)];
-    this.gates = [{ to: 'deep', position: V(0, 4.4, 11.5), normal: V(0, 0, -1), radius: 3.6 }, { to: 'deep', position: V(0, 7.2, -183), normal: V(0, 0, 1), radius: 4.2, open: () => this.awaken > 0.95 }];
+    this.paths = [S([[-4.2, 1.4, -34], [-5.6, 1.6, -46], [-5.2, 5.2, -58], [-8.5, 15, -70], [-10.6, 27.4, -84], [-10.8, 27.4, -106], [-10.6, 27.6, -124], [-5, 30, -138], [6, 28, -150], [10.6, 27.4, -158], [10.8, 27.4, -176], [6, 16, -186], [0, 6.5, -194]], 72, 0xffc46a), S([[-15, 1.5, -66], [-20.5, 1.8, -78], [-23.6, 4.8, -89], [-20.5, 1.8, -100], [-17, 1.4, -110], [-21, 2.3, -121]], 28, 0xff9a4a), S([[17.2, 1.4, -20], [20.5, 1.8, -32], [23.6, 4.4, -44], [20.5, 1.8, -56], [17, 1.3, -70], [21, 2.0, -86], [23.8, 5, -98], [19, 1.4, -112]], 44, 0x86a0ff)];
+    this.gates = [{ to: 'deep', position: V(0, 4.4, 11.5), normal: V(0, 0, -1), radius: 3.6 }, { to: 'deep', position: V(DOOR[0], DOOR[1], DOOR[2]), normal: V(0, 0, 1), radius: DOOR[3], style: 'bare', open: () => this.awaken > 0.95 }];
     this.heart = { position: V(HEART[0], HEART[1], HEART[2] + 5), radius: 11 };
     this.beats = [{ id: 'nave_1', position: V(0, 3, -26), radius: 16 }, { id: 'nave_2', position: V(0, 3, -84), radius: 16 }, { id: 'nave_3', position: V(0, 3, ZM), radius: 16 }];
     const eye = 1.05, off = { pos: [-6, 0.7, 12] as [number, number, number], yaw: 0, pitch: 0, speed: 0 }; this.views = {
-      spawn: { player: { pos: [0, 0.7, -6], yaw: 0, pitch: 0.05, speed: 18 }, t: 1.2 },
-      nave: { pos: [0, eye, -13], target: [0, 15.5, -120], fov: 58, t: 2, bare: true, player: off }, rose: { pos: [0, 9, -150], target: [0, 33, -208], fov: 46, t: 2, bare: true, player: off },
-      shafts: { pos: [18.6, 1.7, -6], target: [16.4, 5.4, -46], fov: 54, t: 2, bare: true, player: off }, floor: { pos: [1.7, 0.42, -24.4], target: [-0.7, 0.0, -31.5], fov: 42, t: 2, bare: true, player: off, dof: 0.5, focus: 5.5 },
-      vault: { pos: [0, 2, -70.5], target: [0, 60, -73], fov: 66, t: 2, bare: true, player: off }, candle: { pos: [10.62, 0.62, -26.05], target: [11.5, 0.24, -27.2], fov: 34, t: 2, bare: true, player: off, dof: 1, focus: 1.35 },
-      awakened: { pos: [0, 1.5, -46], target: [0, 19, -150], fov: 62, t: 6, awaken: 1, bare: true, player: off }, dance: { pos: [3.2, 1.0, -116], target: [-1.2, 3.4, -139.5], fov: 48, t: 6, awaken: 1, bare: true, player: off },
-      crossing: { pos: [-9, 3, -124], target: [9, 26, -152], fov: 62, t: 2, bare: true, player: off }, gallery: { pos: [-10.6, 28, -66], target: [-5, 25, -120], fov: 58, t: 2, bare: true, player: off }, cloth: { pos: [-1.5, 10, -44], target: [-9.6, 19, -39], fov: 50, t: 2, bare: true, player: off }, pier: { pos: [7.6, 1.9, -32], target: [12.5, 2.6, -39], fov: 46, t: 2, bare: true, player: off }, altar: { pos: [0, 2.6, -180], target: [0, 9.5, -207], fov: 54, t: 2, bare: true, player: off }, play: { player: { pos: [1, 0.7, -40], yaw: 0.05, pitch: 0.04, speed: 30 }, t: 1 },
+      spawn: { awaken: 0, player: { pos: [0, 0.7, -6], yaw: 0, pitch: 0.05, speed: 18 }, t: 1.2 },
+      nave: { pos: [0, eye, -13], target: [0, 15.5, -120], fov: 58, t: 2, awaken: 0, bare: true, player: off }, rose: { pos: [0, 9, -150], target: [0, 33, -208], fov: 46, t: 2, awaken: 0, bare: true, player: off },
+      shafts: { pos: [-8.5, 2.2, -20], target: [7, 27, -62], fov: 66, t: 2, awaken: 0, bare: true, player: off }, floor: { pos: [7.7, 0.34, -22.6], target: [9.9, 0.30, -30.5], fov: 44, t: 2, awaken: 0, bare: true, player: off, dof: 0.3, focus: 3.6 },
+      vault: { pos: [0, 2, -49.4], target: [0, 60, -50.6], fov: 68, t: 2, awaken: 0, bare: true, player: off }, candle: { pos: [10.22, 0.33, -25.95], target: [9.90, 0.235, -27.35], fov: 32, t: 2, awaken: 0, bare: true, player: off, dof: 0.7, focus: 1.3 },
+      awakened: { pos: [0, 1.2, -58.6], target: [0, 18.5, -122], fov: 66, t: 6, awaken: 1, bare: true, player: off }, dance: { pos: [3.2, 1.0, -116], target: [-1.2, 3.4, -139.5], fov: 48, t: 6, awaken: 1, bare: true, player: off },
+      aisle: { pos: [15.5, 1.6, -16], target: [22.5, 5.2, -46], fov: 60, t: 2, awaken: 0, bare: true, player: off }, crossing: { pos: [-9, 3, -124], target: [9, 26, -152], fov: 62, t: 2, awaken: 0, bare: true, player: off }, gallery: { pos: [-10.6, 28, -66], target: [-5, 25, -120], fov: 58, t: 2, awaken: 0, bare: true, player: off }, cloth: { pos: [-0.5, 14.5, -27], target: [9.4, 19.6, -33.4], fov: 48, t: 2, awaken: 0, bare: true, player: off }, pier: { pos: [7.6, 1.9, -32], target: [12.5, 2.6, -39], fov: 46, t: 2, awaken: 0, bare: true, player: off }, altar: { pos: [0, 2.6, -180], target: [0, 9.5, -207], fov: 54, t: 2, awaken: 0, bare: true, player: off }, play: { player: { pos: [1, 0.7, -40], yaw: 0.05, pitch: 0.04, speed: 30 }, t: 1 },
     };
     this.volume = { glsl: NAVE_LIB + VOLUME, uniforms: this.U as any, temporal: 0.92 };
   }
@@ -58,14 +56,19 @@ export default class Nave extends Realm {
     const k = this.awaken, u = this.U, b = this.ctx.U.uBeat.value; const D = this.dropAt;
     // one clock: the score when it plays, a quiet 118 bpm of our own when it does not
     const live = this.ctx.audio?.unlocked; const own = t * (118 / 60); const ph = live ? b.w : own % 1, bar = live ? b.z : (own / 4) % 1; if (ph < this.lastBeat - 0.5) this.nBeat++; this.lastBeat = ph; void bar; const kick = Math.max(live ? b.x : 0, Math.exp(-ph * 5.5) * (live ? 0.6 : 1)); const beats = live ? this.nBeat + ph : own; this.beats_ = beats;
-    const dim = 1 - ss(0.05, 0.28, k), club = ss(D + 0.02, D + 0.3, k); const breath = 0.10 * ss(0.62, 1, k);
-    const flick = 1 + 0.02 * Math.sin(t * 0.31); u.uKa.value.set(Math.max(dim, 0) * flick + breath * 0.0, k < 0.01 ? -400 : lerp(-215, 30, ss(0.05, 0.3, k)), k < D - 0.01 ? -400 : lerp(-212, 60, clamp((k - D) / 0.055)), k < D ? 0 : lerp(1.7, 1, ss(D, D + 0.12, k)));
+    const dim = 1 - ss(0.05, 0.28, k), club = ss(D + 0.02, D + 0.3, k); const breath = 0.13 * ss(D, 0.8, k);
+    const flick = 1 + 0.02 * Math.sin(t * 0.31); u.uKa.value.set(dim * flick + breath * (1 - dim), k < 0.01 ? -400 : lerp(-215, 30, ss(0.05, 0.3, k)), k < D - 0.01 ? -400 : lerp(-212, 60, clamp((k - D) / 0.055)), k < D ? 0 : lerp(1.7, 1, ss(D, D + 0.12, k)));
     u.uKb.value.set(ss(D + 0.03, D + 0.09, k), ss(D - 0.004, D + 0.012, k) * lerp(1.5, 1, ss(D, D + 0.2, k)), ss(D + 0.10, D + 0.44, k), club); u.uClock.value.set(ph, (beats / 4) % 1, kick, beats);
-    const glow = Math.max(dim, 0.05 + 0.35 * club); u.uGlow.value.set(0.75, 0.85, 1.25).multiplyScalar(0.95 * glow); u.uRoseGlow.value.set(1.25, 1.0, 0.82).multiplyScalar(1.35 * Math.max(dim, 0.04) + 1.9 * u.uKb.value.y * (0.6 + 0.7 * kick)); u.uSunA.value.set(1.0, 0.80, 0.52).multiplyScalar(26 * dim); u.uSunB.value.set(0.80, 0.90, 1.25).multiplyScalar(9.5 * dim);
+    const glow = Math.max(dim, 0.05 + 0.35 * club); u.uGlow.value.set(0.75, 0.85, 1.25).multiplyScalar(0.95 * glow); u.uRoseGlow.value.set(1.25, 1.0, 0.82).multiplyScalar(1.7 * Math.max(dim, 0.04) + 1.9 * u.uKb.value.y * (0.6 + 0.7 * kick)); u.uSunA.value.set(1.0, 0.80, 0.52).multiplyScalar(26 * dim); u.uSunB.value.set(0.86, 0.94, 1.15).multiplyScalar(26 * dim);
     const iris = ss(0.29, 1, k) * 0.9 + ss(D, 1, k) * 0.5; if (dt > 0) this.spin.x += 0; const w = ss(0.3, D + 0.1, k); u.uRoseRot.value.set(iris * 2.4 + w * t * 0.16, -iris * 1.1 - w * t * 0.07, iris * 0.8 + w * t * 0.05, -iris * 0.5 - w * t * 0.03);
     this.look.exposure = 1; this.look.streak = 0.10 * club; this.look.bloom = lerp(0.13, 0.17, club); this.physics.ceiling = u.uKb.value.z > 0.8 ? 150 : 54;
-    const p = this.ctx.player?.pos ?? this.spawn.position; const beam = Math.abs(p.x) < 10.6 ? smooth(1.2, 0.85, Math.hypot(p.x, p.y + (p.z - ROSE.z) * Math.tan(SUN_A_ELEV) - ROSE.y) / ROSE.r) : 0; this.sunL && this.sunL.color.setRGB(1, 0.55, 0.22) && (this.sunL.intensity = 0.25 * dim + 3.4 * beam * dim + 2.6 * u.uKb.value.y * (0.5 + kick)); if (this.coldL) { const q = clamp((HW - p.x) / (sunB as any)[0], 0, 60); const y = p.y + (sunB as any)[1] * q; const wn = y > 35 && y < 52 && p.x < 12 && p.x > -14 ? 1 : 0.12; this.coldL.intensity = 2.0 * wn * dim + 0.5 * club; this.hemi.intensity = 0.32 * dim + 0.22 * club + 0.05; }
+    const p = this.ctx.player?.pos ?? this.spawn.position; const beam = Math.abs(p.x) < 10.6 ? smooth(1.2, 0.85, Math.hypot(p.x, p.y + (p.z - ROSE.z) * Math.tan(SUN_A_ELEV) - ROSE.y) / ROSE.r) : 0; this.sunL && this.sunL.color.setRGB(1, 0.55, 0.22) && (this.sunL.intensity = 0.25 * dim + 3.4 * beam * dim + 2.6 * u.uKb.value.y * (0.5 + kick)); if (this.coldL) { const q = clamp((HW - p.x) / (sunB as any)[0], 0, 60); const y = p.y + (sunB as any)[1] * q; const wn = y > 35 && y < 52 && p.x < 12 && p.x > -14 ? 1 : 0.12; this.coldL.intensity = 2.0 * wn * dim + 0.5 * club; this.hemi.intensity = 0.32 * dim + 0.22 * club + 0.05; this.fromProbes(p, kick); }
     if (this.scene.environment) this.scene.environmentIntensity = 0.35 + 0.65 * Math.max(dim, club);
+  }
+  /** what the baked light does to someone who passes through it */
+  private fromProbes(p: THREE.Vector3, kick: number) {
+    const u = this.U, a = u.uKa.value, b = u.uKb.value, w = this.pw, x = clamp((p.z - ZE) / 224), c = u.uClock.value; const q = x - c.x * 1.3; const run = Math.exp(-q * q * 46) + 0.8 * Math.exp(-(q + 1.3) * (q + 1.3) * 46); w[0] = a.x; w[1] = ss(-5, 5, p.z - a.y); w[2] = a.w * (0.16 + 0.18 * (0.5 + 0.5 * Math.cos(6.2832 * (c.y - x * 0.5))) + 0.42 * kick * Math.exp(-x * 1.2) + 0.95 * run); w[3] = b.x * (0.3 + 0.3 * kick); w[4] = a.x + b.y * (0.5 + 0.8 * kick);
+    if (!this.probes.at(p, w, u.uColC.value, u.uRibC.value)) return; const E = this.probes.E, D = this.probes.D, k = Math.min(0.9, D.length()), m = Math.max(E.x, E.y, E.z, 1e-4); this.probeL.color.setRGB(E.x / m, E.y / m, E.z / m); this.probeL.intensity = m * k * 1.7; if (k > 0.02) this.probeL.position.copy(D).multiplyScalar(50 / D.length()); this.hemi.color.copy(this.probeL.color); this.hemi.groundColor.copy(this.probeL.color); this.hemi.intensity = m * (1 - k) + 0.04;
   }
   update(dt: number, t: number) {
     const { ctx } = this; this.apply(dt, t); this.bakeEnv(); const pl = ctx.player, cam = ctx.camera; const g = this.ground(pl.pos); this.floor.trace(pl.pos, pl.pos.y - (g?.y ?? 0) - this.physics.hover + 0.2, pl.speed, ctx.U.uTime.value); this.life.update(dt, t, this.awaken, this.beats_);
@@ -80,6 +83,8 @@ export default class Nave extends Realm {
   onAwaken(k: number) {
     const { ctx } = this; const at = (i: number, x: number, f: () => void) => { if (k >= x && !(this.fired & (1 << i))) { this.fired |= 1 << i; f(); } }; if (k < 0.02) this.fired = 0; const D = this.dropAt, c = V(HEART[0], HEART[1], HEART[2]);
     at(0, 0.03, () => { ctx.audio.play('bell', { pos: c, gain: 0.9 }); }); at(1, D - 0.12, () => ctx.audio.play('riser', { gain: 0.7 })); at(2, D, () => { ctx.hitStop(70); ctx.audio.play('impact', { gain: 1 }); ctx.audio.play('subdrop', { gain: 0.9 }); ctx.rig.kick(0.8); this.floor.ring(V(0, 0, ZM), 1, ctx.U.uTime.value); }); at(3, D + 0.12, () => ctx.audio.play('choirSwell', { gain: 0.8 }));
+    // while the camera is still elsewhere the music carries the rider back into the nave: the whole dance in front, the open eye at its end
+    at(4, 0.92, () => { if (ctx.shot && !ctx.story) return; ctx.rig.yaw = 0; ctx.rig.pitch = 0.04; ctx.rig.axes(); ctx.player.teleport(V(0, 0.7, -86), 0, 12, 0.04); ctx.rider?.teleport?.(); });
   }
 
   // ------------------------------------------------------------------ the ride
@@ -87,11 +92,13 @@ export default class Nave extends Realm {
     const h = this.hit, ax = Math.abs(p.x); h.kind = 'stone'; h.n.set(0, 1, 0); h.y = 0; const inArm = p.z < ZX0 - 1.2 && p.z > ZX1 + 1.2;
     if (p.y > 24.6 && ax > LEDGE.x0 - 0.3 && ax < LEDGE.x1 && !inArm) { h.y = LEDGE.y; return h; }
     if (ax > AIS.pipeX && !inArm) { const R = AIS.pipeR, d = Math.min(ax - AIS.pipeX, R * 0.985), y = R - Math.sqrt(R * R - d * d); h.y = y; const s = Math.sign(p.x); h.n.set(-s * d, R - y, 0).normalize(); if (h.n.y < 0.2) h.n.set(-s * 0.98, 0.2, 0).normalize(); return h; }
-    if (ax < 12) { const y = rampY(p.x, p.z); if (y > 0) { const e = 0.15; h.y = y; h.n.set(rampY(p.x - e, p.z) - rampY(p.x + e, p.z), 2 * e, rampY(p.x, p.z - e) - rampY(p.x, p.z + e)); if (h.n.y < 0.12 || Math.abs(h.n.x) > 1) h.n.set(0, 1, 0); h.n.normalize(); return h; } if (p.z < DAIS.z0) { h.y = daisY(p.z); h.n.set(0, 1, p.z > DAIS.z1 ? DAIS.y / (DAIS.z0 - DAIS.z1) : 0).normalize(); } }
+    if (ax < 12) { const y = rampAt(p.x, p.z, h.n); if (y > 0 && y < p.y + 1.1) { h.y = y; return h; } h.n.set(0, 1, 0); if (p.z < DAIS.z0) { h.y = daisY(p.z); h.n.set(0, 1, p.z > DAIS.z1 ? DAIS.y / (DAIS.z0 - DAIS.z1) : 0).normalize(); } }
     return h;
   }
   collide(p: THREE.Vector3, r: number, push: THREE.Vector3): boolean {
     let x = p.x, z = p.z; const y = p.y, y0 = y; let Y = y; const s = x < 0 ? -1 : 1; let ax = Math.abs(x); const solid = (cx: number, cz: number, R: number) => { const dx = ax - cx, dz = z - cz, d2 = dx * dx + dz * dz, m = R + r; if (d2 < m * m) { const d = Math.sqrt(d2) || 1e-3; ax = cx + (dx / d) * m; z = cz + (dz / d) * m; } };
+    // the broken flanks and the back of the fallen vaults are walls for whoever comes from below
+    if (y < 5) for (const q of RAMPS) { const dx = x - q.x, hw = q.w / 2 + r; if (Math.abs(dx) < hw && z < q.z && z > q.z - q.l - r) { const u = Math.min(1, (q.z - z) / q.l); if (q.h * u * u * (1.55 - 0.55 * u) > y + 1.0) { const out = hw - Math.abs(dx), back = z - (q.z - q.l - r); if (back < out) z = q.z - q.l - r; else { x = q.x + (dx < 0 ? -hw : hw); ax = Math.abs(x); } } } }
     const cross = z < ZX0 && z > ZX1, body = y < 40; if (body) { for (let i = 0; i < pierZ.length; i++) if (Math.abs(z - pierZ[i]) < 3.5) solid(HW, pierZ[i], y < 1.6 ? 1.95 : 1.72); for (let i = 0; i < crossZ.length; i++) if (Math.abs(z - crossZ[i]) < 4.5) solid(HW, crossZ[i], y < 1.6 ? 2.5 : 2.25); }
     const arm = z < ZX0 - 1.2 && z > ZX1 + 1.2; const inner = ax < HW;
     if (!arm) { // arcade wall above the arches, gallery front, clerestory, outer walls
@@ -101,7 +108,7 @@ export default class Nave extends Realm {
     } else { ax = Math.min(ax, XT - 0.2 - r); if (ax > HW) { const lim = HW - 1.4 - r, dz = z - ZM; if (Math.abs(dz) > lim) z = ZM + Math.sign(dz) * lim; } }
     void cross; z = clamp(z, ZE + 1.6 + r, ZW - 0.6 - r); if (z < -195) { const dx = ax, dz = z - HEART[2]; if (y < 4.2) { const d = Math.hypot(dx, dz); if (d < 1.7 + r) { const k = (1.7 + r) / (d || 1e-3); ax = dx * k; z = HEART[2] + dz * k; } } if (ax > 3.6 - r && y < 9.6 && z < -202.6 + r) z = -202.6 + r; }
     if (this.U.uKb.value.z < 0.8) { const c = VLT.spring + (56.5 - VLT.spring) * Math.sqrt(Math.max(0, 1 - (Math.min(ax, 11.4) / 11.6) ** 2)); if (y > c - r) Y = Math.min(Y, c - r); }
-    push.set(ax * s - x, Y - y0, z - p.z); return push.lengthSq() > 1e-10;
+    push.set(ax * s - p.x, Y - y0, z - p.z); return push.lengthSq() > 1e-10;
   }
 
   introShot(): CineShot { return keyShot([{ at: 0, pos: [0, 0.5, -30], target: [0, 1.0, -44], fov: 40 }, { at: 3.4, pos: [0, 1.2, -20], target: [0, 9, -90], fov: 46 }, { at: 7.0, pos: [0, 4.2, -5], target: [0, 17, -120], fov: 58 }, { at: 9.4, pos: [0, 2.6, 6.5], target: [0, 6, -60], fov: 60 }], { blendOut: 1.6, letterbox: 1, ease: 'smooth' }); }
@@ -111,4 +118,4 @@ export default class Nave extends Realm {
   awakenDuration = 16;
   dispose() { this.floor?.dispose(); this.life?.dispose(); this.env?.dispose(); this.own.forEach(o => o.dispose()); super.dispose(); }
 }
-void NB; void RAMPS; void HALOS; void lerp;
+void NB; void HALOS;

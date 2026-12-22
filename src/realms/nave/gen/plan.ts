@@ -28,7 +28,7 @@ export const CLR = { a: 3.7, sill: 35.4, spring: 44.6, rise: 7.2, glass: 0.55 };
 /** vault */
 export const VLT = { spring: 41, crown: 61, boss: 61.7, wall: 57.6, sx: 11.45 };
 /** aisle */
-export const AIS = { spring: 14.6, crown: 21.6, boss: 21.9, pipeX: 19.4, pipeR: 5.6 };
+export const AIS = { spring: 14.6, crown: 23.0, boss: 23.3, pipeX: 19.4, pipeR: 5.6 };
 export const AWN = { a: 2.55, sill: 6.0, spring: 12.4, rise: 4.96, glass: 0.75 };
 /** a cantilevered walk at triforium level, rideable */
 export const LEDGE = { x0: 9.7, x1: 15.2, y: 26 };
@@ -68,8 +68,10 @@ export const SETS = ['day', 'candle', 'column', 'rib', 'rose'] as const;
 export const EYE0 = { y: 3.0, z: 6 };
 export const HALOS = [-34, -58, -82, -106, -140, -168].map((z, i) => ({ z, y: EYE0.y + (EYE0.z - z) * Math.tan(SUN_A_ELEV), r: 8.6, n: 60 + 6 * (i % 2) }));
 /** fallen shells of vault: launch ramps. z = foot, the lip lies `l` further east */
-export const RAMPS = [{ x: -5.2, z: -44, w: 6.4, l: 13, h: 3.5 }, { x: 5.4, z: -78, w: 6.8, l: 14, h: 4.0 }, { x: -5.4, z: -108, w: 6.2, l: 12, h: 3.2 }];
+export const RAMPS = [{ x: -6.7, z: -44, w: 5.2, l: 13, h: 3.5 }, { x: 6.7, z: -78, w: 5.4, l: 14, h: 4.0 }, { x: -6.7, z: -108, w: 5.0, l: 12, h: 3.2 }];
 export function rampY(x: number, z: number): number { for (const r of RAMPS) { const u = (r.z - z) / r.l, v = (x - r.x) / (r.w / 2); if (u > 0 && u < 1 && Math.abs(v) < 1) { const s = u * u * (1.55 - 0.55 * u); return r.h * s * (1 - 0.16 * v * v); } } return 0; }
+/** the same surface with its normal, so that nobody trips over the lip. Returns 0 outside */
+export function rampAt(x: number, z: number, n: { set(x: number, y: number, z: number): unknown }): number { for (const r of RAMPS) { const u = (r.z - z) / r.l, v = (x - r.x) / (r.w / 2); if (u > 0 && u < 1 && Math.abs(v) < 1) { const s = u * u * (1.55 - 0.55 * u), c = 1 - 0.16 * v * v, dz = (r.h / r.l) * u * (3.1 - 1.65 * u) * c, dx = (r.h * s * -0.32 * v) / (r.w / 2), l = Math.hypot(dx, 1, dz); n.set(-dx / l, 1 / l, dz / l); return r.h * s * c; } } return 0; }
 /** steps and dais of the sanctuary */
 export const DAIS = { z0: -188, z1: -193, y: 1.5, n: 5 };
 export const daisY = (z: number) => DAIS.y * Math.min(1, Math.max(0, (DAIS.z0 - z) / (DAIS.z0 - DAIS.z1)));

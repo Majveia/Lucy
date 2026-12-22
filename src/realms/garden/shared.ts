@@ -15,20 +15,20 @@ export class Shared {
   constructor(readonly ctx: Ctx, readonly atm: Atmosphere) {
     const n = (v: any = null) => ({ value: v }); const V4 = (x = 0, y = 0, z = 0, w = 0) => n(new THREE.Vector4(x, y, z, w)), V3 = (x = 0, y = 0, z = 0) => n(new THREE.Vector3(x, y, z));
     this.u = {
-      tGH: n(), tGF: n(), tGS: n(), tGR: n(), tTrail: n(), tLeafSh: n(), tWoodSh: n(), uTreeM: n(new THREE.Matrix4()),
+      tGH: n(), tGF: n(), tGS: n(), tGT: n(), tGR: n(), tTrail: n(), tLeafSh: n(), tWoodSh: n(), uTreeM: n(new THREE.Matrix4()),
       uAmbUp: V3(), uAmbDn: V3(), uAmbSun: V3(), uLamp: V4(), uLampCol: V3(1, 0.62, 0.24),
-      uBloomF: V4(0, 0, 0, 0) /* front radius, front glow, open everywhere, petals rising */, uGoldF: V4(0, 0, 0, 0) /* sap front m, glow, crown ignition, dance */, uNight: n(0), uHush: n(0), uWindD: V4(0.78, 0.62, 1, 0), uPulseLong: n([0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, -1e3))),
+      uBloomF: V4(0, 0, 0, 0) /* front radius, front glow, open everywhere, petals rising */, uGoldF: V4(0, 0, 0, 0) /* sap front m, glow, crown ignition, dance */, uNight: n(0), uHush: n(0), uWindD: V4(0.78, 0.62, 1, 0),
     };
   }
 }
 
 export const GARDEN = /* glsl */ `
-uniform highp sampler2D tGH,tGF,tGS,tTrail,tLeafSh,tWoodSh; uniform sampler2D tGR; uniform mat4 uTreeM; uniform vec3 uAmbUp,uAmbDn,uAmbSun,uLampCol; uniform vec4 uLamp,uBloomF,uGoldF,uWindD,uPulseLong[4]; uniform float uNight,uHush;
+uniform highp sampler2D tGH,tGF,tGS,tGT,tTrail,tLeafSh,tWoodSh; uniform sampler2D tGR; uniform mat4 uTreeM; uniform vec3 uAmbUp,uAmbDn,uAmbSun,uLampCol; uniform vec4 uLamp,uBloomF,uGoldF,uWindD; uniform float uNight,uHush;
 const vec2 G_HEART=vec2(${HEART.x.toFixed(3)},${HEART.z.toFixed(3)}); const float G_TREEY=${TREE_Y.toFixed(1)}; const vec3 G_LAMP=vec3(0.0,${LAMP_Y.toFixed(1)},0.0);
 /* height and normal: the CPU reads the very same texels */
 vec4 g_hn(vec2 p){ vec2 a=abs(p); float m=max(a.x,a.y); vec4 t; if(m<${(NEAR - 8).toFixed(1)}) t=textureLod(tGH,p/${(NEAR * 2).toFixed(1)}+0.5,0.0); else t=textureLod(tGF,p/${(FAR * 2).toFixed(1)}+0.5,0.0); return vec4(t.x+t.y,t.z,sqrt(max(1.0-t.z*t.z-t.w*t.w,0.05)),t.w); }
 /* x: metres above ground needed to see the sun, y: same for the crown's lamp, z: hollow depth, w: how well grass grows */
-vec4 g_site(vec2 p){ vec2 a=abs(p); if(max(a.x,a.y)>${(NEAR - 10).toFixed(1)}) return vec4(-4.0,0.0,0.0,0.7); return textureLod(tGS,p/${(NEAR * 2).toFixed(1)}+0.5,0.0); }
+vec4 g_site(vec2 p){ vec2 a=abs(p); if(max(a.x,a.y)>${(NEAR - 10).toFixed(1)}) return max(a.x,a.y)<${(FAR - 20).toFixed(1)}?textureLod(tGT,p/${(FAR * 2).toFixed(1)}+0.5,0.0):vec4(-4.0,0.0,0.0,0.7); return textureLod(tGS,p/${(NEAR * 2).toFixed(1)}+0.5,0.0); }
 /* distance to the nearest root at ground level, metres (0..9) */
 float g_root(vec2 p){ vec2 a=abs(p); if(max(a.x,a.y)>279.0) return 9.0; return textureLod(tGR,p/560.0+0.5,0.0).r*9.0; }
 /* sunlight left after crown and wood; bias keeps wood from shading itself */
@@ -42,9 +42,12 @@ vec3 g_wind(vec2 p){ vec2 d=uWindD.xy; float t=uTime; vec2 w=textureLod(tNoise2,
 /* xy push, z press, w wake memory for flowers */
 vec4 g_trail(vec2 p){ vec2 a=abs(p-uPlayer.xz); if(max(a.x,a.y)>${(TRAIL / 2 - 1).toFixed(1)}) return vec4(0.0); return textureLod(tTrail,p/${TRAIL.toFixed(1)},0.0)*smoothstep(${(TRAIL / 2 - 1).toFixed(1)},${(TRAIL / 2 - 9).toFixed(1)},max(a.x,a.y)); }
 /* song rings: xy outward push, z light, w memory (flowers stay open behind the ring) */
-vec4 g_song(vec3 w){ vec4 o=vec4(0.0); for(int i=0;i<4;i++){ float age=uTime-uPulseLong[i].w; if(age<0.0||age>16.0) continue; vec2 d=w.xz-uPulseLong[i].xz; float r=length(d)+1e-3; float R=age*27.0; float k=(r-R)/(1.5+age*1.4); float e=exp(-k*k)*exp(-age*0.55)*smoothstep(0.0,0.1,age); o.xy+=d/r*e; o.z+=e; float since=age-r/27.0; o.w=max(o.w,smoothstep(0.0,0.7,since)*exp(-max(since,0.0)*0.16)*smoothstep(120.0,60.0,r)); } return o; }
+vec4 g_song(vec3 w){ vec4 o=vec4(0.0); for(int i=0;i<4;i++){ float age=uTime-uPulse[i].w; if(uPulse[i].w<0.0||age<0.0||age>16.0) continue; vec2 d=w.xz-uPulse[i].xz; float r=length(d)+1e-3; float R=age*27.0; float k=(r-R)/(1.5+age*1.4); float e=exp(-k*k)*exp(-age*0.55)*smoothstep(0.0,0.1,age); o.xy+=d/r*e; o.z+=e; float since=age-r/27.0; o.w=max(o.w,smoothstep(0.0,0.7,since)*exp(-max(since,0.0)*0.16)*smoothstep(120.0,60.0,r)); } return o; }
 /* the bloom front of the awakening. x: behind the front 0..1, y: the crest itself */
-vec2 g_bloom(vec2 p){ float r=length(p-G_HEART); r+=18.0*(textureLod(tNoise2,p*0.0031,0.0).r-0.5); float d=uBloomF.x-r; float w=10.0+uBloomF.x*0.05; return vec2(smoothstep(0.0,w,d),uBloomF.y*exp(-(d*d)/(w*w*0.35)))*step(0.5,uBloomF.x); }
+vec2 g_bloom(vec2 p){ float r=length(p-G_HEART); r+=18.0*(textureLod(tNoise2,p*0.0031,0.0).r-0.5); float d=uBloomF.x-r; float w=10.0+uBloomF.x*0.05; return vec2(smoothstep(0.0,w,d),uBloomF.y*(exp(-(d*d)/(w*w*0.35))+0.32*step(0.0,d)*exp(-max(d,0.0)/(w*5.0))))*step(0.5,uBloomF.x); }
+/* the rose the hills write when they bloom: rings of petals around the heart, each wider than the last. x light, y which flower */
+vec2 g_mandala(vec2 p){ vec2 q=p-G_HEART; float r=length(q), a=atan(q.y,q.x+1e-4); vec4 z=textureLod(tNoise2,p*0.0042+0.2,0.0), y=textureLod(tNoise2,p*0.021+0.6,0.0), u=textureLod(tNoise2,p*0.083,0.0); r+=((z.r-0.5)*0.060+(y.r-0.5)*0.022)*min(r,520.0); a+=(z.g-0.5)*0.035+(y.g-0.5)*0.012; float x=log2(max(r,25.0)/25.0)*1.55, n=floor(x), f=x-n; float k=6.0*exp2(min(floor(n/3.0),4.0)); float c=abs(cos(a*k+n*1.5708)); float e=0.16+0.70*pow(c,0.65)-f; float in_=smoothstep(0.0,0.16,e), rim=exp(-e*e/0.0022); float rib=smoothstep(0.93,1.0,c)*in_; float clump=smoothstep(0.36,0.62,y.b*0.35+u.r*0.65); return vec2((in_*0.13*clump*clump+rim*(0.55+0.75*clump)+rib*0.30*clump+0.05*smoothstep(0.6,0.75,u.b))*smoothstep(25.0,34.0,r)*smoothstep(1500.0,420.0,r),mod(n,3.0)); }
+vec3 g_petalcol(float k){ return k<0.5?vec3(1.0,0.64,0.22):k<1.5?vec3(0.56,0.42,1.0):vec3(1.0,0.74,0.46); }
 /* field variation: x large species drift, y clump, z fine */
 vec3 g_vary(vec2 p){ return vec3(textureLod(tNoise2,p*0.0014+0.11,0.0).r,textureLod(tNoise2,p*0.0125+0.53,0.0).r,textureLod(tNoise2,p*0.061+0.29,0.0).r); }
 /* where water threads run the ground turns wet and grass gives way to reed */
@@ -53,6 +56,6 @@ const vec3 G_LEAF=vec3(0.016,0.074,0.036), G_TIP=vec3(0.075,0.140,0.034), G_TRAN
 vec3 g_canopy(vec3 w, vec3 n, vec3 V, vec3 vary, float vis, float gust, vec3 lamp, out vec3 alb, out float ambF){
   float mu=max(dot(n,uSunDir)+0.05,0.0), nv=max(dot(n,V),0.03); float f=mu/(mu+nv); vec3 rd=-V; float c=max(dot(rd,uSunDir),0.0); float ph=0.07+0.16*c*c+1.35*pow(c,12.0);
   float dry=smoothstep(0.50,0.78,vary.x)*0.75+(vary.y-0.5)*0.5; vec3 tr=mix(G_TRANS,G_GOLD,clamp(0.34+dry*0.8+0.35*gust,0.0,1.0)); alb=mix(G_LEAF*1.25,G_TIP*1.05,clamp(0.25+dry*0.7+gust*0.25,0.0,1.0))*(0.72+0.56*vary.z);
-  vec3 sun=uSunCol*vis*(tr*ph*0.30+alb*0.10)*f*2.0*(0.45+1.0*gust)*(0.45+1.1*vary.z*vary.y*2.0); vec3 amb=g_amb(n)*alb*(0.42+0.30*vary.y+0.25*gust); vec3 lp=lamp*(alb*1.0+mix(tr,G_GOLD,0.4)*0.12)*(0.55+0.75*gust)*(0.5+vary.z); vec3 o=sun+amb+lp; ambF=l_luma(amb)/max(l_luma(o),1e-4); return o; }
+  vec3 sun=uSunCol*vis*(tr*ph*0.30+alb*0.10)*f*2.0*(0.45+1.0*gust)*(0.45+1.1*vary.z*vary.y*2.0); vec3 amb=g_amb(n)*alb*(0.42+0.30*vary.y+0.25*gust); vec3 lp=lamp*(mix(alb,vec3(0.020,0.074,0.058),0.55)*0.62+mix(tr,G_GOLD,0.5)*0.075*(0.3+1.4*vary.z*vary.y*2.0))*(0.45+0.85*gust)*(0.5+vary.z); vec3 o=sun+amb+lp; ambF=l_luma(amb)/max(l_luma(o),1e-4); return o; }
 `;
 export const LIT = SUN_SHADOW_GLSL + GARDEN;

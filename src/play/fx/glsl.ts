@@ -4,10 +4,15 @@ import * as THREE from 'three';
  * The vocabulary shared by everything that is made of thread and cut light: hairlines that never fall under a pixel
  * (missing width is paid in brightness), pixel-sized stars, the rose, and the string on which the sparks hang.
  */
+/** how fast the skin of the song travels in each realm */
+const SONG: Record<string, number> = { deep: 124, dunes: 92, sea: 78, between: 340 };
+export function shareSong(U: any, id?: string) { U.uSongV ??= { value: 46 }; if (id) U.uSongV.value = SONG[id] ?? 46; }
+
 export const T_GLSL = /* glsl */ `
 #ifndef LUCY_T
 #define LUCY_T
-#define T_SONG 46.0   /* m/s: the skin of the song */
+uniform float uSongV;  /* m/s: the skin of the song, always a little ahead of the wave the world shows */
+#define T_SONG uSongV
 const vec3 T_GOLD=vec3(1.0,0.60,0.22), T_COOL=vec3(0.74,0.87,1.0);
 /* pixels per metre at view depth w */
 float t_ppm(float w){ return uRes.y/(2.0*uCamNF.z*max(w,0.02)); }

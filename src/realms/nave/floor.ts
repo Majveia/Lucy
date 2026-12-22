@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
 import { PlanarMirror, gbufferMaterial } from '../../core/scene-kit';
 import { AIR_LIB, FLOOR_LM, LM_LIB, NAVE_LIB, g1, type NU } from './light';
-import { crossZ, HW } from './gen/plan';
+import { AIS, crossZ, HW, ZX0, ZX1 } from './gen/plan';
 
 const DISC = [[-30.25, 7.9], [-63.25, 7.9], [-96.25, 7.9], [crossZ[0] - HW, 10.7], [-172, 7.9]] as const;
 /** black water-polished stone with a gold astrolabe let into it */
@@ -11,12 +11,13 @@ float n_line(float d,float w){ return abs(d)-w; }
 /* signed distance to the gold (negative inside); rr = 0..1 radius inside a disc, for the bass */
 float n_inlay(vec2 p,out float rr,out vec2 dc){ float ax=abs(p.x); float d=min(n_line(ax-9.62,0.035),n_line(ax-10.28,0.035)); { float s=0.66; float f=mod(p.y,s)-s*0.5; vec2 q=vec2(ax-9.95,f); float k=mod(floor(p.y/s),3.0); float loz=(abs(q.x)*0.9+abs(q.y))-0.20; float cr=min(max(abs(q.x)-0.035,abs(q.y)-0.17),max(abs(q.y)-0.035,abs(q.x)-0.17)); d=min(d,k<0.5?min(cr,length(abs(q)-0.13)-0.035):abs(loz)-0.022); if(k>0.5) d=min(d,length(q)-0.045); }
   rr=2.0; dc=vec2(0.0); float md=0.0,R=1.0; ${DISC.map(([z, r]) => `{ float e=p.y-(${g1(z)}); if(abs(e)<${g1(r + 0.6)}){ md=${g1(z)}; R=${g1(r)}; } }`).join(' ')}
-  float line=n_line(p.x,0.022); float tk=mod(p.y+0.55,1.1)-0.55; line=min(line,max(abs(tk)-0.012,ax-0.10)); float t5=mod(p.y+2.75,5.5)-2.75; line=min(line,min(max(abs(t5)-0.018,ax-0.55),abs(length(vec2(p.x,t5))-0.20)-0.016)); if(md==0.0) return min(d,line);
+  /* the meridian: a brass scale from the door to the altar, as in churches that keep time by the sun */
+  float line=n_line(ax-0.20,0.009); { float t=abs(fract(p.y/0.55+0.5)-0.5)*0.55; line=min(line,max(t-0.007,abs(ax-0.165)-0.035)); float t5=abs(mod(p.y+1.375,2.75)-1.375); line=min(line,max(t5-0.009,abs(ax-0.27)-0.07)); line=min(line,ax*1.4+t5-0.055); } if(md==0.0) return min(d,line);
   vec2 q=vec2(p.x,p.y-md); float r=length(q); rr=r/R; dc=q; if(r>R+0.55) return min(d,line);
   float a=atan(q.x,q.y); float g=min(n_line(r-R,0.055),min(n_line(r-R+0.42,0.022),n_line(r-R*0.80,0.03))); { float n=120.0; float f=(fract(a/6.283185*n)-0.5)*6.283185*r/n; float lg=mod(floor(a/6.283185*n),10.0)<0.5?0.36:0.16; g=min(g,max(abs(f)-0.013,abs(r-R+0.03+lg*0.5)-lg*0.5)); }
   { /* a wheel of eyes */ float n=16.0; float k=(fract(a/6.283185*n+uTime*0.0011)-0.5)*6.283185*R*0.875/n; vec2 e=vec2(k,r-R*0.875); float ew=6.283185*R*0.875/n*0.44; float vr=(ew*ew+0.085*R*0.085*R*0.36)/(2.0*0.6*0.085*R); float ey=length(vec2(e.x,abs(e.y)+vr-0.6*0.085*R))-vr; g=min(g,abs(ey)-0.016); g=min(g,abs(length(e)-0.15)-0.014); g=min(g,length(e)-0.055); }
-  { /* the rete: an eccentric sky that turns */ vec2 s=n_rot2(q,uTime*0.006+uKb.w*uClock.w*0.02); vec2 c=vec2(0.0,R*0.20); g=min(g,n_line(length(s-c)-R*0.52,0.045)); g=min(g,n_line(length(s-c)-R*0.47,0.014)); g=min(g,n_line(length(s)-R*0.76,0.016)); float n=9.0; float b=atan(s.x,s.y); float id=floor(b/6.283185*n); float h=l_hash12(vec2(id,md)); float an=(id+0.3+0.4*h)/n*6.283185; vec2 u=vec2(sin(an),cos(an)); float r0=R*(0.36+0.34*h); vec2 v=s-u*r0; float al=dot(v,u), ac=dot(v,vec2(u.y,-u.x)); float w=0.09*R*smoothstep(0.17*R,-0.02*R,al)*0.4; float fl=max(abs(ac-0.06*sin(al*4.0))-w,max(-al-0.02*R,al-0.16*R)); g=min(g,fl); }
-  { /* star polygon and heart */ float n=8.0; float s=0.0; vec2 c=n_rot2(q,-uTime*0.004); float b=atan(c.x,c.y); float f=(fract(b/6.283185*n)-0.5)*6.283185/n; vec2 e=r*vec2(sin(f),cos(f)); float sr=R*0.30; g=min(g,abs(dot(vec2(abs(e.x),e.y),vec2(0.80,0.60))-sr*0.66)-0.02); g=min(g,n_line(r-sr*1.12,0.02)); g=min(g,n_line(r-R*0.115,0.03)); float pt=(fract(b/6.283185*12.0)-0.5)*6.283185/12.0; vec2 pe=r*vec2(sin(pt),cos(pt)); g=min(g,length(vec2(pe.x*2.3,pe.y-R*0.066))-R*0.040); g=min(g,length(q)-0.12); }
+  { /* the rete: an eccentric sky that turns */ vec2 s=n_rot2(q,uTime*0.006+uKb.w*uClock.w*0.02); vec2 c=vec2(0.0,R*0.20); g=min(g,n_line(length(s-c)-R*0.52,0.045)); g=min(g,n_line(length(s-c)-R*0.47,0.014)); g=min(g,n_line(length(s)-R*0.76,0.016)); float n=9.0; float b=atan(s.x,s.y); float id=floor(b/6.283185*n); float h=l_hash12(vec2(id,md)); float an=(id+0.3+0.4*h)/n*6.283185; vec2 u=vec2(sin(an),cos(an)); float r0=R*(0.36+0.34*h); vec2 v=s-u*r0; float al=dot(v,u), ac=dot(v,vec2(u.y,-u.x)); float w=0.09*R*smoothstep(0.17*R,-0.02*R,al)*0.4; float fl=max(abs(ac-0.06*sin(al*4.0))-w,max(-al-0.02*R,al-0.16*R)); g=min(g,abs(fl)-0.013); g=min(g,fl+0.022*R); }
+  { /* star polygon and heart */ float n=8.0; float s=0.0; vec2 c=n_rot2(q,-uTime*0.004); float b=atan(c.x,c.y); float f=(fract(b/6.283185*n)-0.5)*6.283185/n; vec2 e=r*vec2(sin(f),cos(f)); float sr=R*0.30; g=min(g,abs(dot(vec2(abs(e.x),e.y),vec2(0.80,0.60))-sr*0.66)-0.02); g=min(g,n_line(r-sr*1.12,0.02)); g=min(g,n_line(r-R*0.115,0.03)); float pt=(fract(b/6.283185*12.0)-0.5)*6.283185/12.0; vec2 pe=r*vec2(sin(pt),cos(pt)); g=min(g,abs(length(vec2(pe.x*2.3,pe.y-R*0.066))-R*0.040)-0.013); g=min(g,length(vec2(pe.x*2.3,pe.y-R*0.066))-R*0.012); g=min(g,length(q)-0.12); }
   return min(d,min(g,r>R*0.80?line:9.0)); }
 `;
 const FRAG = NAVE_LIB + LM_LIB + '\n#define AIR_N 9\n#define AIR_CHEAP\n' + AIR_LIB + INLAY + /* glsl */ `
@@ -41,21 +42,22 @@ void main(){
   /* the shafts in the mirror */
   vec3 R=reflect(-V,N); float ad; float jit=l_blue(gl_FragCoord.xy,uFrame).y; float tm=min(R.y>0.02?60.0/R.y:200.0,200.0); vec4 air=n_air(w,R,tm,jit,ad); rf=rf*air.a+air.rgb;
   float F=0.075+0.925*pow(1.0-nv,5.0); F=mix(F,1.0,0.0); vec3 Fc=mix(vec3(F),alb*(0.72+0.28*F),gold); Fc*=1.0-0.75*joint; Fc*=1.0-0.35*dusty;
-  vec3 dif=alb*(1.0-me)*E/L_PI; vec3 col=dif+rf*Fc; if(gold>0.01) col+=alb*gold*E/L_PI*0.5;
-  if(uKa.x>0.002){ vec3 aL=alb*(1.0-me)+0.035*(1.0-gold); if(mk.x>0.004){ vec3 s=n_sunA(w,0.0)*mk.x; col+=(aL/L_PI*N_SA.y+l_brdf(N,V,N_SA,alb,max(rough,0.30),me)*0.35)*s; } if(mk.y>0.004){ vec3 s=n_sunB(w,0.0)*mk.y; col+=(aL/L_PI*N_SB.y+l_brdf(N,V,N_SB,alb,max(rough,0.30),me)*0.35)*s; } }
-  if(uKb.y>0.002&&abs(w.x)<12.5){ vec3 lp=normalize(N_PJ-w); vec3 b=n_beams(w,0.0); col+=(alb*(1.0-me)+0.04)*b*lp.y*7.0+l_brdf(N,V,lp,alb,max(rough,0.24),me)*b*6.0; }
+  vec3 dif=alb*(1.0-me)*E/L_PI; vec3 col=dif+rf*Fc; if(gold>0.01) col+=alb*gold*n_gild(E,1.0)/L_PI*(0.25+0.45*n2.r);
+  if(uSunA.r+uSunB.r>0.01){ vec3 aL=alb*(1.0-me)+0.055*(1.0-gold); if(mk.x>0.004){ vec3 s=n_sunA(w,0.0)*mk.x; col+=(aL/L_PI*N_SA.y+l_brdf(N,V,N_SA,alb,max(rough,0.34),me)*(0.02+0.05*gold))*s; } if(mk.y>0.004){ vec3 s=n_sunB(w,0.0)*mk.y; col+=(aL/L_PI*N_SB.y+l_brdf(N,V,N_SB,alb,max(rough,0.30),me)*0.35)*s; } }
+  if(uKb.y>0.002&&abs(w.x)<12.5){ vec3 lp=normalize(N_PJ-w); vec3 b=n_beams(w,0.0); col+=(alb*(1.0-me)+0.04)*b*lp.y*7.0+l_brdf(N,V,lp,alb,max(rough,0.26),me)*b*1.8; }
   { vec3 l=uPlayer+vec3(0.0,1.1,0.0)-w; float r2=dot(l,l); float k=clamp(1.0-r2/(uRiderLight.w*uRiderLight.w),0.0,1.0); if(k>0.0) col+=(l_brdf(N,V,l/sqrt(r2+1e-4),alb,max(rough,0.22),me)*2.0+alb*(1.0-me)*0.6)*uRiderLight.rgb*(k*k/(r2+0.6)); }
   col+=mix(vec3(1.0,0.60,0.22),vec3(0.35,0.5,1.0),0.25)*glow*glow*0.16; float pl=l_pulse(w,34.0,0.9); col+=vec3(1.0,0.62,0.26)*pl*(0.05+1.3*gold);
   /* rings answer the bass */
-  if(uKb.w>0.002&&rr<1.2){ float k=uClock.z; float b=fract(uClock.x); float ring=exp(-pow((rr-b*1.15)*7.0,2.0)); vec3 cc=mix(vec3(1.0,0.60,0.20),vec3(0.35,0.22,1.0),smoothstep(0.2,1.0,rr)); col+=gold*cc*uKb.w*(0.35+3.2*ring*(1.0-b*0.6)+0.8*k*(1.0-rr)+0.5*uSpectrum.x); }
-  if(uKb.w>0.002){ float e=n_col(w.z); float ln=(1.0-smoothstep(0.03,0.05+px,abs(abs(p.x)-9.62)))+(1.0-smoothstep(0.03,0.05+px,abs(abs(p.x)-10.28))); col+=uColC*e*min(ln,1.0)*uKb.w*1.6; }
+  if(uKb.w>0.002&&rr<1.2){ float k=uClock.z; float b=fract(uClock.x); float ring=exp(-pow((rr-b*1.15)*7.0,2.0)); vec3 cc=mix(vec3(1.0,0.60,0.20),vec3(0.35,0.22,1.0),smoothstep(0.2,1.0,rr)); float ed=exp(-abs(g)*24.0); col+=(gold*(0.10+1.25*ed)*(0.6+0.7*n2.r)+(1.0-gold)*exp(-max(g,0.0)*20.0)*0.10)*cc*uKb.w*(0.35+3.2*ring*(1.0-b*0.6)+0.8*k*(1.0-rr)+0.5*uSpectrum.x); }
+  if(uKb.w>0.002){ float e=n_col(w.z); float ln=(1.0-smoothstep(0.02,0.04+px,abs(abs(p.x)-0.20)))*0.6+(1.0-smoothstep(0.03,0.05+px,abs(abs(p.x)-9.62)))+(1.0-smoothstep(0.03,0.05+px,abs(abs(p.x)-10.28))); col+=uColC*e*min(ln,1.0)*uKb.w*1.6; }
   lucyOut(col,clamp(l_luma(dif)/max(l_luma(col),1e-5),0.0,1.0)*0.8,N,mix(alb,vec3(0.0),0.0),max(rough,0.05),me);
 }`;
 
 export class Floor {
   readonly mesh: THREE.Mesh; readonly mirror: PlanarMirror; readonly wake = { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, -99, 0)) }; private wi = 0; private last = new THREE.Vector3(1e9, 0, 0); readonly lm = { value: new THREE.Vector2() };
   constructor(ctx: Ctx, U: NU) {
-    this.mirror = new PlanarMirror(ctx, 0, ctx.quality.level >= 4 ? 1 : ctx.quality.level >= 2 ? 0.75 : 0.5); const g = new THREE.BufferGeometry(); const x = FLOOR_LM.x, a = FLOOR_LM.z0, b = FLOOR_LM.z0 - FLOOR_LM.lz; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-x, 0, a, x, 0, a, x, 0, b, -x, 0, b]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.mirror = new PlanarMirror(ctx, 0, ctx.quality.level >= 4 ? 1 : ctx.quality.level >= 2 ? 0.75 : 0.5); const g = new THREE.BufferGeometry(); const P: number[] = [], I: number[] = []; const rect = (x0: number, x1: number, a: number, b: number) => { const o = P.length / 3; P.push(x0, 0, a, x1, 0, a, x1, 0, b, x0, 0, b); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    const w = AIS.pipeX + 0.02; rect(-w, w, FLOOR_LM.z0, FLOOR_LM.z0 - FLOOR_LM.lz); for (const s of [-1, 1]) rect(s < 0 ? -FLOOR_LM.x : w, s < 0 ? -w : FLOOR_LM.x, ZX0 - 0.4, ZX1 + 0.4); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
     this.mesh = new THREE.Mesh(g, gbufferMaterial(ctx.U, { name: 'nave-floor', uniforms: { ...U, ...this.mirror.uniforms, uFloorLm: this.lm, uWake: this.wake } as any, vertex: 'varying vec3 vW; void main(){ vW=(modelMatrix*vec4(position,1.0)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0); }', fragment: FRAG })); this.mesh.name = 'floor'; this.mesh.frustumCulled = false;
   }
   /** drops a ring into the film of water behind the rider */

@@ -17,11 +17,14 @@ vec3 g_heaven(vec3 d, bool disc){
 export const SKY = ATMOSPHERE_GLSL + GARDEN + HEAVEN + 'vec3 sky(vec3 rd, vec2 uv){ return g_heaven(rd,true); }';
 export const ENV = ATMOSPHERE_GLSL + GARDEN + HEAVEN + 'vec3 env(vec3 d){ vec3 c=g_heaven(vec3(d.x,abs(d.y),d.z),false); return d.y<0.0?mix(c*0.08,uAmbDn,smoothstep(0.0,-0.2,d.y)):c; }';
 export const AERIAL = ATMOSPHERE_GLSL + GARDEN + /* glsl */ `
-vec3 aerial(vec3 c, vec3 w, vec3 ro, vec3 rd, float d, bool sky){ if(sky) return c; vec4 a=atmAerial(vUv,d); float mu=dot(rd,uSunDir); vec3 t=mix(vec3(0.62,0.82,0.92),vec3(1.08,0.98,0.82),smoothstep(0.4,1.0,mu)); return c*a.a+a.rgb*t*mix(0.40,0.85,smoothstep(0.0,0.95,mu)); }`;
+vec3 aerial(vec3 c, vec3 w, vec3 ro, vec3 rd, float d, bool sky){ if(sky) return c; vec4 a=atmAerial(vUv,d); float mu=dot(rd,uSunDir); vec3 t=mix(vec3(0.62,0.82,0.92),vec3(1.08,0.98,0.82),smoothstep(0.4,1.0,mu)); float w0=smoothstep(0.0,0.95,mu); c=c*a.a+a.rgb*t*mix(0.40,0.85,w0);
+  /* in the evening the plains between the tablelands fill with bright mist: every range stands on its own light */
+  if(d>1000.0){ float H=52.0, b0=16.0, b1=16.0+95.0*smoothstep(1500.0,6500.0,length(w.xz)); float y0=ro.y+rd.y*1000.0-b0, y1=w.y-b1; float e0=exp(-max(y0,0.0)/H), e1=exp(-max(y1,0.0)/H), dy=y1-y0; float I=(abs(dy)<2.0?0.5*(e0+e1):clamp(H*(e0-e1)/dy,min(e0,e1),max(e0,e1)))*(d-1000.0); float n=textureLod(tNoise2,w.xz*0.00017+vec2(uTime*0.0005,w.y*0.0006),0.0).r; float f=1.0-exp(-I*0.00075*(0.35+1.3*n)); vec3 m=a.rgb/max(1.0-a.a,0.06)*t*mix(0.52,0.98,w0); c=mix(c,m,f*0.88); c+=(uLampCol*uLamp.w*0.010+vec3(0.004,0.011,0.022)*uNight)*f; }
+  return c; }`;
 export const VOLUME = GARDEN + /* glsl */ `
 void volume(vec3 ro, vec3 rd, float tMax, vec4 b, vec2 uv, out vec3 L, out float T, out float dist){
   float m=min(tMax,1500.0); L=vec3(0.0); T=1.0; dist=m*0.45; float mu=dot(rd,uSunDir); float ph=l_hg(mu,0.70)*1.25+l_hg(mu,0.2)*0.45; float far=smoothstep(200.0,1500.0,m); float wd=0.0, ws=0.0; vec3 amb=mix(uAmbUp,uAmbDn,0.25)*0.55;
-  for(int i=0;i<34;i++){ float a=(float(i)+b.x)/34.0, a0=float(i)/34.0, a1=float(i+1)/34.0; float t=a*a*m, dt=(a1*a1-a0*a0)*m; vec3 p=ro+rd*t; vec4 h=g_hn(p.xz); vec4 s=g_site(p.xz); float up=p.y-h.x; 
+  for(int i=0;i<27;i++){ float a=(float(i)+b.x)/27.0, a0=float(i)/27.0, a1=float(i+1)/27.0; float t=a*a*m, dt=(a1*a1-a0*a0)*m; vec3 p=ro+rd*t; vec4 h=g_hn(p.xz); vec4 s=g_site(p.xz); float up=p.y-h.x; 
     float n=textureLod(tNoise2,p.xz*0.0031+vec2(uTime*0.0011,p.y*0.006),0.0).r; float hol=smoothstep(3.0,22.0,s.z); float d=0.000085*exp(-max(up,0.0)*0.005)*(0.4+1.2*n)+exp(-max(up,0.0)/(2.2+9.0*hol))*(0.0003+0.0070*hol)*smoothstep(0.30,0.72,n+0.22*hol); vec2 hq=p.xz-G_HEART*0.55; d+=0.0016*exp(-dot(hq,hq)/9000.0)*exp(-max(up,0.0)/16.0)*(0.35+1.3*n)+uHush*0.0002; float st=exp(-d*dt);
     float vis=smoothstep(s.x-0.5,s.x+5.0,up)*g_crown(p,0.0); vec3 ld=G_LAMP-p; float r2=dot(ld,ld); float lk=17000.0/(r2+17000.0); vec3 lp=uLampCol*uLamp.w*lk*lk*4.6; vec3 S=uSunCol*vis*ph+amb+lp; float k=T*(1.0-st); L+=k*S; wd+=k*t; ws+=k; T*=st; }
   dist=ws>1e-5?wd/ws:dist; }`;
