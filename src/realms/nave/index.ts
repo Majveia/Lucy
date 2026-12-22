@@ -44,9 +44,10 @@ export default class Nave extends Realm {
       shafts: { pos: [-8.5, 2.2, -20], target: [7, 27, -62], fov: 66, t: 2, awaken: 0, bare: true, player: off }, floor: { pos: [7.7, 0.34, -22.6], target: [9.9, 0.30, -30.5], fov: 44, t: 2, awaken: 0, bare: true, player: off, dof: 0.3, focus: 3.6 },
       vault: { pos: [0, 2, -49.4], target: [0, 60, -50.6], fov: 68, t: 2, awaken: 0, bare: true, player: off }, candle: { pos: [10.22, 0.33, -25.95], target: [9.90, 0.235, -27.35], fov: 32, t: 2, awaken: 0, bare: true, player: off, dof: 0.7, focus: 1.3 },
       awakened: { pos: [0, 1.2, -58.6], target: [0, 18.5, -122], fov: 66, t: 6, awaken: 1, bare: true, player: off }, dance: { pos: [3.2, 1.0, -116], target: [-1.2, 3.4, -139.5], fov: 48, t: 6, awaken: 1, bare: true, player: off },
+      opened: { pos: [0, 1.6, -98], target: [0, 56, -128], fov: 74, t: 6, awaken: 1, bare: true, player: off },
       aisle: { pos: [15.5, 1.6, -16], target: [22.5, 5.2, -46], fov: 60, t: 2, awaken: 0, bare: true, player: off }, crossing: { pos: [-9, 3, -124], target: [9, 26, -152], fov: 62, t: 2, awaken: 0, bare: true, player: off }, gallery: { pos: [-10.6, 28, -66], target: [-5, 25, -120], fov: 58, t: 2, awaken: 0, bare: true, player: off }, cloth: { pos: [-0.5, 14.5, -27], target: [9.4, 19.6, -33.4], fov: 48, t: 2, awaken: 0, bare: true, player: off }, pier: { pos: [7.6, 1.9, -32], target: [12.5, 2.6, -39], fov: 46, t: 2, awaken: 0, bare: true, player: off }, altar: { pos: [0, 2.6, -180], target: [0, 9.5, -207], fov: 54, t: 2, awaken: 0, bare: true, player: off }, play: { player: { pos: [1, 0.7, -40], yaw: 0.05, pitch: 0.04, speed: 30 }, t: 1 },
     };
-    this.volume = { glsl: NAVE_LIB + VOLUME, uniforms: this.U as any, temporal: 0.92 };
+    this.volume = { glsl: NAVE_LIB + (ctx.quality.level >= 4 ? VOLUME : VOLUME.replace('AIR_N 34', 'AIR_N 28')), uniforms: this.U as any, temporal: 0.92 };
   }
   private bakeEnv() { const k = this.awaken > 0.5 ? 1 : 0; if (k === this.envK) return; this.envK = k; const lo = this.U.uLow.value; this.scene.environment = this.env.bake(0.02); this.U.uLow.value = lo; }
   enter() { this.frame = -1; }
@@ -67,7 +68,7 @@ export default class Nave extends Realm {
   }
   /** what the baked light does to someone who passes through it */
   private fromProbes(p: THREE.Vector3, kick: number) {
-    const u = this.U, a = u.uKa.value, b = u.uKb.value, w = this.pw, x = clamp((p.z - ZE) / 224), c = u.uClock.value; const q = x - c.x * 1.3; const run = Math.exp(-q * q * 46) + 0.8 * Math.exp(-(q + 1.3) * (q + 1.3) * 46); w[0] = a.x; w[1] = ss(-5, 5, p.z - a.y); w[2] = a.w * (0.16 + 0.18 * (0.5 + 0.5 * Math.cos(6.2832 * (c.y - x * 0.5))) + 0.42 * kick * Math.exp(-x * 1.2) + 0.95 * run); w[3] = b.x * (0.3 + 0.3 * kick); w[4] = a.x + b.y * (0.5 + 0.8 * kick);
+    const u = this.U, a = u.uKa.value, b = u.uKb.value, w = this.pw, x = clamp((p.z - ZE) / 224), c = u.uClock.value; const q = x - c.x * 1.3; const run = Math.exp(-q * q * 46) + 0.8 * Math.exp(-(q + 1.3) * (q + 1.3) * 46); w[0] = a.x; w[1] = ss(-5, 5, p.z - a.y); w[2] = a.w * (0.07 + 0.11 * (0.5 + 0.5 * Math.cos(6.2832 * (c.y - x * 0.5))) + 0.42 * kick * Math.exp(-x * 1.2) + 0.95 * run); w[3] = b.x * (0.3 + 0.3 * kick); w[4] = a.x + b.y * (0.5 + 0.8 * kick);
     if (!this.probes.at(p, w, u.uColC.value, u.uRibC.value)) return; const E = this.probes.E, D = this.probes.D, k = Math.min(0.9, D.length()), m = Math.max(E.x, E.y, E.z, 1e-4); this.probeL.color.setRGB(E.x / m, E.y / m, E.z / m); this.probeL.intensity = m * k * 1.7; if (k > 0.02) this.probeL.position.copy(D).multiplyScalar(50 / D.length()); this.hemi.color.copy(this.probeL.color); this.hemi.groundColor.copy(this.probeL.color); this.hemi.intensity = m * (1 - k) + 0.04;
   }
   update(dt: number, t: number) {

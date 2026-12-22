@@ -58,13 +58,16 @@ void main(){
 #ifdef VAULT
   if(m==2&&aux>0.3&&uKb.x>0.002){ float k=n_rib(vW.y,vW.z); float ln=smoothstep(0.3,0.8,aux); vec3 rc=mix(mix(uRibC,vec3(0.08,0.30,1.0),smoothstep(44.0,54.0,vW.y)),vec3(1.0,0.12,0.20),smoothstep(55.0,61.0,vW.y)); emi+=rc*k*ln*11.0; }
 #endif
+#ifdef PETAL
+  if(uKb.z>0.002){ /* every petal carries a seam of light along its edge; on the beat it runs from the hinge to the tip */ float rim=min(1.0,smoothstep(0.55,0.92,cav)+smoothstep(0.970,0.992,aux)); float w=aux-uClock.x*1.25+0.05; emi+=mix(vec3(1.0,0.58,0.20),vec3(0.30,0.24,1.0),smoothstep(0.35,1.0,aux))*rim*uKb.z*(0.30+2.6*exp(-w*w*18.0)+0.5*uClock.z)*3.2; /* the painted sky keeps burning while the real one opens behind it */ if(m==7) emi+=(alb*(1.0-me)*vec3(0.85,0.75,0.95)+me*vec3(1.0,0.60,0.20)*1.1)*uKb.z*(0.75+0.9*exp(-w*w*6.0)); }
+#endif
 #ifdef CONES
   if(aux>0.9&&m==2){ emi+=uColC*uKb.w*uClock.z*0.25; }
 #endif
   vec3 Ng=N; if(!low&&det>0.01) N=n_bump(N,vW,h,det); if(dot(N,V)<0.02) N=normalize(N+V*(0.04-dot(N,V)));
   vec3 E,D; vec2 mk; n_lm(vL,vW,E,D,mk); 
 #ifdef PETAL
-  E=mix(E,vec3(0.02,0.03,0.09)*uKb.w+uRibC*uKb.x*0.25,uKb.z); D*=1.0-uKb.z; mk*=1.0-uKb.z;
+  E=mix(E,(vec3(0.30,0.40,0.95)+vec3(1.5,0.85,0.35)*(0.25+0.75*uClock.z)*smoothstep(0.9,0.1,vM.w))*uKb.w*0.9+uRibC*uKb.x*0.6,uKb.z); D*=1.0-uKb.z; mk*=1.0-uKb.z;
 #endif
   float lE=l_luma(E)+1e-6; vec3 dv=D/lE; float conc=length(dv); vec3 dn=dv/max(conc,1e-3); conc=min(conc,0.97); E*=mix(1.0,(max(dot(N,dn),0.0)+0.22)/(max(dot(Ng,dn),0.0)+0.22),conc);
   E=n_gild(E,me);
@@ -83,7 +86,7 @@ void main(){
 
 interface Batch { mesh: THREE.Mesh; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; n: number }
 interface Item { mod: number; s: number; mn: THREE.Vector3; mx: THREE.Vector3; A: number[]; B: number[] }
-const CFG: Record<string, { d0: number; d1: number; mat: string }> = { pier: { d0: 9, d1: 46, mat: 'std' }, cross: { d0: 9, d1: 50, mat: 'std' }, bay: { d0: 17, d1: 62, mat: 'bay' }, aisle: { d0: 12, d1: 42, mat: 'std' }, vault: { d0: 14, d1: 62, mat: 'vault' }, cvault: { d0: 16, d1: 70, mat: 'vault' }, avault: { d0: 14, d1: 40, mat: 'std' }, petal: { d0: 1e9, d1: 1e9, mat: 'petal' }, cpetal: { d0: 1e9, d1: 1e9, mat: 'petal' }, end: { d0: 26, d1: 110, mat: 'std' }, rose: { d0: 42, d1: 150, mat: 'rose' }, sanct: { d0: 14, d1: 60, mat: 'std' }, altar: { d0: 24, d1: 90, mat: 'cones' }, shards: { d0: 14, d1: 50, mat: 'std' }, shell: { d0: 1, d1: 2, mat: 'std' } };
+const CFG: Record<string, { d0: number; d1: number; mat: string }> = { pier: { d0: 9, d1: 38, mat: 'std' }, cross: { d0: 9, d1: 42, mat: 'std' }, bay: { d0: 13, d1: 52, mat: 'bay' }, aisle: { d0: 10, d1: 36, mat: 'std' }, vault: { d0: 12, d1: 52, mat: 'vault' }, cvault: { d0: 16, d1: 70, mat: 'vault' }, avault: { d0: 14, d1: 40, mat: 'std' }, petal: { d0: 1e9, d1: 1e9, mat: 'petal' }, cpetal: { d0: 1e9, d1: 1e9, mat: 'petal' }, end: { d0: 26, d1: 110, mat: 'std' }, rose: { d0: 42, d1: 150, mat: 'rose' }, sanct: { d0: 14, d1: 60, mat: 'std' }, altar: { d0: 24, d1: 90, mat: 'cones' }, shards: { d0: 14, d1: 50, mat: 'std' }, shell: { d0: 1, d1: 2, mat: 'std' } };
 
 /** the whole building: per frame it picks level of detail and instances for the camera and for its mirror image */
 export class Stone {

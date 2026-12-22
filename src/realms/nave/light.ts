@@ -40,12 +40,14 @@ vec3 n_sunA(vec3 p,float extra){ float dz=p.z-N_ZG; if(dz<0.0) return vec3(0.0);
 vec3 n_sunB(vec3 p,float extra){ bool ai=p.x>13.4; float k=((ai?N_XA:N_XG)-p.x)/N_SB.x; if(k<=0.0||p.x<-14.2) return vec3(0.0); vec3 q=p+N_SB*k, t; if(!n_win(q.y,q.z,1.0,ai?1.0:0.0,t)||t.y<0.0||t.y>1.0||abs(t.x-0.5)>0.5) return vec3(0.0); return n_tile(t,log2(max(1.0,(k*0.0016+extra)/0.0145)))*uSunB; }
 /* ---- club ---- */
 float n_cand(float z){ return smoothstep(-5.0,5.0,z-uKa.y); }
-/* light runs from the altar to the door on every beat */
-float n_col(float z){ float x=clamp((z-N_ZE)/224.0,0.0,1.0); float on=1.0-smoothstep(-10.0,2.0,z-uKa.z); if(on*uKa.w<0.002) return 0.0; float ph=uClock.x; float w=x-ph*1.3; float run=exp(-w*w*46.0)+0.8*exp(-(w+1.3)*(w+1.3)*46.0); float bar=0.5+0.5*cos(6.2832*(uClock.y-x*0.5)); return on*uKa.w*(0.16+0.18*bar+0.42*uClock.z*exp(-x*1.2)+0.95*run); }
+/* four figures, eight bars each: a run from the altar, two runs that meet, piers that answer each other, one long breath */
+float n_fig(float x,float z,float m){ float ph=uClock.x, bar=0.5+0.5*cos(6.2832*(uClock.y-x*0.5)); if(m<0.5){ float w=x-ph*1.3; return 0.07+0.11*bar+0.40*uClock.z*exp(-x*1.2)+0.95*(exp(-w*w*46.0)+0.8*exp(-(w+1.3)*(w+1.3)*46.0)); } if(m<1.5){ float y=1.0-abs(x-0.5)*2.0, w=y-ph*1.25; return 0.07+0.09*bar+0.34*uClock.z*(1.0-y)+1.0*(exp(-w*w*30.0)+0.8*exp(-(w+1.25)*(w+1.25)*30.0)); }
+  if(m<2.5){ float c=cos(3.14159*((N_ZW-z)/N_BAY+floor(uClock.w+1e-3))); return 0.06+0.08*bar+1.05*exp(-ph*2.4)*smoothstep(-0.35,0.65,c); } float s=0.5+0.5*cos(6.2832*(uClock.w*0.125-x)); return 0.09+0.80*s*s+0.22*uClock.z*exp(-x*2.0); }
+float n_col(float z){ float x=clamp((z-N_ZE)/224.0,0.0,1.0); float on=1.0-smoothstep(-10.0,2.0,z-uKa.z); if(on*uKa.w<0.002) return 0.0; float P=uClock.w/32.0, m=mod(floor(P),4.0), f=smoothstep(0.96,1.0,fract(P)); float a=n_fig(x,z,m); if(f>0.0) a=mix(a,n_fig(x,z,mod(m+1.0,4.0)),f); return on*uKa.w*a; }
 float n_rib(float y,float z){ float x=clamp((z-N_ZE)/224.0,0.0,1.0), h=clamp((y-41.0)/20.0,0.0,1.0); float ph=uClock.x; float w=h-fract(ph-x*0.5)*1.5+0.1; return uKb.x*(0.12+0.30*uClock.z*(1.0-h)+1.0*exp(-w*w*26.0)); }
 /* the rose as projector: hard petals of light from a point far behind it */
 const vec3 N_PJ=vec3(0.0,58.0,-286.0);
-vec3 n_beams(vec3 p,float soft){ vec3 d=p-N_PJ; float k=(N_ZG-N_PJ.z)/max(d.z,1.0); vec2 q=(d.xy*k+vec2(0.0,N_PJ.y-N_RY-3.0))/N_RR; if(d.z<78.0) return vec3(0.0); float t=uClock.w*0.125; q+=0.05*vec2(sin(t*0.7),cos(t*0.53)); float r=length(q); if(r>1.0) return vec3(0.0); float a=atan(q.y,q.x)/6.28318; float dir=r<0.18?1.0:(r<0.42?-0.7:0.45); float n=r<0.18?6.0:(r<0.42?12.0:24.0); float f=abs(fract(a*n+dir*t*0.5)-0.5)*2.0; float e=0.03+soft; float open=0.22+0.12*sin(uClock.w*0.3927+r*7.0); float m=smoothstep(open+e,open-e,f); float g=abs(fract(r*7.0-t*0.5)-0.5)*2.0; m*=smoothstep(0.12,0.12+e*2.0,g); vec3 c=r<0.18?vec3(1.25,0.72,0.26):(r<0.42?vec3(1.15,0.09,0.13):(r<0.70?vec3(0.10,0.20,1.25):vec3(1.1,0.55,0.14))); return c*m*uKb.y*(0.55+0.75*uClock.z); }
+vec3 n_beams(vec3 p,float soft){ vec3 d=p-N_PJ; float k=(N_ZG-N_PJ.z)/max(d.z,1.0); vec2 q=(d.xy*k+vec2(0.0,N_PJ.y-N_RY-3.0))/N_RR; if(d.z<78.0) return vec3(0.0); float t=uClock.w*0.125; q+=0.05*vec2(sin(t*0.7),cos(t*0.53)); float r=length(q); if(r>1.0) return vec3(0.0); float a=atan(q.y,q.x)/6.28318; float dir=r<0.18?1.0:(r<0.42?-0.7:0.45); float n=r<0.18?6.0:(r<0.42?12.0:24.0); float f=abs(fract(a*n+dir*t*0.5)-0.5)*2.0; float e=0.03+soft; float open=0.22+0.12*sin(uClock.w*0.3927+r*7.0); float m=smoothstep(open+e,open-e,f); float g=abs(fract(r*7.0-t*0.5)-0.5)*2.0; m*=smoothstep(0.12,0.12+e*2.0,g); vec3 c=r<0.18?vec3(1.25,0.72,0.26):(r<0.42?vec3(1.15,0.09,0.13):(r<0.70?vec3(0.10,0.20,1.25):vec3(0.04,0.30,0.78))); return c*m*uKb.y*(0.55+0.75*uClock.z); }
 /* metal has to see something: rows of flames near the ground, dark piers between them. Mean about 1 */
 float n_studio(vec3 R,float ro,float ph){ float az=atan(R.x,R.z); float st=0.5+0.5*cos(az*13.0+2.0*sin(az*3.0+ph)); st=0.30+1.9*st*st*st; return mix(st*(0.45+1.7*exp(-R.y*R.y*7.0)),1.0,smoothstep(0.22,0.70,ro)*0.85+0.10); }
 /* gold stays gold even in the cold light of the clerestory */
@@ -83,7 +85,7 @@ vec4 n_air(vec3 ro,vec3 rd,float m,float jit,out float dist){ vec3 L=vec3(0.0); 
 #endif
     vec3 s=vec3(0.0); if(dv>0.002){ if(ax<11.0) { vec3 a=n_sunA(p,AIR_BL); a=mix(a,l_luma(a)*vec3(1.7,1.0,0.42),0.62); s+=a*pA*0.085*smoothstep(11.0,10.3,ax); } if(p.y<53.0) s+=n_sunB(p,AIR_BL)*(pB*1.7*sh/d); }
     float zi=(N_ZW-p.z)/N_BAY; vec2 q=vec2(ax-11.4,(zi-floor(zi+0.5))*N_BAY); float r2=dot(q,q); float cg=n_cand(p.z); if(cg>0.01) s+=vec3(1.0,0.42,0.11)*cg*0.055*exp(-p.y*0.5)/(1.0+r2*0.35);
-    if(uKa.w>0.002&&ax<25.0&&p.y<42.0){ float c=n_col(p.z); s+=uColC*c*0.16/(r2+0.10); }
+    if(uKa.w>0.002&&ax<25.0&&p.y<42.0){ float c=n_col(p.z); s+=uColC*c*0.10/(r2+0.10); }
     if(uKb.y>0.002&&ax<13.0) s+=n_beams(p,0.0)*pP*13.0;
     vec3 rp=p-uPlayer-vec3(0.0,1.0,0.0); s+=rl/(1.0+dot(rp,rp)*1.4);
     float e=d*dt; vec3 g=s*e*T; L+=g; float lw=l_luma(g); wd+=lw*t; ws+=lw; T*=exp(-e); }
@@ -106,7 +108,7 @@ const arr = (w: number, h: number, n: number, mips: boolean) => { const t = new 
  * The glass keeps its full colour where it falls as a picture; the light between the pictures stays close to neutral.
  */
 const GRADE: { gain: number; pow: number; sat: number; tint: [number, number, number] }[] = [
-  { gain: 17, pow: 0.88, sat: 0.26, tint: [0.62, 0.90, 1.30] }, { gain: 6.5, pow: 0.74, sat: 0.9, tint: [1.5, 0.95, 0.5] }, { gain: 13, pow: 0.9, sat: 1, tint: [1, 1, 1] }, { gain: 11, pow: 0.9, sat: 1, tint: [1, 1, 1] }, { gain: 14, pow: 0.86, sat: 0.32, tint: [1.40, 0.98, 0.58] },
+  { gain: 17, pow: 0.88, sat: 0.26, tint: [0.62, 0.90, 1.30] }, { gain: 6.5, pow: 0.74, sat: 0.9, tint: [1.5, 0.95, 0.5] }, { gain: 9, pow: 0.94, sat: 1, tint: [1, 1, 1] }, { gain: 13, pow: 0.9, sat: 1, tint: [1, 1, 1] }, { gain: 14, pow: 0.86, sat: 0.32, tint: [1.40, 0.98, 0.58] },
 ];
 /** Decodes everything the light needs. Missing files fall back to neutral light so the building always stands. */
 export async function loadLight(ctx: Ctx, atlas: { w: number; h: number; key: number }): Promise<Tex> {
