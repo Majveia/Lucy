@@ -20,12 +20,12 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 | score and sound | audio | landed; to raise: mixer and limiter, codec delay in the bank, nobody has heard it yet |
 | controls, camera, interface | flow-ui | landed; to raise: player and camera rewrite, critic |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | being built |
-| The Mirror Sea | sea | being built |
-| The Garden | garden | being built |
-| The Dust | dunes | being built |
-| Inside the Eye | eye | next |
-| sparks, doors, tunnel, light effects | threads | next |
+| The Nave | nave | runs in a first complete form; to raise: architecture reads too dark, critic |
+| The Mirror Sea | sea | landed (docs/notes/sea.md); to raise: independent critic |
+| The Garden | garden | runs in a first complete form (docs/notes/garden.md); being tuned |
+| The Dust | dunes | runs; figures, wind and awakening being finished |
+| Inside the Eye | eye | being built |
+| sparks, doors, tunnel, light effects | threads | being built |
 
 ## After the waves
 Independent critics per world and for the whole journey, integration test of the full arc on desktop, touch and gamepad, performance, README (credits, controls, honest notes on techniques, ElevenLabs free-tier licence and attribution), production build, private artifact for the user (then declare `downloads`, `ui`, `room`), PR text.

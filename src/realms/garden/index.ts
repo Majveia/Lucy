@@ -1,0 +1,94 @@
+import * as THREE from 'three';
+import { Realm, type CineShot, type Ctx, type GroundHit } from '../../core/types';
+import { defaultLook } from '../../core/post-types';
+import { Atmosphere } from '../../core/atmosphere';
+import { EnvBaker, makeSun, skyDome } from '../../core/scene-kit';
+import { clamp, lerp, smooth as smoothstep } from '../../core/math';
+import { keyShot } from '../../play/camera';
+import { HEART, HEART_ANG, POOL_Y, ROSE, TREE_Y, coord, gradTree, sdTree, strands, stump, type Hit } from './treeform';
+import { Shared } from './shared';
+import { Land, SPAWN } from './land';
+import { Tree } from './tree';
+import { AERIAL, ENV, SKY, VOLUME } from './sky';
+import { Presence, Trail } from './field';
+import { Grass } from './grass';
+import { Flowers } from './flowers';
+import { Birds } from './birds';
+import { Water } from './water';
+import { Life } from './life';
+import { Far } from './far';
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+/** THE GARDEN. The last ten minutes of an evening on a world that never had a war. */
+export default class Garden extends Realm {
+  readonly id = 'garden' as const; readonly dropAt = 0.25; override awakenDuration = 18;
+  private atm = new Atmosphere({ aerialScale: 3, mie: 2.0e-3, mieAbs: 0.3e-3, sunColor: new THREE.Color(7.5, 7.5, 7.5) }); private G: Shared; private sun: any; private env!: EnvBaker; private land!: Land; private tree!: Tree; private hits: GroundHit[] = []; private hi = 0; private gr: [number, number, number] = [0, 1, 0]; private envAt = -1; private stillT = 0; private trail!: Trail; private grass!: Grass; private flowers!: Flowers; private birds!: Birds; private water!: Water; private far_!: Far; private frus = new THREE.Frustum(); private pm = new THREE.Matrix4();
+  constructor(ctx: Ctx) { super(ctx); this.G = new Shared(ctx, this.atm); for (let i = 0; i < 16; i++) this.hits.push({ y: 0, n: V(0, 1, 0), kind: 'grass' }); }
+
+  // ---------------------------------------------------------------- ground and wood
+  private wood(x: number, y: number, z: number) { if (x * x + z * z > 285 * 285 || y > 420) return 1e3; return sdTree(x, y - TREE_Y, z); }
+  ground(p: THREE.Vector3): GroundHit {
+    const o = this.hits[(this.hi = (this.hi + 1) & 15)]; const gy = this.floor(p.x, p.z); o.y = gy; o.kind = 'grass'; this.land.normal(p.x, p.z, o.n); const pool = Math.hypot(p.x - HEART.x, p.z - HEART.z); if (pool < HEART.pool) { o.y = Math.max(gy, POOL_Y); o.kind = 'water'; o.n.set(0, 1, 0); } else if (pool < HEART.r + 2) { o.kind = 'stone'; const e = 0.4; o.n.set(this.floor(p.x - e, p.z) - this.floor(p.x + e, p.z), 2 * e, this.floor(p.x, p.z - e) - this.floor(p.x, p.z + e)).normalize(); }
+    if (p.x * p.x + p.z * p.z < 285 * 285 && p.y > gy - 6) { let y = p.y + 1.2; let d = this.wood(p.x, y, p.z); for (let i = 0; i < 10 && d < 0.02; i++) { y += Math.max(0.12, -d); d = this.wood(p.x, y, p.z); if (y > p.y + 5) break; } if (d >= 0.02) { for (let i = 0; i < 60 && y > o.y; i++) { if (d < 0.025) break; y -= Math.min(Math.max(0.02, d * 0.96), 5); d = this.wood(p.x, y, p.z); } if (d < 0.05 && y > o.y) { gradTree(p.x, y - TREE_Y, p.z, this.gr, 0.25); if (this.gr[1] > 0.22) { o.y = y; o.n.set(this.gr[0], this.gr[1], this.gr[2]).normalize(); o.kind = 'stone'; } } } }
+    return o;
+  }
+  private floor(x: number, z: number) { const s = stump(x, z); return s > -500 ? s : this.land.h(x, z); }
+  collide(p: THREE.Vector3, r: number, push: THREE.Vector3) { const d = this.wood(p.x, p.y, p.z); if (d >= r) return false; gradTree(p.x, p.y - TREE_Y, p.z, this.gr, 0.2); const l = Math.hypot(this.gr[0], this.gr[1], this.gr[2]) || 1; push.set(this.gr[0], this.gr[1], this.gr[2]).multiplyScalar((r - d) / l); return true; }
+
+  async build() {
+    const { ctx, G } = this, U = ctx.U; this.look = defaultLook({ exposure: 1, contrast: 1.12, saturation: 1.06, bloom: 0.07, halation: 0.3, vignette: 0.3, grain: 0.02, ao: 1, gi: 0.8, ssr: 0.35, motionBlur: 0.5 });
+    this.physics = { gravity: 15, cruise: 24, surge: 70, hover: 0.7, center: V(0, 0, 250), radius: 1500, ceiling: 650 };
+    this.time(0); this.sun = makeSun(ctx, { reach: 130, radius: 2.6 }); this.sun.intensity = 1; this.scene.add(this.sun); this.atm.update(ctx.renderer, ctx.camera, false);
+    this.land = new Land(ctx, G, this.sun); await this.land.bake(); await ctx.breathe(); this.tree = new Tree(ctx, G, this.sun); await this.tree.build(); await ctx.breathe();
+    this.trail = new Trail(ctx, G.u.tTrail); this.land.relight(this.atm.sun); const pres = new Presence(); pres.bake(ctx, G.u); await ctx.breathe(); this.grass = new Grass(ctx, G, this.sun, pres); await ctx.breathe(); this.flowers = new Flowers(ctx, G, this.sun, this.grass.eye, pres); await ctx.breathe(); this.scene.add(this.grass.group, this.flowers.group, this.land.mesh, this.tree.solid); this.fx.add(this.tree.glow); const su = { ...G.u, ...this.atm.uniforms }; this.scene.add(skyDome(U, SKY, su)); this.env = new EnvBaker(ctx.renderer, U, ENV, su);
+    this.aerial = { glsl: AERIAL, uniforms: su }; this.volume = { glsl: VOLUME, uniforms: { ...G.u }, scale: 0.5, temporal: 0.92 } as any;
+    this.water = new Water(ctx, G, this.atm.uniforms, this.sun); this.scene.add(this.water.group); const life = new Life(ctx, G); this.scene.add(life.solid); this.fx.add(life.glow); await ctx.breathe(); this.far_ = new Far(ctx, G, this.atm.uniforms, this.land); this.scene.add(this.far_.solid); this.fx.add(this.far_.fx); await ctx.breathe(); this.birds = new Birds(ctx, G); this.fx.add(this.birds.mesh); await this.birds.warm(() => ctx.breathe()); this.water.mirror.hide = [this.grass.group, this.flowers.group, this.land.mesh, this.water.group, life.solid];
+    this.place(); this.dusk(this.awaken); this.relight(); await ctx.breathe();
+  }
+  private place() {
+    const f = (x: number, z: number) => this.floor(x, z), at = (x: number, z: number, up: number): [number, number, number] => [x, f(x, z) + up, z]; const { x, z } = SPAWN; this.spawn = { position: V(x, f(x, z) + 0.9, z), yaw: 0.2, pitch: 0, speed: 0 }; this.heart = { position: V(HEART.x, POOL_Y + 1.2, HEART.z), radius: 9 };
+    const hc = Math.cos(HEART_ANG), hs = Math.sin(HEART_ANG); const main: THREE.Vector3[] = []; for (const [a, b, u] of [[2, 800, 1.6], [-14, 730, 1.6], [-30, 660, 1.6], [6, 590, 1.6], [34, 520, 2.4], [16, 450, 1.8], [-8, 390, 2.4], [14, 330, 1.7], [42, 270, 1.7], [44, 215, 1.8], [30, 165, 1.7], [HEART.x + 1, HEART.z + 30, 1.6]]) main.push(V(a, f(a, b) + u, b));
+    const ramp = strands().find(s => s.kind === 'ramp'); const climb: THREE.Vector3[] = []; if (ramp) { const n = ramp.p.length; for (let i = 2; i < n; i += Math.max(1, Math.floor(n / 90))) { const p = ramp.p[i] as any, u = ramp.up[i] as any, r = ramp.r[i]; const k = 0.18 * r + 1.6; climb.push(V(p[0] + u[0] * k, p[1] + TREE_Y + u[1] * k, p[2] + u[2] * k)); } const e = climb[climb.length - 1]; for (let i = 1; i <= 5; i++) { const t = i / 5; climb.push(V(e.x + 60 * i, lerp(e.y, f(e.x + 300, e.z + 300) + 6, t * t), e.z + 60 * i)); } }
+    this.paths = [{ points: main, count: 120, color: 0xffc46a }]; if (climb.length > 4) this.paths.push({ points: climb, count: 190, color: 0xffd9a0 });
+    const gx = x + 30, gz = z + 70; this.gates = [{ to: 'deep', position: V(gx, f(gx, gz) + 9, gz), normal: V(-0.2, 0, -1).normalize(), radius: 8 }, { to: 'deep', position: V(HEART.x + hs * 26, POOL_Y + 9, HEART.z - hc * 26), normal: V(-hs, 0, hc).normalize(), radius: 7, open: () => this.awaken > 0.95 }];
+    const S = this.atm.sun; void S; const T = (d: number, a: number, up: number): [number, number, number] => { const ang = HEART_ANG + a; return at(Math.cos(ang) * d, Math.sin(ang) * d, up); };
+    this.views = {
+      spawn: {}, meadow: { pos: at(-26, 566, 0.85), target: [-120, f(-26, 566) + 14, 330], fov: 52, focus: 7, dof: 0.12 }, tree: { pos: at(120, 640, 9), target: [-14, 196, 0], fov: 44 }, bark: { pos: [0, 0, 0], target: [0, 0, 0], fov: 45 }, crown: { pos: [52, TREE_Y + 214, 96], target: [-30, TREE_Y + 262, -60], fov: 66 }, macro: { pos: at(-20, 640, 0.95), target: [-20.1, f(-20, 640) + 0.93, 639.6], fov: 40 },
+      murmuration: { pos: at(-40, 610, 3), target: [-300, 236, 230], fov: 60, t: 5 }, pool: { pos: T(126, 0.05, 2.1), target: [0, TREE_Y + 24, 0], fov: 66 }, awakened: { pos: at(120, 640, 6), target: [-4, 214, 0], fov: 56, awaken: 1, t: 3 }, dancing: { pos: T(127, -0.17, 2.6), target: [0, TREE_Y + 46, 0], fov: 64, awaken: 1, t: 4 }, wake: { player: { pos: at(30, 520, 1), yaw: 0.2, speed: 24 } }, rose: { pos: [Math.cos(ROSE.ang) * 62, TREE_Y + ROSE.y - 4, Math.sin(ROSE.ang) * 62], target: [Math.cos(ROSE.ang) * ROSE.out, TREE_Y + ROSE.y, Math.sin(ROSE.ang) * ROSE.out], fov: 40 },
+    };
+    const mur = this.views.murmuration; Object.defineProperty(this.views, 'murmuration', { enumerable: true, configurable: true, get: () => ({ ...mur, target: this.birds.where().toArray() }) });
+    // the flower moves with the wind: look for it when asked
+    const mac = this.views.macro; Object.defineProperty(this.views, 'macro', { enumerable: true, configurable: true, get: () => { const h = this.flowers.hero(-6, 700); if (!h) return mac; const s = this.atm.sun; const d = V(-s.x, 0, -s.z).normalize(), side = V(d.z, 0, -d.x); const p = h.head.clone().addScaledVector(d, 0.36).addScaledVector(side, 0.17); p.y += 0.045; return { pos: p.toArray(), target: [h.head.x - 0.03, h.head.y + 0.035, h.head.z], fov: 44, focus: 0.4, dof: 0.16, t: 0 }; } });
+    // a metre from the bark, where the evening light rakes over leaf gold
+    const L = strands(), Q: number[][] = [], C: number[][] = [], H: Hit = { d: 0, id: 0, id2: 0, seg: 0, t: 0 }; for (let a = 0; a < 30; a++) for (let y = 7; y < 42; y += 1.1) { const an = HEART_ANG + Math.PI + (a % 2 ? 1 : -1) * (0.62 + a * 0.028); let r = 62; for (let i = 0; i < 90; i++) { const d = this.wood(Math.cos(an) * r, TREE_Y + y, Math.sin(an) * r); if (d < 0.04) break; r -= Math.min(Math.max(d * 0.95, 0.03), 4); if (r < 5) break; } if (r < 5 || r > 34) continue; const x0 = Math.cos(an) * r, z0 = Math.sin(an) * r; sdTree(x0, y, z0, H); const st = L[H.id]; if (!st || st.kind === 'ramp' || st.kind === 'stub') continue; const c = coord(st, H.seg, H.t, x0, y, z0), rad = st.r[H.seg]; if (rad < 1.4) continue; gradTree(x0, y, z0, this.gr, 0.4); const g = this.gr, lit = g[0] * this.atm.sun.x + g[1] * this.atm.sun.y + g[2] * this.atm.sun.z; if (lit < 0.12 || lit > 0.75) continue; let free = true; const sv = this.atm.sun; for (let q = 1.2; q < 90 && free; ) { const e = this.wood(x0 + g[0] * 0.3 + sv.x * q, TREE_Y + y + g[1] * 0.3 + sv.y * q, z0 + g[2] * 0.3 + sv.z * q); if (e < 0.05) free = false; q += Math.min(Math.max(e, 0.3), 4.4); } if (!free) continue; Q.push([c.u * Math.PI * 2 * rad, c.v, rad, g[1] * 0.8 + 0.26 * smoothstep(95, 8, y)]); C.push([x0, y + TREE_Y, z0, g[0], g[1], g[2]]); }
+    if (Q.length) { const b = this.tree.probe(Q); let k = 0; for (let i = 0; i < Q.length; i++) if (b[i * 4] > b[k * 4]) k = i; const c = C[k]; const n = V(c[3], c[4], c[5]), s = V(-n.z, 0, n.x).normalize(); const p = V(c[0], c[1], c[2]).addScaledVector(n, 1.5).addScaledVector(s, 0.55); this.views.bark = { pos: p.toArray(), target: [c[0], c[1] + 0.1, c[2]], fov: 58, focus: 1.6, dof: 0.05 }; }
+  }
+
+  // ---------------------------------------------------------------- the evening
+  /** sun and air for a moment of the awakening; every value is a continuous function of k */
+  private time(k: number) {
+    const el = k < 0.25 ? lerp(7.4, -1.6, smoothstep(0, 0.25, k)) : lerp(-1.6, -7.5, smoothstep(0.25, 0.9, k)); const e = (el * Math.PI) / 180, a = HEART_ANG + Math.PI; this.atm.sun.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).normalize(); const U = this.ctx.U; U.uSunDir.value.copy(this.atm.sun); this.atm.sunlight(U.uSunCol.value); if (el < 0) U.uSunCol.value.multiplyScalar(smoothstep(-2, 0.6, el)); return el;
+  }
+  private dusk(k: number) {
+    const { ctx, G } = this, U = ctx.U, u = G.u; const el = this.time(k); if (this.sun) { this.sun.position.copy(this.atm.sun); if (this.atm.sun.y < 0.01) this.sun.position.y = 0.01; this.sun.color.copy(U.uSunCol.value); }
+    const day = smoothstep(-5, 6, el), night = smoothstep(0.2, 0.75, k), hush = smoothstep(0, 0.16, k) * (1 - smoothstep(0.25, 0.4, k)); u.uNight.value = night; u.uHush.value = hush; const mix = (o: THREE.Vector3, d: number[], n: number[]) => o.set(lerp(n[0], d[0], day), lerp(n[1], d[1], day), lerp(n[2], d[2], day));
+    mix(u.uAmbUp.value, [0.13, 0.27, 0.36], [0.022, 0.060, 0.115]); mix(u.uAmbDn.value, [0.022, 0.050, 0.040], [0.004, 0.010, 0.016]); mix(u.uAmbSun.value, [0.26, 0.145, 0.045], [0.020, 0.016, 0.026]);
+    const strike = 0.25; const front = k > strike ? 6 + 2600 * Math.pow(clamp((k - strike) / 0.55), 1.7) : 0; u.uBloomF.value.set(front, k > strike ? 1 - smoothstep(0.72, 0.95, k) : 0, smoothstep(0.7, 1, k), smoothstep(strike, 0.5, k)); u.uGoldF.value.set(k > 0.28 ? 620 * Math.pow(clamp((k - 0.28) / 0.34), 1.3) + 1.5 : 0, smoothstep(0.28, 0.4, k), clamp((k - 0.42) / 0.36), smoothstep(0.8, 1, k)); u.uLamp.value.set(0, 0, 0, 1.15 * smoothstep(0.42, 0.8, k));
+    u.uWindD.value.z = lerp(1, 0.02, hush); this.look.bloom = lerp(0.07, 0.12, night); this.look.exposure = 1; ctx.U.uAwaken.value = k; void ctx.pipeline;
+  }
+  private relight() { const s = this.atm.sun.clone(); if (s.y < 0.012) s.y = 0.012; s.normalize(); this.land.relight(s); this.tree.relight(s); if (Math.abs(this.envAt - this.awaken) > 0.07 || (this.awaken === 1 && this.envAt !== 1) || (this.awaken === 0 && this.envAt !== 0)) { this.envAt = this.awaken; this.scene.environment = this.env.bake(); this.scene.environmentIntensity = 1; } }
+
+  enter() { if ((this.ctx as any).story?.awakened?.has?.('garden')) { this.awaken = 1; } }
+  update(dt: number, _t: number) {
+    const { ctx } = this, cam = ctx.camera; this.stillT += dt; ctx.U.uWind.value.set(this.G.u.uWindD.value.x * 6, 0, this.G.u.uWindD.value.y * 6, this.G.u.uWindD.value.z * 0.6); this.dusk(this.awaken); this.relight(); this.atm.update(ctx.renderer, cam); cam.updateMatrixWorld(); this.land.update(cam); this.tree.update(cam); this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.frus.setFromProjectionMatrix(this.pm, cam.coordinateSystem, (cam as any).reversedDepth); for (const p of this.frus.planes) p.constant += 0.6; const eye = Math.max(0, cam.position.y - this.land.h(cam.position.x, cam.position.z)); this.grass.eye.value.set(eye, (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, ctx.U.uRes.value.y), 0, 0); for (const f of this.grass.fields) f.update(cam.position, eye, this.frus, this.land); for (const f of this.flowers.fields) f.update(cam.position, eye, this.frus, this.land); this.birds.update(dt, this.awaken); this.far_.update(ctx.U.uTime.value, this.land); this.water.update(cam, this.frus, [this.scene]); const pl = ctx.U.uPlayer.value; this.trail.update(dt, pl, pl.y - this.floor(pl.x, pl.z));
+  }
+
+  introShot(): CineShot | null {
+    const f = (x: number, z: number) => this.floor(x, z); return keyShot([{ at: 0, pos: [-22, f(-22, 700) + 0.7, 700], target: [-60, f(-22, 700) + 6, 560], fov: 46 }, { at: 0.55, pos: [-6, f(-6, 790) + 7, 790], target: [-20, 90, 300], fov: 52 }, { at: 1, pos: [4, f(4, 860) + 5, 862], target: [-10, 150, 0], fov: 58 }].map(k => ({ ...k, at: k.at * 9 })) as any, { duration: 9, blendIn: 0, blendOut: 1.6, letterbox: 1, playable: false, ease: 'smooth' } as any);
+  }
+  awakenShot(): CineShot | null {
+    const hc = Math.cos(HEART_ANG), hs = Math.sin(HEART_ANG), P = (d: number, y: number, s = 0): [number, number, number] => [hc * d - hs * s, y, hs * d + hc * s]; return keyShot([{ at: 0, pos: P(142, POOL_Y + 3.5, 4), target: P(0, TREE_Y + 26), fov: 60 }, { at: 0.24, pos: P(136, POOL_Y + 2.4, 2), target: P(0, TREE_Y + 34), fov: 52 }, { at: 0.36, pos: P(176, POOL_Y + 16, -26), target: P(30, TREE_Y + 46), fov: 62 }, { at: 0.62, pos: P(330, 120, -150), target: P(0, 190), fov: 62 }, { at: 0.86, pos: P(560, 96, -210), target: P(0, 196), fov: 50 }, { at: 1, pos: P(600, 70, -190), target: P(0, 190), fov: 48 }].map(k => ({ ...k, at: k.at * this.awakenDuration })) as any, { duration: this.awakenDuration, blendIn: 1.2, blendOut: 2, letterbox: 1, playable: false, ease: 'smooth' } as any);
+  }
+  override dispose() { super.dispose(); this.birds?.dispose(); this.water?.dispose(); this.trail?.dispose(); this.land?.dispose(); this.tree?.dispose(); this.env?.dispose(); this.atm.dispose(); }
+}

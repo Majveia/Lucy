@@ -1,0 +1,27 @@
+import { ATMOSPHERE_GLSL } from '../../core/atmosphere';
+import { GARDEN } from './shared';
+
+/** Evening air: atmosphere, high ice clouds combed by the wind, and the stars that wait behind them. */
+export const HEAVEN = /* glsl */ `
+vec3 g_stars(vec3 d){ vec3 o=vec3(0.0); vec3 a=abs(d); float m=max(a.x,max(a.y,a.z)); vec3 q=d/m; vec2 f; float s; if(m==a.x){ f=q.yz; s=q.x*3.0; } else if(m==a.y){ f=q.xz; s=q.y*5.0; } else { f=q.xy; s=q.z*7.0; }
+  for(int L=0;L<2;L++){ float N=L==0?30.0:88.0; vec2 g=f*N+s*17.0, id=floor(g); vec3 h=l_hash32(id+float(L)*91.0); vec2 c=0.2+0.6*h.xy; float r=length(g-id-c)/N; float b=pow(h.z,L==0?24.0:14.0)*(L==0?2.4:0.42); float px=0.8/uRes.y; float w=max(px,0.00055); float tw=0.72+0.28*sin(uTime*(1.0+3.0*h.x)+h.y*50.0); o+=b*tw*exp(-r*r/(w*w))*l_sq(0.00055/w)*2.0*mix(vec3(1.0,0.72,0.45),vec3(0.62,0.78,1.0),h.x); }
+  return o; }
+vec4 g_cirrus(vec3 d){ if(d.y<0.006) return vec4(0.0); float k=1.0/(d.y+0.055); vec2 p=d.xz*k; vec2 dr=vec2(0.0045,0.0031)*uTime; vec2 w=(textureLod(tNoise2,p*0.045+dr*0.4,0.0).rg-0.5); mat2 R=mat2(0.80,-0.60,0.60,0.80); vec2 q=R*(p+w*1.5)+dr; float a=textureLod(tNoise2,q*vec2(0.022,0.085)+0.2,0.0).r; float b=textureLod(tNoise2,q*vec2(0.055,0.31)+w*0.1,0.0).r; float c=textureLod(tNoise2,q*vec2(0.16,0.95)+w*0.25,0.0).r; float cover=textureLod(tNoise2,p*0.017+0.63+dr*0.2,0.0).r; float n=a*0.55+b*0.30+c*0.15; float den=smoothstep(0.44,0.80,n+0.55*(cover-0.5)); den*=smoothstep(0.006,0.10,d.y); return vec4(den,n,c,cover); }
+vec3 g_heaven(vec3 d, bool disc){
+  vec3 c=atmSky(vec3(d.x,max(d.y,-0.02),d.z)); float mu=dot(d,uSunDir), s=max(mu,0.0); 
+  /* the hush: press the blue down into teal, let the gold stand */ float lum=l_luma(c); float warm0=smoothstep(0.35,1.0,mu)*smoothstep(0.55,0.0,d.y); c=mix(vec3(lum),c,mix(1.45,1.12,warm0)); c=max(c,0.0)*mix(vec3(0.42,0.80,0.92),vec3(1.10,0.92,0.66),warm0); c*=mix(0.58,1.0,smoothstep(-0.2,0.95,mu)); c*=mix(1.0,0.55,smoothstep(0.10,0.75,d.y)); if(uNight>0.0){ float y=max(d.y,0.0); vec2 az=normalize(d.xz+1e-5), sz=normalize(uSunDir.xz); c+=uNight*(mix(vec3(0.016,0.046,0.082),vec3(0.0026,0.0085,0.027),smoothstep(0.0,0.55,y))+vec3(0.20,0.070,0.018)*exp(-y*11.0)*pow(max(dot(az,sz)*0.5+0.5,0.0),7.0)); }
+  c+=uSunCol*vec3(1.0,0.86,0.62)*(0.020*pow(s,5.0)+0.060*pow(s,22.0)+0.20*pow(s,130.0))*smoothstep(-0.10,0.02,uSunDir.y+0.06); vec4 ci=g_cirrus(d); if(ci.x>0.0){ vec3 lit=uSunCol*(0.030+0.11*pow(s,5.0)+0.55*pow(s,48.0)); vec3 warm=mix(vec3(0.95,0.52,0.42),vec3(1.0,0.86,0.62),smoothstep(0.2,0.95,mu)); vec3 cl=lit*warm+c*0.72+uAmbUp*0.10; c=mix(c,cl,ci.x*0.66); }
+  vec3 st=g_stars(d)*uNight*(1.0-ci.x*0.8)*smoothstep(0.0,0.22,d.y); c+=st*1.2; c+=uLampCol*uLamp.w*0.030*pow(max(dot(d,normalize(G_LAMP-uCam)),0.0),6.0)*(1.0+2.5*ci.x);
+  if(disc) c+=atmSun(d)*(1.0-0.75*ci.x)*0.16; return c; }
+`;
+export const SKY = ATMOSPHERE_GLSL + GARDEN + HEAVEN + 'vec3 sky(vec3 rd, vec2 uv){ return g_heaven(rd,true); }';
+export const ENV = ATMOSPHERE_GLSL + GARDEN + HEAVEN + 'vec3 env(vec3 d){ vec3 c=g_heaven(vec3(d.x,abs(d.y),d.z),false); return d.y<0.0?mix(c*0.08,uAmbDn,smoothstep(0.0,-0.2,d.y)):c; }';
+export const AERIAL = ATMOSPHERE_GLSL + GARDEN + /* glsl */ `
+vec3 aerial(vec3 c, vec3 w, vec3 ro, vec3 rd, float d, bool sky){ if(sky) return c; vec4 a=atmAerial(vUv,d); float mu=dot(rd,uSunDir); vec3 t=mix(vec3(0.62,0.82,0.92),vec3(1.08,0.98,0.82),smoothstep(0.4,1.0,mu)); return c*a.a+a.rgb*t*mix(0.40,0.85,smoothstep(0.0,0.95,mu)); }`;
+export const VOLUME = GARDEN + /* glsl */ `
+void volume(vec3 ro, vec3 rd, float tMax, vec4 b, vec2 uv, out vec3 L, out float T, out float dist){
+  float m=min(tMax,1500.0); L=vec3(0.0); T=1.0; dist=m*0.45; float mu=dot(rd,uSunDir); float ph=l_hg(mu,0.70)*1.25+l_hg(mu,0.2)*0.45; float far=smoothstep(200.0,1500.0,m); float wd=0.0, ws=0.0; vec3 amb=mix(uAmbUp,uAmbDn,0.25)*0.55;
+  for(int i=0;i<34;i++){ float a=(float(i)+b.x)/34.0, a0=float(i)/34.0, a1=float(i+1)/34.0; float t=a*a*m, dt=(a1*a1-a0*a0)*m; vec3 p=ro+rd*t; vec4 h=g_hn(p.xz); vec4 s=g_site(p.xz); float up=p.y-h.x; 
+    float n=textureLod(tNoise2,p.xz*0.0031+vec2(uTime*0.0011,p.y*0.006),0.0).r; float hol=smoothstep(3.0,22.0,s.z); float d=0.000085*exp(-max(up,0.0)*0.005)*(0.4+1.2*n)+exp(-max(up,0.0)/(2.2+9.0*hol))*(0.0003+0.0070*hol)*smoothstep(0.30,0.72,n+0.22*hol); vec2 hq=p.xz-G_HEART*0.55; d+=0.0016*exp(-dot(hq,hq)/9000.0)*exp(-max(up,0.0)/16.0)*(0.35+1.3*n)+uHush*0.0002; float st=exp(-d*dt);
+    float vis=smoothstep(s.x-0.5,s.x+5.0,up)*g_crown(p,0.0); vec3 ld=G_LAMP-p; float r2=dot(ld,ld); float lk=17000.0/(r2+17000.0); vec3 lp=uLampCol*uLamp.w*lk*lk*4.6; vec3 S=uSunCol*vis*ph+amb+lp; float k=T*(1.0-st); L+=k*S; wd+=k*t; ws+=k; T*=st; }
+  dist=ws>1e-5?wd/ws:dist; }`;

@@ -13,7 +13,7 @@ export interface Chart { id: number; w: number; h: number; x: number; y: number 
 
 export class Charts {
   list: Chart[] = []; private by = new Map<string, Chart>(); w = 0; h = 0;
-  get(name: string, w: number, h: number) { let c = this.by.get(name); if (!c) { c = { id: this.list.length, w: Math.max(4, Math.round(w)), h: Math.max(4, Math.round(h)), x: 0, y: 0 }; this.by.set(name, c); this.list.push(c); } return c; }
+  get(name: string, w: number, h: number) { let c = this.by.get(name); if (!c) { c = { id: this.list.length, w: Math.max(4, 2 * Math.round(w / 2)), h: Math.max(4, 2 * Math.round(h / 2)), x: 0, y: 0 }; this.by.set(name, c); this.list.push(c); } return c; }
   find(name: string) { return this.by.get(name)!; }
   /** shelf packing into a strip of the given width */
   pack(width: number) {
@@ -54,6 +54,8 @@ export class Pen {
   constructor(x: number, y: number) { this.p.push([x, y]); }
   to(x: number, y: number) { this.p.push([x, y]); return this; }
   by(dx: number, dy: number) { const l = this.p[this.p.length - 1]; return this.to(l[0] + dx, l[1] + dy); }
+  /** quadratic curve through a control point */
+  qu(cx: number, cy: number, x: number, y: number) { const a = this.p[this.p.length - 1]; for (let i = 1; i <= 8; i++) { const t = i / 8, s = 1 - t; this.p.push([s * s * a[0] + 2 * s * t * cx + t * t * x, s * s * a[1] + 2 * s * t * cy + t * t * y]); } return this; }
   /** arc around (cx,cy) from angle a0 to a1 (radians) */
   arc(cx: number, cy: number, r: number, a0: number, a1: number, ry = r) { const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) / 0.13)); for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * ry; const l = this.p[this.p.length - 1]; if (Math.hypot(l[0] - x, l[1] - y) > 1e-4) this.p.push([x, y]); } return this; }
 }
@@ -98,6 +100,12 @@ export function sweep(g: Geo, p: Prof, f: Frame[], o: SweepOpts) {
     for (let i = 0; i < p.n; i++) { const px = p.x[i] * k + p.nx[i] * d, py = p.y[i] * k + p.ny[i] * d; let nx = F.x[0] * p.nx[i] + F.y[0] * p.ny[i], ny = F.x[1] * p.nx[i] + F.y[1] * p.ny[i], nz = F.x[2] * p.nx[i] + F.y[2] * p.ny[i]; let X = F.o[0] + F.x[0] * px + F.y[0] * py, Y = F.o[1] + F.x[1] * px + F.y[1] * py, Z = F.o[2] + F.x[2] * px + F.y[2] * py; if (F.dd) { nx -= T[0] * F.dd; ny -= T[1] * F.dd; nz -= T[2] * F.dd; } if (wob || chip) { const q = jitter(g, X, Y, Z, p.e[i], wob, chip, seed); X += nx * q; Y += ny * q; Z += nz * q; } g.v(X, Y, Z, nx, ny, nz, p.s[i] * (o.uvs ?? 1), F.s * (o.uvs ?? 1), ch.id, p.l[i], lv, o.mat, p.e[i], p.c[i], typeof o.aux === 'function' ? o.aux(F.s, i) : o.aux ?? 0); } }
   for (let j = 0; j + 1 < f.length; j++) for (let i = 0; i + 1 < p.n; i++) { if (p.brk[i + 1]) continue; const a = base + j * p.n + i; g.q(a, a + 1, a + 1 + p.n, a + p.n); }
   return ch;
+}
+/** tensor product of a plan outline and a vertical profile (x = offset along the outline normal, y = height) */
+export function loft(g: Geo, p: Prof, v: Prof, o: SweepOpts & { cx?: number; cz?: number; k?: number }) {
+  const ch = g.charts.get(o.chart ?? 'c' + g.charts.list.length, o.lw ?? Math.max(6, Math.ceil(p.ll * LM.across) + 3), o.lh ?? Math.max(4, Math.ceil(v.ll * LM.across) + 3)); const base = g.n, k = o.k ?? 1, l0 = o.l0 ?? 0, l1 = o.l1 ?? 1;
+  for (let j = 0; j < v.n; j++) for (let i = 0; i < p.n; i++) { const d = v.x[j]; const X = (o.cx ?? 0) + p.x[i] * k + p.nx[i] * d, Z = (o.cz ?? 0) + p.y[i] * k + p.ny[i] * d; let Y = v.y[j]; let nx = p.nx[i] * v.nx[j], ny = v.ny[j], nz = p.ny[i] * v.nx[j]; const e = Math.max(p.e[i] * 0.6, v.e[j]); let q = 0; if (o.wob || o.chip) q = jitter(g, X, Y, Z, e, o.wob ?? 0, o.chip ?? 0, o.seed ?? 0); g.v(X + nx * q, Y + ny * q, Z + nz * q, nx, ny, nz, p.s[i], v.s[j] + v.y[0], ch.id, p.l[i], l0 + (l1 - l0) * v.l[j], o.mat, e, Math.max(p.c[i], v.c[j]), typeof o.aux === 'function' ? o.aux(v.y[j], i) : o.aux ?? 0); }
+  for (let j = 0; j + 1 < v.n; j++) { if (v.brk[j + 1]) continue; for (let i = 0; i + 1 < p.n; i++) { if (p.brk[i + 1]) continue; const a = base + j * p.n + i; g.q(a, a + 1, a + 1 + p.n, a + p.n); } } return ch;
 }
 /** vertical frames at the given heights; profile x,y -> world x,z */
 export function vframes(ys: number[], o: { x?: number; z?: number; d?: (y: number) => number } = {}): Frame[] { return ys.map(y => { const e = 0.004; const d = o.d ? o.d(y) : 0; const dd = o.d ? (o.d(y + e) - o.d(y - e)) / (2 * e) : 0; return { o: [o.x ?? 0, y, o.z ?? 0], x: [1, 0, 0], y: [0, 0, 1], t: [0, 1, 0], s: y, d, dd } as Frame; }); }
