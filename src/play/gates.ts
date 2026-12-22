@@ -3,7 +3,7 @@ import type { Ctx, Gate, Realm, RealmId } from '../core/types';
 import { clamp, damp, rng, smooth, TAU } from '../core/math';
 import { surface } from '../core/gbuffer';
 import { fxMaterial, gbufferMaterial } from '../core/scene-kit';
-import { shareSong, T_GLSL } from './fx/glsl';
+import { depthUniform, shareSong, T_GLSL } from './fx/glsl';
 import { glowOf, vignette, floodOf } from './fx/vignettes';
 
 export const GATE_COLOR: Record<RealmId, THREE.ColorRepresentation> = { deep: 0x8fa8ff, nave: 0xb070ff, sea: 0x39b6ff, garden: 0x7dff9a, dunes: 0xffa23c, eye: 0xffe3b0, night: 0x9fc0ff, between: 0xffffff, test: 0xffffff };
@@ -107,6 +107,16 @@ function skinMaterial(ctx: Ctx, U: Record<string, { value: any }>) {
     void main(){ float r=length(vP); if(r>1.0) discard; vec3 e=vW-uCam; float dist=length(e); float ca=abs(dot(e/dist,uNz)); vec3 s=skin(vW,uAt.xyz,uNz,uAt.w); float near=smoothstep(14.0,2.0,dist/uAt.w); vec3 film=l_thinFilm(ca,250.0+230.0*l_n2(vP*0.21+uTime*0.008,0.0).r+60.0*s.z,1.34); float rim=smoothstep(0.80,0.99,r)*smoothstep(1.0,0.985,r); float li=l_sq(max(s.x*0.45+s.y,0.0))*0.9+s.z*0.10; vec3 c=film*(0.010+0.05*rim+0.05*pow(1.0-ca,3.0))*near+(film+uGlow*0.5)*li*0.55; gl_FragColor=vec4(c*uState.x,0.0); }` });
 }
 
+/** The last door stands inside the hole, where there is nothing but black: a pupil. Only the rider can stand before it, the plane of the disc must not cut it. */
+function pupilMaterial(ctx: Ctx, U: Record<string, { value: any }>) {
+  return fxMaterial(ctx.U, { name: 'gatePupil', depthTest: false, uniforms: { ...U, tLinC: depthUniform(ctx) }, vertex: WIN_V, fragment: /* glsl */ `${T_GLSL} uniform sampler2D tLinC; uniform vec3 uGlow,uNz,uSx,uSy,uState; uniform vec4 uAt; varying vec3 vW; varying vec2 vP; ${SKIN}
+    float rl(float x, float px, float w){ float s=max(px*0.8,w); return exp(-l_sq(x/s))*min(1.0,w/(px*0.8)+0.22); }
+    void main(){ float r=length(vP); if(r>1.0) discard; float z=texelFetch(tLinC,ivec2(gl_FragCoord.xy),0).r; if(z<60.0){ vec3 w=(uInvView*vec4(l_viewFromLin(gl_FragCoord.xy/uRes,z,uProjInv),1.0)).xyz; if(distance(w,uPlayer+vec3(0.0,0.9,0.0))<2.4) discard; }
+      vec3 e=vW-uCam; float dist=length(e), near=smoothstep(10.0,4.0,dist/uAt.w), px=1.0/(t_ppm(dist)*uAt.w*max(abs(dot(e/dist,uNz)),0.2)); vec3 s=skin(vW,uAt.xyz,uNz,uAt.w); float q=r+0.010*dot(s.xy,vP/max(r,1e-3)), a=atan(vP.y,vP.x)/L_TAU;
+      float lod=max(0.0,log2(max(1.0,1024.0*5.0*px/(L_TAU*max(q,0.05))))-0.7); float f1=l_n2(vec2(a*5.0+0.03*sin(q*9.0),q*0.22+uTime*0.004),lod).g, f2=l_n2(vec2(a*9.0+0.31,q*0.13-uTime*0.003),lod+0.85).g; float body=smoothstep(0.30,0.44,q)*smoothstep(0.97,0.70,q); float iris=(pow(f1,3.0)*1.5+pow(f2,4.0)*1.2)*body*(0.35+0.65*smoothstep(0.75,0.40,q)); float beat=1.0+0.35*uBeat.x;
+      float lines=rl(q-0.985,px,0.0022)*3.4+rl(q-0.955,px,0.0010)*1.3+rl(q-0.70+0.012*cos(a*L_TAU*24.0),px,0.0009)*0.9+rl(q-0.70-0.012*cos(a*L_TAU*24.0),px,0.0009)*0.9+rl(q-0.335,px,0.0016)*2.4*beat; vec3 g=mix(vec3(1.0,0.50,0.14),vec3(1.0,0.80,0.52),smoothstep(0.75,0.35,q)); gl_FragColor=vec4(g*(lines+iris*1.7*beat+s.z*0.5*body)*near*uState.x,0.0); }` });
+}
+
 // ------------------------------------------------------------------ the doors
 interface Item { g: Gate; at: THREE.Vector3; root: THREE.Object3D; ring: THREE.Mesh | null; win: THREE.Mesh | null; hair: THREE.Mesh | null; side: number; open: number; was: boolean; tilt: number[]; tv: number[]; spin: number[]; sv: number[]; lock: boolean[]; M: THREE.Matrix3[]; Mp: THREE.Matrix3[]; U: Record<string, { value: any }>; axis: THREE.Vector3[]; seed: number; hi: boolean; ph: number }
 const d = new THREE.Vector3(), z1 = new THREE.Vector3(0, 0, 1), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), m4 = new THREE.Matrix4();
@@ -124,12 +134,12 @@ export class Gates {
       const M = WHEELS.map(() => new THREE.Matrix3()), Mp = WHEELS.map(() => new THREE.Matrix3()), sx = new THREE.Vector3().setFromMatrixColumn(root.matrixWorld, 0).normalize(), sy = new THREE.Vector3().setFromMatrixColumn(root.matrixWorld, 1).normalize();
       const U = { uM: { value: M }, uMp: { value: Mp }, uObj: { value: root.matrixWorld }, uGlow: { value: glowOf(g.to) }, uAt: { value: new THREE.Vector4(at.x, at.y, at.z, g.radius) }, uNz: { value: d.clone() }, uSx: { value: sx }, uSy: { value: sy }, uLock: { value: WHEELS.map(() => -100) }, uState: { value: new THREE.Vector3(open ? 1 : 0, 0, R()) }, uGo: { value: 0 } };
       const add = (geo: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D, order: number, name: string) => { const o = new THREE.Mesh(geo, m); o.matrixAutoUpdate = false; o.matrix.copy(root.matrixWorld); o.matrixWorld.copy(root.matrixWorld); o.name = name; o.renderOrder = order; to.add(o); this.mats.push(m); return o; };
-      let ring: THREE.Mesh | null = null, win: THREE.Mesh, hl: THREE.Mesh | null = null; if (bare) win = add(disc, skinMaterial(ctx, U), r.fx, 6, 'gateSkin'); else { const rm = ringMaterial(ctx, U); ring = add(lo!, rm.m, r.scene, 2, 'gateRings'); ring.customDepthMaterial = rm.depth; ring.castShadow = ring.receiveShadow = true; ring.frustumCulled = false; this.mats.push(rm.depth); win = add(disc, windowMaterial(ctx, g.to, U), r.scene, 4, 'gateWindow'); hl = add(hair, hairMaterial(ctx, U), r.fx, 7, 'gateHair'); hl.frustumCulled = false; }
+      let ring: THREE.Mesh | null = null, win: THREE.Mesh, hl: THREE.Mesh | null = null; if (bare) win = add(disc, g.to === 'eye' ? pupilMaterial(ctx, U) : skinMaterial(ctx, U), r.fx, 6, 'gateSkin'); else { const rm = ringMaterial(ctx, U); ring = add(lo!, rm.m, r.scene, 2, 'gateRings'); ring.customDepthMaterial = rm.depth; ring.castShadow = ring.receiveShadow = true; ring.frustumCulled = false; this.mats.push(rm.depth); win = add(disc, windowMaterial(ctx, g.to, U), r.scene, 4, 'gateWindow'); hl = add(hair, hairMaterial(ctx, U), r.fx, 7, 'gateHair'); hl.frustumCulled = false; }
       const it: Item = { g, at, root, ring, win, hair: hl, side: 0, open: open ? 1 : 0, was: open, tilt: WHEELS.map(w => w[3] * (0.8 + 0.4 * R())), tv: WHEELS.map(() => 0), spin: WHEELS.map(w => w[4] * (TAU / 4) + (R() - 0.5) * 0.6), sv: WHEELS.map(() => 0), lock: WHEELS.map(() => false), M, Mp, U, axis: WHEELS.map((w, i) => { const a = w[2] + gi * 1.3 + i * 0.4; return new THREE.Vector3(Math.cos(a), Math.sin(a), 0); }), seed: R() * 10, hi: false, ph: R() * 10 }; this.items.push(it); this.turn(it, 0, 1e9, 0); this.turn(it, 0, 1e9, 0);
     }); this.hi = hi; this.lo = lo;
   }
   private hi: THREE.BufferGeometry | null = null; private lo: THREE.BufferGeometry | null = null;
-  detach() { if (this.through?.hid) for (const [o, v] of this.through.hid) o.visible = v; this.through = null; for (const i of this.items) for (const o of [i.ring, i.win, i.hair]) o?.parent?.remove(o); for (const g of this.geo) g.dispose(); for (const m of this.mats) m.dispose(); this.geo.length = this.mats.length = this.items.length = 0; this.hi = this.lo = null; this.realm = null; this.near = null; }
+  detach() { this.back(); for (const i of this.items) for (const o of [i.ring, i.win, i.hair]) o?.parent?.remove(o); for (const g of this.geo) g.dispose(); for (const m of this.mats) m.dispose(); this.geo.length = this.mats.length = this.items.length = 0; this.hi = this.lo = null; this.realm = null; this.near = null; }
 
   /** the movement: each wheel swings home when its moment comes, passes the mark a little, and rests */
   private turn(it: Item, dt: number, dist: number, speed: number) {
@@ -149,23 +159,26 @@ export class Gates {
       const g = it.g, at = it.at, R = g.radius, open = g.open ? g.open() : true; if (open !== it.was) { it.was = open; if (open && dt > 0) { const D = cam.distanceTo(at); if (D < R * 60) { ctx.audio.play('choirSwell', { gain: 0.5, pos: at }); ctx.rig.kick(0.12 * clamp(1.4 - D / (R * 30))); } } }
       it.open = clamp(it.open + (dt * (open ? 1 : -1)) / 2.4); const st = it.U.uState.value as THREE.Vector3; st.x = it.open * it.open * (3 - 2 * it.open); d.copy(p.pos).sub(at); const s = d.dot(g.normal), lateral = Math.sqrt(Math.max(d.lengthSq() - s * s, 0)), dist = d.length();
       if (it.ring) { const D = cam.distanceTo(at) / R; this.turn(it, dt, dist, p.speed); st.y += ((it.open > 0.35 ? smooth(16, 5, dist / R) * 0.7 + 0.3 : 0) - st.y) * (dt > 0 ? damp(dt, 0.35) : 0); const hi = D < 22; if (hi !== it.hi) { it.hi = hi; it.ring.geometry = hi ? this.hi! : this.lo!; } const vis = D < 260; it.ring.visible = it.win!.visible = it.hair!.visible = vis; it.ring.castShadow = D < 30; }
-      else it.win!.visible = st.x > 0.004 && cam.distanceTo(at) < R * 40;
+      else it.win!.visible = st.x > 0.004 && cam.distanceTo(at) < R * (g.to === 'eye' ? 10 : 40);
       if (!open) { it.side = 0; continue; }
       if (dist < R * 9) { near = g.to; if (this.near !== g.to) { ctx.events.emit('gateNear', { to: g.to }); ctx.preload(g.to).catch(() => {}); } }
       // a gentle pull into the centre of the door
       if (dist < R * 3.2 && lateral > 0.5 && p.speed > 4) { const pull = (1 - dist / (R * 3.2)) * 26 * dt; d.addScaledVector(g.normal, -s).normalize(); p.vel.addScaledVector(d, -pull); }
-      const crossed = it.side !== 0 && Math.sign(s) !== it.side && lateral < R * 1.02; it.side = Math.sign(s); if (crossed && this.armed <= 0) { this.armed = 4; if (it.ring && !ctx.pipeline.transition.uTrans.value.y) this.through = { it, dir: it.side, hid: null }; ctx.travel(g.to, { color: floodOf(g.to) }).catch(e => console.error(e)); }
+      const crossed = it.side !== 0 && Math.sign(s) !== it.side && lateral < R * 1.02; it.side = Math.sign(s); if (crossed && this.armed <= 0) { this.armed = 4; this.back(); if (it.ring && !ctx.pipeline.transition.uTrans.value.y) this.through = { it, dir: it.side, hid: null, t: 0 }; ctx.travel(g.to, { color: floodOf(g.to) }).catch(e => console.error(e)); }
     }
-    this.near = near; if (this.through) this.pass(this.through);
+    this.near = near; const q = this.through; if (q) { q.t += dt; if (q.t > 0.8 && !ctx.pipeline.transition.uTrans.value.y) this.back(); else this.pass(q); }
   }
-  private through: { it: Item; dir: number; hid: [THREE.Object3D, boolean][] | null } | null = null;
+  private through: Through | null = null;
+  /** no journey began, or this world is left: whatever the passage hid is shown again and the pane hangs in its door */
+  private back() { const q = this.through; this.through = null; if (!q) return; if (q.hid) for (const [o, v] of q.hid) o.visible = v; const w = q.it.win!; q.it.U.uGo.value = 0; w.matrix.copy(q.it.root.matrixWorld); w.matrixWorld.copy(w.matrix); w.frustumCulled = true; if (q.it.ring) q.it.ring.visible = true; }
   /** after the crossing the other world stays in front of the eye until the light has covered everything */
-  private pass(t: { it: Item; dir: number; hid: [THREE.Object3D, boolean][] | null }) {
+  private pass(t: Through) {
     const { it, dir } = t, { ctx } = this, w = it.win!, U = it.U, n = U.uNz.value as THREE.Vector3, cam = ctx.camera.position, along = d.copy(cam).sub(it.at).dot(n) * dir, ahead = d.copy(ctx.player.pos).sub(it.at).dot(n) * dir + 5, D = Math.max(ahead - along, 2.5), k = D * 2.8; U.uGo.value = dir;
     m4.makeBasis(d.copy(U.uSx.value).multiplyScalar(k), t0.copy(U.uSy.value).multiplyScalar(k), t1.copy(n).multiplyScalar(k)).setPosition(t2.copy(cam).addScaledVector(n, dir * D)); w.matrix.copy(m4); w.matrixWorld.copy(m4); w.frustumCulled = false; w.visible = true;
     if (along > -0.4 || it.g.radius > 12) { const r = this.realm!, keep = new Set<THREE.Object3D>([ctx.rider.object, ctx.rider.fx, w]); if (it.ring) keep.add(it.ring); if (!t.hid) { t.hid = []; for (const o of [...r.scene.children, ...r.fx.children]) { if (keep.has(o) || MINE.test(o.name)) continue; let lamp = false; o.traverse(c => { if ((c as any).isLight) lamp = true; }); if (!lamp) t.hid.push([o, o.visible]); } } for (const h of t.hid) h[0].visible = false; if (it.ring && along > 1) it.ring.visible = false; }
   }
 }
+type Through = { it: Item; dir: number; hid: [THREE.Object3D, boolean][] | null; t: number };
 /** lights that belong to the rider's passage and not to the world he leaves */
 const MINE = /^(spark|fx)/, t0 = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
 const _o = new THREE.Vector3(), _x = new THREE.Vector3(1, 0, 0), _y = new THREE.Vector3(0, 1, 0);

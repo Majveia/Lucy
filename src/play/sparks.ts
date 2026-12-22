@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Ctx, Realm, RealmId } from '../core/types';
 import { fxMaterial } from '../core/scene-kit';
-import { frameUniform, shareSong, STRING_GLSL, T_GLSL } from './fx/glsl';
+import { BESIDE, frameUniform, shareSong, STRING_GLSL, T_GLSL } from './fx/glsl';
 import { gemGeometry, gemMaterial, KIND } from './fx/gems';
 
 /** the setting and the cord are always gold; this is the colour that burns inside: [weight against the path's own colour, palette] */
@@ -9,8 +9,6 @@ const TINT: Partial<Record<RealmId, [number, number[]]>> = {
   nave: [0.9, [0xff2f86, 0x7a2bff, 0xff2a1c, 0x2f4dff]], sea: [0.85, [0x1fe6ff, 0x37a8ff, 0x3dffd0]], garden: [0.8, [0xb6ff3c, 0xffc62e, 0x74e83a]], dunes: [0.8, [0xff7a1e, 0xffa52e, 0xff4d1c]],
   deep: [0.45, [0x6f9cff, 0xff9a4a, 0xa88bff]], night: [0.7, [0x7fa8ff, 0xffb060]], eye: [0.85, [0xff3a24, 0x39d0ff, 0x8dff9a, 0xffb44a, 0xb9a0ff, 0xfff0d8]],
 };
-/** how bright the picture is right beside a place on the screen: gold light always stands a little above it */
-const BESIDE = /* glsl */ `uniform sampler2D tPrev; float beside(vec4 q, float px){ vec2 u=q.xy/max(q.w,1e-3)*0.5+0.5, d=vec2(0.0,px)/uRes; float a=l_luma(textureLod(tPrev,clamp(u+d,0.0,1.0),0.0).rgb), b=l_luma(textureLod(tPrev,clamp(u-d,0.0,1.0),0.0).rgb); return clamp(min(a,b)*1.9,1.0,5.0); }`;
 const CELL = 24, PLUCKS = 6, TAILS = 12, key = (x: number, y: number, z: number) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) | 0;
 const q = new THREE.Vector3(), T = new THREE.Vector3(), col = new THREE.Color(), c2 = new THREE.Color();
 
@@ -51,7 +49,7 @@ export class Sparks {
         if(age<0.0){ c=(G*(1.35+0.9*g)+base*g*2.6)*(1.0+0.30*uBeat.x)+T_GOLD*glow*2.4; w*=1.0+min(glow,1.6)*0.4+g*0.55; }
         else { float hh=exp(-age*2.1), wh=exp(-age*16.0); float ch=max(a.y,b.y); c=t_heat(ch,T_GOLD)*(wh*9.0+hh*3.2)+vec3(1.0,0.34,0.07)*exp(-age*0.75)*1.3+G*(0.07+0.42*exp(-age*0.05))+T_GOLD*glow*0.9*hh; w*=0.45+1.6*wh+0.7*hh; amp*=0.0; h=vec3(0.0); }
         float k=smoothstep(1100.0,420.0,d)*smoothstep(0.5,3.5,d)*(aI.x<0.0?smoothstep(0.5,1.0,f):1.0)*(aI.y<0.0?smoothstep(0.5,0.0,f):1.0);
-        vec4 q=uViewProjJ*vec4(p,1.0), r=uViewProjJ*vec4(p+aT*0.6,1.0); float ppm=t_ppm(q.w), px=w*ppm, hw=(t_half(min(px,0.05*ppm+1.6))+amp*ppm*1.1)*smoothstep(0.12,0.6,q.w); vD=vec4(aI.z*hw,ppm,amp,aS.x); vE=vec2(px,k); float bs=beside(q,hw+9.0); vC=c*bs; vH=h*bs; gl_Position=k<0.004?vec4(2.0,2.0,2.0,1.0):t_push(q,r,aI.z*hw); }`, fragment: `${T_GLSL} varying vec3 vC,vH; varying vec4 vD; varying vec2 vE;
+        vec4 q=uViewProjJ*vec4(p,1.0), r=uViewProjJ*vec4(p+aT*0.6,1.0); float ppm=t_ppm(q.w), px=w*ppm, hw=(t_half(min(px,0.05*ppm+1.6))+amp*ppm*1.1)*smoothstep(0.12,0.6,q.w)*step(0.004,k); vD=vec4(aI.z*hw,ppm,amp,aS.x); vE=vec2(px,k); float bs=beside(q,hw+9.0); vC=c*bs; vH=h*bs; gl_Position=t_push(q,r,aI.z*hw); }`, fragment: `${T_GLSL} varying vec3 vC,vH; varying vec4 vD; varying vec2 vE;
       /* two hairs of gold spun round each other, the song's colour in the eyes between them; far away one clear line */
       void main(){ const float K=9.0; float sl=length(vec2(dFdx(vD.w),dFdy(vD.w))), x=vD.x, A=vD.z*vD.y*smoothstep(1.1,0.45,K*sl), ph=vD.w*K; float tw=smoothstep(0.9,2.2,A); float one=t_hair(x,vE.x); vec3 c=vC*one; float cov=one;
         if(tw>0.0){ float sn=sin(ph), cs=cos(ph), q=inversesqrt(1.0+l_sq(A*K*cs*sl)), w=max(0.017*vD.y,0.9); float a=t_hair((x-A*sn)*q,w), b=t_hair((x+A*sn)*q,w); float e0=abs(A*sn)+0.4, in0=max(1.0-l_sq(x/e0),0.0); in0=in0*in0*mix(0.75,0.22,smoothstep(3.0,16.0,A))+0.9*t_hair(x,max(0.007*vD.y,0.7))*smoothstep(2.0,6.0,e0); float gl=pow(0.5+0.5*sin(ph*0.5+uTime*2.2),8.0); vec3 two=vC*(a*(0.80+0.45*cs+gl*1.4)+b*(0.80-0.45*cs))+vH*in0; c=mix(c,two,tw); cov=mix(cov,max(max(a,b),in0*0.30),tw); }

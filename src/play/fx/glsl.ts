@@ -31,6 +31,11 @@ float t_song(vec3 p, out vec3 dir, out float since){ float g=0.0; dir=vec3(0.0);
 #endif
 `;
 
+/** how bright the picture is right beside a place on the screen: gold light always stands a little above it */
+export const BESIDE = /* glsl */ `uniform sampler2D tPrev; float beside(vec4 q, float px){ vec2 u=q.xy/max(q.w,1e-3)*0.5+0.5, d=vec2(0.0,px)/uRes; float a=l_luma(textureLod(tPrev,clamp(u+d,0.0,1.0),0.0).rgb), b=l_luma(textureLod(tPrev,clamp(u-d,0.0,1.0),0.0).rgb); return clamp(min(a,b)*1.9,1.0,5.0); }
+/* a line of light by night, of gold leaf by day: x is its strength, bs what beside() says. rgb is premultiplied, a covers */
+vec4 leaf(vec3 c, float x, float bs){ float day=smoothstep(1.15,2.3,bs); vec3 n=c*x; float cn=min(1.0,l_max3(n)*0.75)*0.92, cd=min(1.0,x*0.85); vec3 g=c/max(l_max3(c),1e-3); g*=g*0.35+0.65; return vec4(mix(n,g*(bs*0.62)*cd,day),mix(cn,cd,day)); }`;
+
 /** The string: gems, thread and stars all ask this function where they are, so that they move as one body. */
 export const STRING_GLSL = /* glsl */ `
 uniform vec4 uPl[6];            /* the last plucks: metres along the path, time, strength, path */
