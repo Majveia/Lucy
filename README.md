@@ -30,7 +30,7 @@ A recent desktop or mobile browser with hardware acceleration. Put on headphones
 | Photo mode | `P` | two resting fingers | Back |
 | Menu | `Esc` | top corner | Start |
 
-One hand is enough: hold the left mouse button to go, the right one to surge, or use the arrow keys alone. Captions, motion comfort, sensitivity and left-handed touch are in the menu.
+One hand is enough: hold the left mouse button to go, the right one to surge, or use the arrow keys alone. Captions, volume, quality, sensitivity, inverted look and left-handed touch are in the menu.
 
 ## The worlds
 
