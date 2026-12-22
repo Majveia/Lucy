@@ -12,11 +12,13 @@ export const T = {
 } as const;
 export const CRUISE = RIB / BEAT;
 
+/** just before the drop the eye shuts: 1 while everything holds its breath, 0 again when it tears open */
+export const breath = (t: number) => (t < T.drop - 2 || t >= T.drop ? 0 : smoother(T.drop - 1.62, T.drop - 1.02, t) * (1 - smooth(T.drop - 0.24, T.drop - 0.03, t)));
 /** metres per second along the axis */
 export function speedAt(t: number) {
   if (t < T.nave) return lerp(26, CRUISE, smoother(11, T.nave, t));
   if (t < T.build) return CRUISE;
-  if (t < T.drop) return CRUISE * (1 + 2.5 * Math.pow((t - T.build) / (T.drop - T.build), 1.6));
+  if (t < T.drop) return CRUISE * (1 + 2.6 * Math.pow((t - T.build) / (T.drop - T.build), 1.6)) * (1 - 0.90 * breath(t)); // in front of the closed eye the fall holds its breath
   if (t < T.notice) return 13 + 170 * Math.exp(-(t - T.drop) / 1.7);
   return lerp(13, 0, smooth(T.notice, T.silence - 1, t));
 }
@@ -61,4 +63,7 @@ export const RIBS: Rib[] = [];
   for (const [bar, side] of HANG) { const a = bar * 4; for (const j of [a + 2, a + 3]) { if (side < 0) RIBS[j].cl = 1; else RIBS[j].cr = 1; } if (side < 0) RIBS[a + 3].kl = 1; else RIBS[a + 3].kr = 1; }
 }
 export const NAVE_END = RIBS[RIBS.length - 1].z, Z_IRIS = zAt(T.drop);
+/** the nave draws in before it lets go: where that begins and ends (metres from the first rib), and how narrow it gets */
+export const SQ = [ZN - zAt(T.build + 0.5 * BAR), ZN - NAVE_END - 60, 0.44] as const;
+export const squeeze = (z: number) => lerp(1, SQ[2], smooth(SQ[0], SQ[1], ZN - z));
 export { clamp, lerp, smooth, smoother };

@@ -1,4 +1,4 @@
-import { BARM, RIB, SECT, ZN } from './time';
+import { BARM, RIB, SECT, SQ, ZN } from './time';
 const f = (x: number) => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 /** beams that lean out of the windows into the nave: every beam is a slab, the light in it a length. No noise, no steps */
 export const SHAFT_GLSL = /* glsl */ `
@@ -30,8 +30,13 @@ vec3 eCol(vec4 w){ return w.x*VIOLET+w.y*SAPPHIRE+w.z*mix(EMERALD,GOLD,0.34)+w.w
 vec4 eOne(float id){ float k=mod(floor(id+0.5),4.0); return vec4(k<0.5,k>0.5&&k<1.5,k>1.5&&k<2.5,k>2.5); }
 /* the colour of the beat-bay 'id' (0 at the first rib) */
 vec3 eSong(float b, float id){ return eCol(eLead(b)+eWoven(b)*eOne(id)); }
+/* near the end the nave draws in around the axis and its windows go out: vW stays in the space of the untouched nave, only the picture is squeezed */
+float eIn(float z){ return smoothstep(${f(SQ[0])},${f(SQ[1])},EZN-z); }
+float eSq(float z){ return mix(1.0,${f(SQ[2])},eIn(z)); }
+vec3 eNarrow(vec3 p){ return vec3((p.xy-vec2(0.0,13.0))*eSq(p.z)+vec2(0.0,13.0),p.z); }
+vec3 eEye(vec3 p){ return vec3((uCam.xy-vec2(0.0,13.0))/eSq(p.z)+vec2(0.0,13.0),uCam.z); }
 /* the light arrives from the far end */
-float eLit(float z){ return uNave.x*smoothstep(uNave.y+70.0,uNave.y-70.0,z); }
+float eLit(float z){ return uNave.x*smoothstep(uNave.y+70.0,uNave.y-70.0,z)*mix(1.0,0.07,eIn(z)); }
 /* which beat bay, and the window in it: soft lancet on the wall, for reflections and bounce */
 float eWin(float z, float y, float s){ float zc=abs(fract((EZN-z)/ERIB)-0.5); return smoothstep(0.30+s,0.30-s,zc)*smoothstep(14.0-24.0*s,20.0+24.0*s,y)*smoothstep(66.0+30.0*s,54.0-30.0*s,y+zc*44.0); }
 `;
@@ -51,7 +56,7 @@ vec3 eShade(vec3 p, vec3 n, vec3 v, vec3 alb, float rough, float metal, float ao
   vec3 win=sg*(max(0.12+0.88*-n.x,0.0)/(1.0+dl*dl*0.0007)+max(0.12+0.88*n.x,0.0)/(1.0+dr*dr*0.0007)); win+=sg*0.55*max(-n.y,0.0)*smoothstep(10.0,46.0,p.y); vec3 wd=dif*win*1.9*max(hy,0.35*smoothstep(30.0,60.0,p.y))*ao*lit;
   vec3 ind=l_envBRDF(f0,rough,nv)*eEnv(p,reflect(-v,n),rough)*ao; vec3 c=wd+ind;
   /* the light ahead rakes along everything */
-  vec3 L=normalize(vec3(-p.x*0.0016,(15.0-p.y)*0.0016,-1.0)); c+=l_brdf(n,v,L,alb,max(rough,0.16),metal)*uAhead.rgb*0.9*eRake*lit*mix(0.35,1.0,ao);
+  vec3 L=normalize(vec3(-p.x*0.0016,(15.0-p.y)*0.0016,-1.0)); { vec3 k=l_brdf(n,v,L,alb,max(rough,0.16),metal)*uAhead.rgb*0.9*eRake*max(lit,uNave.x*0.5*eIn(p.z))*mix(0.35,1.0,ao); c+=k/(1.0+l_max3(k)*0.30); }
   for(int i=0;i<3;i++){ float a=uPaneP[i].w; if(a<=0.001) continue; vec3 d=uPaneP[i].xyz-p; float r2=dot(d,d); vec3 l=d/sqrt(r2+1e-3); float back=smoothstep(-2.0,10.0,p.z-uPaneP[i].z); c+=l_brdf(n,v,l,alb,max(rough,0.22),metal)*GOLD*a*back*ao*820.0/(r2+620.0)*lit; }
   /* the rider's own small light, sheen included */
   vec3 g=l_riderGlow(p,n); c+=g*(dif+f0*0.35)/L_PI; c+=(dif*0.6+f0*0.5)*sg*l_pulse(p,90.0,2.2)*2.0;
