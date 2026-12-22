@@ -19,7 +19,7 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 | rider | rider | landed; to raise: six cameras, critic |
 | score and sound | audio | landed; to raise: mixer and limiter, codec delay in the bank, nobody has heard it yet |
 | controls, camera, interface | flow-ui | landed; to raise: player and camera rewrite, critic |
-| render pipeline | pipeline | improvements exist only in a lab copy, not merged |
+| render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
 | The Nave | nave | being built |
 | The Mirror Sea | sea | being built |
 | The Garden | garden | being built |

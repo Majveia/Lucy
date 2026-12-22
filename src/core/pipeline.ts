@@ -3,21 +3,30 @@ import { COMMON, SHARED_UNIFORMS, TEXNOISE, PULSE, BRDF, depthGLSL } from './gls
 import { Pass, PingPong, makeRT } from './pass';
 import type { SharedUniforms } from './uniforms';
 import type { AerialSpec, FrameInput, Look, VolumeSpec } from './post-types';
-import { AO_GI, AO_TEMPORAL, AO_BLUR, SSR_TRACE, SSR_RESOLVE } from './shaders/screenspace';
+import { HALF, AO_GI, AO_TEMPORAL, AO_BLUR, HIZ, SSR_TRACE, SSR_RESOLVE, COMPOSITE } from './shaders/screenspace';
 import { TAA } from './shaders/taa';
 import { BLOOM_DOWN, BLOOM_UP, STREAK, ADAPT, MOTION_BLUR, DOF_GATHER, FINAL } from './shaders/film';
 
 export interface PipelineQuality {
   ao: boolean; gi: boolean; aoSlices: number; aoSteps: number; ssr: boolean; volumeScale: number; motionBlur: boolean; bloomMips: number; taaSamples: number;
+  /** hierarchical reflection steps, default 56 */ ssrSteps?: number;
 }
+
+/** render target formats, named by what the GPU stores */
+type Fmt = 'rgba16f' | 'rgba32f' | 'r32f' | 'rg16f' | 'rgba8' | 'rg8' | 'rg11b10f';
+const FMT: Record<Fmt, [THREE.PixelFormat, THREE.TextureDataType]> = { rgba16f: [THREE.RGBAFormat, THREE.HalfFloatType], rgba32f: [THREE.RGBAFormat, THREE.FloatType], r32f: [THREE.RedFormat, THREE.FloatType], rg16f: [THREE.RGFormat, THREE.HalfFloatType], rgba8: [THREE.RGBAFormat, THREE.UnsignedByteType], rg8: [THREE.RGFormat, THREE.UnsignedByteType], rg11b10f: [THREE.RGBFormat as any, THREE.UnsignedInt101111Type as any] };
+/** colour attachments of mixed formats; 32 bit floats are never filtered */
+function targets(w: number, h: number, f: Fmt[], depth: THREE.DepthTexture | null = null) { const t = makeRT(w, h, { count: f.length, depth }); f.forEach((k, i) => { const x = t.textures[i]; x.format = FMT[k][0]; x.type = FMT[k][1]; if (k.includes('32')) x.minFilter = x.magFilter = THREE.NearestFilter; }); return t; }
+class Pair { constructor(public read: THREE.WebGLRenderTarget, public write: THREE.WebGLRenderTarget) {} swap() { const t = this.read; this.read = this.write; this.write = t; } dispose() { this.read.dispose(); this.write.dispose(); } }
+const pair = (w: number, h: number, f: Fmt[]) => new Pair(targets(w, h, f), targets(w, h, f));
 
 const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
 export class Pipeline {
   gbuf!: THREE.WebGLRenderTarget; hdr!: THREE.WebGLRenderTarget; depth!: THREE.DepthTexture;
   lin!: THREE.WebGLRenderTarget;            // full res linear view distance (R32F)
-  half!: THREE.WebGLRenderTarget;           // half res: colour + (linear depth, normal)
-  ao!: PingPong; aoTmp!: THREE.WebGLRenderTarget; ssr!: PingPong; ssrRaw!: THREE.WebGLRenderTarget;
+  half!: Pair;                              // half res: radiance + roughness | depth, normals | motion
+  ao!: Pair; aoTmp!: THREE.WebGLRenderTarget; ssr!: Pair; ssrRaw!: THREE.WebGLRenderTarget; private hizA!: THREE.WebGLRenderTarget; private hizB!: THREE.WebGLRenderTarget; private hiz: THREE.Vector4[] = [0, 1, 2, 3, 4, 5, 6].map(() => new THREE.Vector4());
   vol!: PingPong; volRaw!: THREE.WebGLRenderTarget; volScale = 0;
   taa!: PingPong; post!: PingPong; bloom: THREE.WebGLRenderTarget[] = []; streak!: PingPong;
   adapt = new PingPong(1, 1, { type: THREE.FloatType, filter: THREE.NearestFilter });
@@ -25,31 +34,27 @@ export class Pipeline {
   view = ''; accumulate = 0; p3 = false; hdrPeak = 1;
   readonly jitter = new THREE.Vector2();
   private passes: Record<string, Pass> = {}; private composite = new Map<string, Pass>(); private volumes = new Map<VolumeSpec, Pass>();
-  private white: THREE.DataTexture; private black: THREE.DataTexture; private depthG: string; private lib: string;
+  private white0: THREE.DataTexture; private green: THREE.DataTexture; private black: THREE.DataTexture; private space = { uVR: { value: new THREE.Vector4() }, uHOff: { value: new THREE.Vector2() } }; private projS = { value: new THREE.Vector4() }; private depthG: string; private lib: string;
   readonly transition = { uTrans: { value: new THREE.Vector4(0, 0, 0, 0) }, uTransCol: { value: new THREE.Color(1, 0.8, 0.5) } };
 
   constructor(public r: THREE.WebGLRenderer, public U: SharedUniforms, public q: PipelineQuality, reversed: boolean) {
     this.depthG = depthGLSL(reversed);
     this.lib = COMMON + SHARED_UNIFORMS + TEXNOISE + PULSE + BRDF + this.depthG;
-    this.white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true;
+    /* no bounce, no occlusion ; no contact shadow, nothing known */ this.green = new THREE.DataTexture(new Uint8Array([0, 255, 0, 255]), 1, 1); this.green.needsUpdate = true; this.white0 = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.white0.needsUpdate = true;
     this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true;
     const n = (v: any = null) => ({ value: v }); const V2 = () => n(new THREE.Vector2());
     const P = (name: string, fs: string, u: any, o: any = {}) => (this.passes[name] = new Pass(this.lib + fs, { ...U, ...u }, { name, ...o }));
     P('linear', /* glsl */ `
       uniform sampler2D tDepth; layout(location=0) out vec4 o;
       void main(){ float d=texelFetch(tDepth,ivec2(gl_FragCoord.xy),0).r; o=vec4(l_isSky(d)?1e9:-l_viewFromDepth(vUv,d,uProjInv).z,0.0,0.0,1.0); }`, { tDepth: n() });
-    P('half', /* glsl */ `
-      uniform sampler2D tColor,tLin,tNV; layout(location=0) out vec4 c; layout(location=1) out vec4 g;
-      void main(){ ivec2 p=ivec2(gl_FragCoord.xy)*2; ivec2 m=ivec2(uRes)-1; float best=1e10; ivec2 bp=p; vec3 s=vec3(0.0); float w=0.0;
-        /* checkerboard min/max keeps both sides of silhouettes alive */
-        bool mx=((int(gl_FragCoord.x)+int(gl_FragCoord.y))&1)==1; float bd=mx?-1.0:1e10;
-        for(int i=0;i<4;i++){ ivec2 q=min(p+ivec2(i&1,i>>1),m); float z=texelFetch(tLin,q,0).r; if(mx?(z>bd):(z<bd)){ bd=z; bp=q; } vec3 k=texelFetch(tColor,q,0).rgb; float kw=1.0/(1.0+l_luma(k)); s+=k*kw; w+=kw; }
-        c=vec4(s/w,1.0); vec4 nv=texelFetch(tNV,bp,0); g=vec4(bd,nv.xy,1.0); }`, { tColor: n(), tLin: n(), tNV: n() });
-    P('aogi', AO_GI, { tHalfC: n(), tHalfG: n(), uParams: n(new THREE.Vector4()), uGI: n(1) }, { defines: { SLICES: q.aoSlices, STEPS: q.aoSteps } });
-    P('aotemporal', AO_TEMPORAL, { tCur: n(), tHist: n(), tHalfG: n(), tPrevG: n(), uReset: n(0) });
-    P('aoblur', AO_BLUR, { tSrc: n(), tHalfG: n(), uStep: n(1) });
-    P('ssr', SSR_TRACE, { tHalfC: n(), tHalfG: n(), tAlb: n(), tLin: n(), tNV: n() });
-    P('ssrresolve', SSR_RESOLVE, { tCur: n(), tHist: n(), tHalfG: n(), tAlb: n(), uReset: n(0) });
+    const SP = this.space;
+    P('half', HALF, { ...SP, tColor: n(), tLin: n(), tNV: n(), tAlb: n(), tHist: n(), uHasHist: n(0) });
+    P('aogi', AO_GI, { ...SP, tHalfC: n(), tHalfG: n(), uParams: n(new THREE.Vector4()), uProjS: this.projS, uGI: n(1), uContact: n(0) }, { defines: { SLICES: q.aoSlices, STEPS: q.aoSteps } });
+    P('aotemporal', AO_TEMPORAL, { ...SP, tCur: n(), tCur1: n(), tOld: n(), tOld1: n(), tHalfG: n(), tHalfV: n(), tPrevG: n(), uReset: n(0), uMaxN: n(24), uExact: n(0) });
+    P('aoblur', AO_BLUR, { ...SP, tSrc: n(), tSrc1: n(), tHalfG: n(), uExact: n(0) });
+    P('hiz', HIZ, { tSrc: n(), uFrom: n(new THREE.Vector4()), uTo: V2() });
+    P('ssr', SSR_TRACE, { ...SP, tHalfC: n(), tHalfG: n(), tHizA: n(), tHizB: n(), uHiz: { value: this.hiz }, uProjS: this.projS, uProj: n(new THREE.Matrix4()), uCone: n(0.6) }, { defines: { ITER: q.ssrSteps ?? 56 } });
+    P('ssrresolve', SSR_RESOLVE, { ...SP, tCur: n(), tCur1: n(), tOld: n(), tOld1: n(), tHalfC: n(), tHalfG: n(), tHalfV: n(), tPrevG: n(), uReset: n(0), uMaxN: n(12), uExact: n(0) });
     P('volcomp', /* glsl */ `
       uniform sampler2D tVol,tLin; uniform vec2 uVolRes; layout(location=0) out vec4 o;
       void main(){ float z=texelFetch(tLin,ivec2(gl_FragCoord.xy),0).r; vec2 p=vUv*uVolRes-0.5; ivec2 b=ivec2(floor(p)); vec2 f=p-vec2(b); vec4 s=vec4(0.0); float w=0.0; ivec2 m=ivec2(uVolRes)-1;
@@ -70,7 +75,7 @@ export class Pipeline {
     P('mblur', MOTION_BLUR, { tColor: n(), tDepth: n(), tNV: n(), uAmount: n(0.5) });
     P('dof', DOF_GATHER, { tColor: n(), tLin: n(), uDof: n(new THREE.Vector4()) });
     P('final', FINAL, { tColor: n(), tBloom: n(), tHal: n(), tStreak: n(), tAdapt: n(), uExposure: n(1), uAuto: n(0), uCS: n(new THREE.Vector4()), uLift: n(new THREE.Vector3()), uGamma: n(new THREE.Vector3(1, 1, 1)), uGain: n(new THREE.Vector3(1, 1, 1)), uBloomP: n(new THREE.Vector4()), uBloomTint: n(new THREE.Vector3(1, 1, 1)), uStreakTint: n(new THREE.Vector3(1, 1, 1)), uLens: n(new THREE.Vector4()), uFadeC: n(new THREE.Vector4()), uLetter: n(0), uP3: n(0), uPeak: n(1), ...this.transition });
-    P('debug', /* glsl */ `uniform sampler2D tSrc; uniform float uMode; layout(location=0) out vec4 o; void main(){ vec4 c=textureLod(tSrc,vUv,0.0); vec3 k=c.rgb; if(uMode==1.0)k=l_octDec(c.xy)*0.5+0.5; if(uMode==2.0)k=vec3(1.0-exp(-c.r*0.02)); if(uMode==3.0)k=c.aaa; if(uMode==4.0)k=k*k; if(uMode==5.0)k=vec3(abs(c.zw)*20.0,0.0); if(uMode==6.0)k=vec3(c.a); o=vec4(pow(max(k,0.0),vec3(1.0/2.2)),1.0); }`, { tSrc: n(), uMode: n(0) });
+    P('debug', /* glsl */ `uniform sampler2D tSrc; uniform float uMode; layout(location=0) out vec4 o; void main(){ vec4 c=textureLod(tSrc,vUv,0.0); vec3 k=c.rgb; if(uMode==1.0)k=l_octDec(c.xy)*0.5+0.5; if(uMode==2.0)k=vec3(1.0-exp(-c.r*0.02)); if(uMode==3.0)k=c.aaa; if(uMode==4.0)k=k*k; if(uMode==5.0)k=vec3(abs(c.zw)*20.0,0.0); if(uMode==6.0)k=vec3(c.a); if(uMode==7.0)k=c.ggg; o=vec4(pow(max(k,0.0),vec3(1.0/2.2)),1.0); }`, { tSrc: n(), uMode: n(0) });
   }
 
   /** output (canvas) size in device pixels and internal render scale 0.4..1 */
@@ -80,7 +85,7 @@ export class Pipeline {
     if (!outChanged && !inChanged && this.gbuf) return;
     this.ow = ow; this.oh = oh; this.w = w; this.h = h; this.scale = scale;
     if (inChanged || !this.gbuf) {
-      for (const t of [this.gbuf, this.hdr, this.lin, this.half, this.aoTmp, this.ssrRaw]) t?.dispose();
+      for (const t of [this.gbuf, this.hdr, this.lin, this.half, this.aoTmp, this.ssrRaw, this.hizA, this.hizB]) t?.dispose();
       this.ao?.dispose(); this.ssr?.dispose(); this.vol?.dispose(); this.volRaw?.dispose(); this.volScale = 0;
       this.depth?.dispose();
       const d = this.depth = new THREE.DepthTexture(w, h, THREE.FloatType); d.minFilter = d.magFilter = THREE.NearestFilter; d.format = THREE.DepthFormat;
@@ -89,9 +94,11 @@ export class Pipeline {
       this.gbuf.textures[2].type = THREE.UnsignedByteType; this.gbuf.textures[2].minFilter = this.gbuf.textures[2].magFilter = THREE.NearestFilter;
       this.hdr = makeRT(w, h, { depth: d });
       this.lin = makeRT(w, h, { type: THREE.FloatType, format: THREE.RedFormat, filter: THREE.NearestFilter });
-      const hw = w >> 1, hh = h >> 1;
-      this.half = makeRT(hw, hh, { count: 2 }); this.half.textures[1].type = THREE.FloatType; this.half.textures[1].minFilter = this.half.textures[1].magFilter = THREE.NearestFilter;
-      this.ao = new PingPong(hw, hh); this.aoTmp = makeRT(hw, hh); this.ssr = new PingPong(hw, hh); this.ssrRaw = makeRT(hw, hh);
+      const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
+      const H: Fmt[] = ['rgba16f', 'rgba32f', 'rgba16f']; this.half = pair(hw, hh, H); for (const t of [this.half.read, this.half.write]) { const c = t.textures[0]; c.minFilter = THREE.LinearMipmapLinearFilter; c.generateMipmaps = true; /* the chain must exist even while nobody updates it, or the texture reads as black */ }
+      this.ao = pair(hw, hh, ['rgba16f', 'rgba8']); this.aoTmp = targets(hw, hh, ['rgba16f', 'rgba8']); this.ssr = pair(hw, hh, ['rgba16f', 'rg16f']); this.ssrRaw = targets(hw, hh, ['rgba16f', 'rg16f']);
+      const Z = this.hiz; Z[0].set(0, 0, hw, hh); for (let l = 1; l < 7; l++) { const f = Z[l - 1], k = l > 2 ? Z[l - 2] : null; Z[l].set(k ? k.x + k.z : 0, 0, Math.ceil(f.z / 2), Math.ceil(f.w / 2)); }
+      this.hizA = targets(Z[5].x + Z[5].z, Z[1].w, ['r32f']); this.hizB = targets(Z[6].x + Z[6].z, Z[2].w, ['r32f']);
     }
     if (outChanged || !this.taa) {
       this.taa?.dispose(); this.post?.dispose(); this.streak?.dispose(); this.bloom.forEach(b => b.dispose()); this.bloom = [];
@@ -114,9 +121,10 @@ export class Pipeline {
     this.jitter.set(halton(i, 2) - 0.5, halton(i, 3) - 0.5); // in internal pixels
     this.proj.copy(cam.projectionMatrix);
     cam.projectionMatrix.elements[8] -= this.jitter.x * 2 / this.w; cam.projectionMatrix.elements[9] -= this.jitter.y * 2 / this.h;
-    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    /* the camera keeps its steady inverse: cascaded shadows are fitted from it and must not follow the jitter */ cam.projectionMatrixInverse.copy(this.proj).invert();
     U.uViewProjJ.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    U.uInvViewProj.value.copy(U.uViewProjJ.value).invert(); U.uProjInv.value.copy(cam.projectionMatrixInverse);
+    U.uInvViewProj.value.copy(U.uViewProjJ.value).invert(); U.uProjInv.value.copy(cam.projectionMatrix).invert();
+    const e = cam.projectionMatrix.elements; this.space.uVR.value.set(2 / e[0], 2 / e[5], (e[8] - 1) / e[0], (e[9] - 1) / e[5]); this.space.uHOff.value.set([0, 1, 0, 1][this.frame & 3], [0, 1, 1, 0][this.frame & 3]); const hh = Math.ceil(this.h / 2); this.projS.value.set(e[5] * hh * 0.5, hh * 0.3, 0, 0);
     U.uViewMat.value.copy(cam.matrixWorldInverse); U.uInvView.value.copy(cam.matrixWorld); U.uCam.value.setFromMatrixPosition(cam.matrixWorld);
     U.uCamNF.value.set(cam.near, cam.far, Math.tan(cam.fov * Math.PI / 360), cam.aspect);
   }
@@ -126,19 +134,8 @@ export class Pipeline {
     const key = a?.glsl ?? ''; let p = this.composite.get(key);
     if (!p) {
       const n = (v: any = null) => ({ value: v });
-      p = new Pass(this.lib + (a?.glsl ?? 'vec3 aerial(vec3 c, vec3 w, vec3 ro, vec3 rd, float d, bool sky){ return c; }') + /* glsl */ `
-        uniform sampler2D tColor,tNV,tAlb,tAO,tHalfG,tLin,tSSR; uniform vec4 uAOGI; layout(location=0) out vec4 o;
-        vec4 up(sampler2D t, float z, vec3 n){ vec2 r=vec2(textureSize(tHalfG,0)); vec2 p=vUv*r-0.5; ivec2 b=ivec2(floor(p)); vec2 f=p-vec2(b); vec4 s=vec4(0.0); float w=0.0; ivec2 m=ivec2(r)-1;
-          for(int i=0;i<4;i++){ ivec2 k=ivec2(i&1,i>>1); ivec2 q=clamp(b+k,ivec2(0),m); vec4 g=texelFetch(tHalfG,q,0); float bw=(k.x==1?f.x:1.0-f.x)*(k.y==1?f.y:1.0-f.y); float dw=exp(-abs(g.x-z)/(0.02*z+0.02)); float nw=pow(max(dot(l_octDec(g.yz),n),0.0),4.0); float kw=bw*dw*(nw+0.05)+1e-5; s+=texelFetch(t,q,0)*kw; w+=kw; } return s/w; }
-        void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 c=texelFetch(tColor,p,0); float z=texelFetch(tLin,p,0).r; bool sky=z>9e8; vec3 rd=l_rayDir(vUv,uInvViewProj,uCam); vec3 col=c.rgb; float dist=1e9; vec3 wp=uCam+rd*1e6;
-          if(!sky){ wp=(uInvView*vec4(l_viewFromLin(vUv,z,uProjInv),1.0)).xyz; dist=distance(wp,uCam);
-            vec4 alb=texelFetch(tAlb,p,0); if(alb.a+c.a+l_max3(alb.rgb)>0.0){ vec3 n=l_octDec(texelFetch(tNV,p,0).xy); vec4 ag=vec4(0.0,0.0,0.0,1.0); if(uAOGI.w>0.5) ag=up(tAO,z,n);
-              float ao=mix(1.0,ag.a,uAOGI.x); vec3 A=alb.rgb*alb.rgb; bool met=alb.a>0.5; float rough=met?(alb.a-0.502)/0.498:alb.a/0.498;
-              /* coloured multi-bounce AO (Jimenez) */ vec3 mb=max(vec3(ao),((ao*(2.0404*A-0.3324)+(-4.7951*A+0.6417))*ao+(2.7552*A+0.6903))*ao);
-              col=c.rgb*mix(vec3(1.0),mb,c.a)*mix(1.0,mix(ao,1.0,0.75),uAOGI.x*(1.0-c.a)*0.5); if(!met) col+=A*ag.rgb*uAOGI.y;
-              if(uAOGI.z>0.0){ vec4 sr=up(tSSR,z,n); vec3 f0=met?A:vec3(0.04); float nv=max(dot(n,-rd),1e-3); vec3 F=l_envBRDF(f0,rough,nv); col+=sr.rgb*F*sr.a*uAOGI.z; } } }
-          col=aerial(col,wp,uCam,rd,dist,sky); o=vec4(max(col,0.0),1.0); }`,
-        { ...this.U, ...(a?.uniforms ?? {}), tColor: n(), tNV: n(), tAlb: n(), tAO: n(), tHalfG: n(), tLin: n(), tSSR: n(), uAOGI: n(new THREE.Vector4()) }, { name: 'composite' });
+      p = new Pass(this.lib + (a?.glsl ?? 'vec3 aerial(vec3 c, vec3 w, vec3 ro, vec3 rd, float d, bool sky){ return c; }') + COMPOSITE,
+        { ...this.U, ...(a?.uniforms ?? {}), ...this.space, tColor: n(), tNV: n(), tAlb: n(), tAO: n(), tAO1: n(), tHalfG: n(), tLin: n(), tSSR: n(), tSSR1: n(), tHist: n(), uAOGI: n(new THREE.Vector4()), uSW: n(new THREE.Vector4()) }, { name: 'composite' });
       this.composite.set(key, p);
     }
     return p;
@@ -172,21 +169,25 @@ export class Pipeline {
     r.setRenderTarget(this.gbuf); r.setClearColor(0x000000, 0); r.clear(true, true, false); r.render(f.scene, cam);
     // 2. depth -------------------------------------------------------------
     P.linear.set('tDepth', this.depth).render(r, this.lin);
-    const wantAO = q.ao && (L.ao > 0 || (q.gi && L.gi > 0)), wantSSR = q.ssr && L.ssr > 0;
-    if (wantAO || wantSSR) P.half.set('tColor', this.gbuf.textures[0]).set('tLin', this.lin.texture).set('tNV', this.gbuf.textures[1]).render(r, this.half);
+    const contact = L.contact ?? 0, wantAO = q.ao && (L.ao > 0 || (q.gi && L.gi > 0) || contact > 0), wantSSR = q.ssr && L.ssr > 0; const hist = this.taa.read.texture, exact = this.accumulate > 0 ? 1 : 0, G = this.gbuf.textures;
+    if (wantAO || wantSSR) {
+      const hw = this.half.write; hw.textures[0].mipmapsAutoUpdate = wantSSR; P.half.set('tColor', G[0]).set('tLin', this.lin.texture).set('tNV', G[1]).set('tAlb', G[2]).set('tHist', hist).set('uHasHist', 1 - reset).render(r, hw); this.half.swap();
+    }
+    const H = this.half.read.textures, pg = this.half.write.textures[1];
     if (wantAO) {
-      const a = P.aogi; a.set('tHalfC', this.half.textures[0]).set('tHalfG', this.half.textures[1]).set('uGI', q.gi ? 1 : 0); a.u.uParams.value.set(L.aoRadius, 0.6, 0, 0); a.render(r, this.aoTmp);
-      P.aotemporal.set('tCur', this.aoTmp.texture).set('tHist', this.ao.read.texture).set('tHalfG', this.half.textures[1]).set('uReset', reset).render(r, this.ao.write); this.ao.swap();
-      P.aoblur.set('tSrc', this.ao.read.texture).set('tHalfG', this.half.textures[1]).set('uStep', 1).render(r, this.aoTmp);
+      const a = P.aogi; a.set('tHalfC', H[0]).set('tHalfG', H[1]).set('uGI', q.gi && L.gi > 0 ? 1 : 0).set('uContact', contact); a.u.uParams.value.set(L.aoRadius, 0.6, 2.5, L.contactLength ?? 0.5); a.render(r, this.aoTmp); const t = this.aoTmp.textures, o = this.ao.read.textures;
+      P.aotemporal.set('tCur', t[0]).set('tCur1', t[1]).set('tOld', o[0]).set('tOld1', o[1]).set('tHalfG', H[1]).set('tHalfV', H[2]).set('tPrevG', pg).set('uReset', reset).set('uMaxN', exact ? 250 : 20).set('uExact', exact).render(r, this.ao.write); this.ao.swap(); const k = this.ao.read.textures;
+      P.aoblur.set('tSrc', k[0]).set('tSrc1', k[1]).set('tHalfG', H[1]).set('uExact', exact).render(r, this.aoTmp);
     }
     if (wantSSR) {
-      P.ssr.set('tHalfC', this.half.textures[0]).set('tHalfG', this.half.textures[1]).set('tAlb', this.gbuf.textures[2]).set('tLin', this.lin.texture).set('tNV', this.gbuf.textures[1]).render(r, this.ssrRaw);
-      P.ssrresolve.set('tCur', this.ssrRaw.texture).set('tHist', this.ssr.read.texture).set('tHalfG', this.half.textures[1]).set('tAlb', this.gbuf.textures[2]).set('uReset', reset).render(r, this.ssr.write); this.ssr.swap();
+      const Z = this.hiz; for (let l = 1; l < 7; l++) { const to = l & 1 ? this.hizA : this.hizB, from = l === 1 ? H[1] : l & 1 ? this.hizB.texture : this.hizA.texture, h = P.hiz; h.set('tSrc', from); h.u.uFrom.value.copy(Z[l - 1]); h.u.uTo.value.set(Z[l].x, Z[l].y); to.viewport.set(Z[l].x, Z[l].y, Z[l].z, Z[l].w); h.render(r, to); }
+      const t = P.ssr; t.set('tHalfC', H[0]).set('tHalfG', H[1]).set('tHizA', this.hizA.texture).set('tHizB', this.hizB.texture).render(r, this.ssrRaw); const c = this.ssrRaw.textures, o = this.ssr.read.textures;
+      P.ssrresolve.set('tCur', c[0]).set('tCur1', c[1]).set('tOld', o[0]).set('tOld1', o[1]).set('tHalfC', H[0]).set('tHalfG', H[1]).set('tHalfV', H[2]).set('tPrevG', pg).set('uReset', reset).set('uMaxN', exact ? 250 : 12).set('uExact', exact).render(r, this.ssr.write); this.ssr.swap();
     }
     // 3. lighting composite + aerial perspective ----------------------------
-    const c = this.compositePass(f.aerial); c.set('tColor', this.gbuf.textures[0]).set('tNV', this.gbuf.textures[1]).set('tAlb', this.gbuf.textures[2]).set('tLin', this.lin.texture)
-      .set('tAO', wantAO ? this.aoTmp.texture : this.white).set('tHalfG', this.half.textures[1]).set('tSSR', wantSSR ? this.ssr.read.texture : this.black);
-    c.u.uAOGI.value.set(L.ao, q.gi ? L.gi : 0, wantSSR ? L.ssr : 0, wantAO ? 1 : 0);
+    const c = this.compositePass(f.aerial), S = this.ssr.read.textures; c.set('tColor', G[0]).set('tNV', G[1]).set('tAlb', G[2]).set('tLin', this.lin.texture)
+      .set('tAO', wantAO ? this.aoTmp.textures[0] : this.white0).set('tAO1', wantAO ? this.aoTmp.textures[1] : this.green).set('tHalfG', H[1]).set('tSSR', wantSSR ? S[0] : this.black).set('tSSR1', wantSSR ? S[1] : this.black).set('tHist', hist);
+    c.u.uAOGI.value.set(wantAO ? L.ao : 0, wantAO && q.gi ? L.gi : 0, wantSSR ? L.ssr : 0, wantAO || wantSSR ? 1 : 0); c.u.uSW.value.set(wantAO ? contact : 0, 1 - reset, 0, 0);
     // (reads linear depth only: raw depth is attached to hdr and would form a feedback loop)
     c.render(r, this.hdr);
     // 4. volumetrics -------------------------------------------------------
@@ -221,7 +222,7 @@ export class Pipeline {
   }
 
   private debugView() {
-    const m: Record<string, [THREE.Texture, number]> = { normal: [this.gbuf.textures[1], 1], albedo: [this.gbuf.textures[2], 4], depth: [this.lin.texture, 2], ao: [this.aoTmp.texture, 3], gi: [this.aoTmp.texture, 0], ambient: [this.gbuf.textures[0], 6], vel: [this.gbuf.textures[1], 5], lit: [this.gbuf.textures[0], 0], vol: [this.vol?.read.texture ?? this.black, 0], volT: [this.vol?.read.texture ?? this.black, 3], ssr: [this.ssr.read.texture, 0] };
+    const m: Record<string, [THREE.Texture, number]> = { normal: [this.gbuf.textures[1], 1], albedo: [this.gbuf.textures[2], 4], depth: [this.lin.texture, 2], ao: [this.aoTmp.texture, 3], gi: [this.aoTmp.texture, 0], ambient: [this.gbuf.textures[0], 6], vel: [this.gbuf.textures[1], 5], lit: [this.gbuf.textures[0], 0], vol: [this.vol?.read.texture ?? this.black, 0], volT: [this.vol?.read.texture ?? this.black, 3], ssr: [this.ssr.read.texture, 0], contact: [this.aoTmp.textures[1], 7], src: [this.half.read.texture, 0] };
     const e = m[this.view]; if (e) this.passes.debug.set('tSrc', e[0]).set('uMode', e[1]).render(this.r, null);
   }
   resetHistory() { this.hist = 0; }

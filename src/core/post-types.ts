@@ -18,6 +18,8 @@ export interface Look {
   flare: number;
   vignette: number; grain: number; aberration: number; sharpen: number; motionBlur: number;
   ao: number; aoRadius: number; gi: number; ssr: number;
+  /** contact shadows towards uSunDir, 0..1 (default 0) and their length in metres (default 0.5) */
+  contact?: number; contactLength?: number;
   dof: { amount: number; focus: number; range: number };
   letterbox: number;
   /** rgb + amount, applied after everything */
