@@ -19,7 +19,10 @@ export class CameraRig {
   /** gameplay camera can be handed over entirely (photo mode / debug) */
   override: ((s: CineState, dt: number) => void) | null = null;
   shot: CineShot | null = null; private shotT = 0; private shotDone: (() => void) | null = null; shotWeight = 0;
-  photo = { on: false, dist: 5, fov: 45, roll: 0, x: 0, y: 0 };
+  /** photo mode: a free lens around `pivot`. x, y slide it along its own axes; `k` blends it over whatever else owns the camera */
+  readonly photo = { on: false, k: 0, yaw: 0, pitch: 0, dist: 5, fov: 45, roll: 0, x: 0, y: 0, focus: 5, dof: 0, pivot: new THREE.Vector3() };
+  /** 0..1: the pause veil pulls the focus out of the world */
+  veil = 0;
   private off = V(); private offV = V(); private fovS = new Spring(60, 1.5, 0.8); private rollS = new Spring(0, 1.2, 0.9); private dipS = new Spring(0, 2.1, 0.5); private side = 0; private dist = 5; private clear = 1; private trauma = 0; private shakeT = 0; private idleK = 0; private idleYaw = 0; private lookPitch = 0; private wasCine = false;
   readonly state: CineState = { pos: V(), target: V(), fov: 60, roll: 0 }; private game: CineState = { pos: V(), target: V(), fov: 60, roll: 0 };
   constructor(private ctx: Ctx) { this.axes(); }
@@ -37,7 +40,7 @@ export class CameraRig {
 
   /** before the player: turn the head */
   look(dt: number) {
-    const inp = this.ctx.input, p = this.ctx.player; if (this.shot && !this.shot.playable) { this.axes(); return; }
+    const inp = this.ctx.input, p = this.ctx.player; if ((this.shot && !this.shot.playable) || this.photo.on || this.ctx.timeScale < 0.01) { this.axes(); return; }
     this.yaw += inp.look.x; this.pitch = clamp(this.pitch + inp.look.y, -1.32, 1.32); this.zoom = clamp(this.zoom * Math.exp(inp.zoom), 0.55, 2.6);
     // carving turns the head with the body so one hand is enough
     if (!this.photo.on) { this.yaw -= p.carve * lerp(1.5, 0.92, clamp(p.speed01 * 0.6)) * dt * smooth(0, 0.25, p.speed01 + p.thrust);
@@ -48,7 +51,7 @@ export class CameraRig {
 
   /** after the player: place the lens */
   update(dt: number) {
-    const { ctx } = this, p = ctx.player, r = ctx.realm; const G = this.game, inp = ctx.input; if (!r) return;
+    const { ctx } = this, p = ctx.player, r = ctx.realm; const G = this.game, inp = ctx.input; if (!r) return; dt *= Math.min(1, ctx.timeScale); // a frozen world has a frozen camera
     const s01 = p.speed01, sg = p.surge;
     // acceleration-only lag
     if (dt > 0) { const w = 2.0 * TAU * 0.62, n = Math.max(1, Math.ceil(dt * 60)); const h = dt / n; for (let i = 0; i < n; i++) { c.copy(p.accel).clampLength(0, 160).multiplyScalar(-1); c.addScaledVector(this.off, -w * w).addScaledVector(this.offV, -2 * 0.92 * w); this.offV.addScaledVector(c, h); this.off.addScaledVector(this.offV, h); } this.off.clampLength(0, 3.2 + s01); }
@@ -57,15 +60,15 @@ export class CameraRig {
     const wantIdle = inp.idle > 26 && !this.photo.on && !this.shot && p.speed < 25 ? 1 : 0; this.idleK += (wantIdle - this.idleK) * damp(dt, wantIdle ? 3.5 : 0.35); if (this.idleK > 0.002) this.idleYaw += dt * 0.07; else this.idleYaw = 0;
     const yaw = this.yaw + this.idleYaw, pit = lerp(this.pitch, -0.12 + 0.1 * Math.sin(ctx.time * 0.11), this.idleK); const cp = Math.cos(pit); a.set(-Math.sin(yaw) * cp, Math.sin(pit), -Math.cos(yaw) * cp); const rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const pivot = b.copy(p.body).addScaledVector(UP, 0.95 + this.dipS.x * 0.35).add(this.off);
-    let d = this.dist * lerp(1, 1.25, this.idleK); let fov = this.fovBase + 13 * smooth(0.5, 1.6, s01) + 12 * sg * smooth(0.6, 2, s01); if (this.photo.on) { d = this.photo.dist * this.zoom; fov = this.photo.fov; pivot.x += rx * this.photo.x; pivot.z += rz * this.photo.x; pivot.y += this.photo.y; }
-    this.fov = this.photo.on ? fov : this.fovS.step(fov, dt);
+    let d = this.dist * lerp(1, 1.25, this.idleK); let fov = this.fovBase + 13 * smooth(0.5, 1.6, s01) + 12 * sg * smooth(0.6, 2, s01);
+    this.fov = this.fovS.step(fov, dt);
     // look down on the rider slightly when level, straighten when steep
-    const lift = this.photo.on ? 0 : lerp(0.62, 0.15, clamp(Math.abs(pit) * 1.2)); G.pos.copy(pivot).addScaledVector(a, -d); G.pos.y += lift; G.pos.x += rx * this.side * 0.55; G.pos.z += rz * this.side * 0.55;
+    const lift = lerp(0.62, 0.15, clamp(Math.abs(pit) * 1.2)); G.pos.copy(pivot).addScaledVector(a, -d); G.pos.y += lift; G.pos.x += rx * this.side * 0.55; G.pos.z += rz * this.side * 0.55;
     // keep the lens out of the world
     let clear = 1; for (let i = 1; i <= 6; i++) { const k = i / 6; c.lerpVectors(pivot, G.pos, k); if (r.collide(c, 0.32, push.set(0, 0, 0)) && push.lengthSq() > 1e-6) { clear = Math.max(0.16, k - 0.17); break; } } this.clear += (clear - this.clear) * damp(dt, clear < this.clear ? 0.045 : 0.5); if (this.clear < 0.995) G.pos.lerpVectors(pivot, G.pos, this.clear);
     if (!p.submerged) { const g = r.ground(G.pos); if (g) { const min = g.y + (g.kind === 'water' ? 0.34 : 0.42); if (G.pos.y < min) G.pos.y = min; else if (G.pos.y < min + 0.6) { const u = (G.pos.y - min) / 0.6; G.pos.y = min + 0.6 * (u * u * 0.5 + u * 0.5); } } }
-    G.target.copy(pivot).addScaledVector(a, 14); G.target.x += rx * -this.side * 0.9; G.target.z += rz * -this.side * 0.9; G.target.y += this.photo.on ? 0 : 0.35; if (this.photo.on) G.target.copy(pivot);
-    G.roll = this.photo.on ? this.photo.roll : this.rollS.step(-p.bank * 0.17 * smooth(0.1, 1, s01), dt); G.fov = this.fov; G.focus = d; G.dof = 0;
+    G.target.copy(pivot).addScaledVector(a, 14); G.target.x += rx * -this.side * 0.9; G.target.z += rz * -this.side * 0.9; G.target.y += 0.35;
+    G.roll = this.rollS.step(-p.bank * 0.17 * smooth(0.1, 1, s01), dt); G.fov = this.fov; G.focus = d; G.dof = 0;
     // shot blending
     const S = this.state; S.pos.copy(G.pos); S.target.copy(G.target); S.fov = G.fov; S.roll = G.roll; S.focus = G.focus; S.dof = 0; this.look2(S, qa); let lb = 0; this.shotWeight = 0;
     if (this.shot) {
@@ -75,14 +78,27 @@ export class CameraRig {
     }
     this.letterbox += (lb - this.letterbox) * (this.cut ? 1 : damp(dt, 0.35)); this.focus = S.focus!; this.dof = S.dof!;
     if (this.override) { this.override(S, dt); this.look2(S, qa); this.dof = S.dof ?? 0; this.focus = S.focus ?? 10; }
+    if (this.photo.k > 0) this.photoLens(S, qa);
+    if (this.veil > 0.002) { this.dof = Math.max(this.dof, this.veil * 1.7); this.focus = lerp(this.focus, 0.25, Math.min(1, this.veil * 2)); }
     // handheld breath + trauma shake (rotational, so the horizon never tears)
-    this.trauma = Math.max(0, this.trauma - dt * 1.5); const T2 = this.trauma * this.trauma; this.shakeT += dt * (1 + T2 * 16); const breathe = this.photo.on ? 0 : 0.0016 + 0.0016 * sg; const st = this.shakeT, amp = breathe + T2 * 0.028; qb.setFromEuler(eu.set(noise1(st * 1.1, 1) * amp, noise1(st * 0.9, 2) * amp, noise1(st * 0.8, 3) * amp * 1.3)); qa.multiply(qb);
-    const cam = ctx.camera; cam.position.copy(S.pos); cam.quaternion.copy(qa); if (Math.abs(cam.fov - S.fov) > 1e-4) { cam.fov = clamp(S.fov, 8, 118); cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
+    this.trauma = Math.max(0, this.trauma - dt * 1.5); const T2 = this.trauma * this.trauma; this.shakeT += dt * (1 + T2 * 16); const breathe = this.photo.k > 0 ? 0 : 0.0016 + 0.0016 * sg; const st = this.shakeT, amp = breathe + T2 * 0.028; qb.setFromEuler(eu.set(noise1(st * 1.1, 1) * amp, noise1(st * 0.9, 2) * amp, noise1(st * 0.8, 3) * amp * 1.3)); qa.multiply(qb);
+    const cam = ctx.camera; cam.position.copy(S.pos); cam.quaternion.copy(qa); if (Math.abs(cam.fov - S.fov) > 1e-4) { cam.fov = clamp(S.fov, 4, 118); cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
+  }
+  /** take the current picture over into photo mode without moving it by a pixel */
+  photoFrom(pivot: THREE.Vector3) {
+    const F = this.photo, cam = this.ctx.camera; eu.setFromQuaternion(cam.quaternion, 'YXZ'); F.yaw = eu.y; F.pitch = eu.x; F.roll = eu.z; F.fov = cam.fov; F.pivot.copy(pivot);
+    a.set(0, 0, -1).applyQuaternion(cam.quaternion); c.copy(pivot).sub(cam.position); F.dist = Math.max(0.6, c.dot(a)); b.copy(cam.position).addScaledVector(a, F.dist).sub(pivot); this.photoAxes(); F.x = b.dot(pr); F.y = b.dot(pu); F.focus = F.dist; F.dof = 0; F.on = true; F.k = 1;
+  }
+  private photoAxes() { const F = this.photo, cp = Math.cos(F.pitch); a.set(-Math.sin(F.yaw) * cp, Math.sin(F.pitch), -Math.cos(F.yaw) * cp); pr.set(Math.cos(F.yaw), 0, -Math.sin(F.yaw)); pu.crossVectors(pr, a); }
+  private photoLens(S: CineState, q: THREE.Quaternion) {
+    const F = this.photo, r = this.ctx.realm!; this.photoAxes(); const P = pp.copy(F.pivot).addScaledVector(pr, F.x).addScaledVector(pu, F.y).addScaledVector(a, -F.dist);
+    if (r.collide(P, 0.3, push.set(0, 0, 0))) P.add(push); if (!this.ctx.player.submerged) { const g = r.ground(P); if (g && P.y < g.y + 0.16 && P.y > g.y - 30) P.y = g.y + 0.16; }
+    qb.setFromEuler(eu.set(F.pitch, F.yaw, F.roll, 'YXZ')); const k = smoother(0, 1, F.k); S.pos.lerp(P, k); q.slerp(qb, k); S.fov = lerp(S.fov, F.fov, k); this.focus = lerp(this.focus, F.focus, k); this.dof = lerp(this.dof, F.dof, k); this.letterbox *= 1 - k; eu.order = 'XYZ';
   }
   private cine: CineState = { pos: V(), target: V(), fov: 50, roll: 0 };
   private look2(s: CineState, q: THREE.Quaternion) { m.lookAt(s.pos, s.target, UP); q.setFromRotationMatrix(m); if (s.roll) q.multiply(qr.setFromAxisAngle(ZP, s.roll)); }
 }
-const eu = new THREE.Euler(), qr = new THREE.Quaternion(), ZP = new THREE.Vector3(0, 0, 1);
+const pr = V(), pu = V(), pp = V(); const eu = new THREE.Euler(), qr = new THREE.Quaternion(), ZP = new THREE.Vector3(0, 0, 1);
 
 /** Builds a shot from keyframes with Catmull-Rom motion and eased time. `at` is seconds. */
 export interface Key { at: number; pos: [number, number, number]; target: [number, number, number]; fov?: number; roll?: number; focus?: number; dof?: number }

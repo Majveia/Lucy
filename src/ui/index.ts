@@ -1,0 +1,77 @@
+import './ui.css';
+import type { Ctx, RealmId, UIAPI } from '../core/types';
+import { clamp, smooth } from '../core/math';
+import { Captions } from './captions';
+import { Chapter } from './chapter';
+import { Flow } from './flow';
+import { Hints } from './hints';
+import { Light } from './light';
+import { Photo } from './photo';
+import { Freeze } from './time';
+import { Touch } from './touch';
+import { Veil } from './veil';
+import { calm, el } from './dom';
+import { loadSettings, saveSettings } from './settings';
+
+export interface LucyUI extends UIAPI {
+  /** an invitation that stays until it is cleared with '' ("begin") */
+  prompt(text: string): void;
+  pause(on?: boolean): void; photo(on?: boolean): void;
+  readonly paused: boolean;
+}
+const PLACES: RealmId[] = ['deep', 'nave', 'sea', 'garden', 'dunes', 'eye'];
+
+/**
+ * The interface barely exists. Nothing stays on the screen: words appear when she speaks, light answers a finger,
+ * and everything else waits behind one dot in the corner. All of it is HTML over the canvas and moves with
+ * transforms and opacity only.
+ */
+export async function createUI(ctx: Ctx): Promise<LucyUI> {
+  const root = el('div', '', document.body); root.id = 'ui'; if (calm()) root.classList.add('calm'); const S = loadSettings(), i = ctx.input, shot = ctx.shot;
+  const F = (f: string, t?: string) => document.fonts.load(f, t).catch(() => []); await Promise.race([Promise.all([F('300 40px "Lucy Voice"'), F('500 20px "Lucy Voice"'), F('italic 500 20px "Lucy Voice"'), F('400 12px "Lucy Tools"'), F('300 20px "Lucy Geez"', '፩')]), new Promise(r => setTimeout(r, 1600))]);
+
+  const light = new Light(ctx), freeze = new Freeze(ctx), flow = new Flow(root, ctx), captions = new Captions(root, ctx), chapter = new Chapter(root, ctx); const busy = () => captions.active || chapter.active; const hints = new Hints(root, ctx, busy), touch = new Touch(root, ctx);
+  const reticle = el('i', 'reticle', root), dot = el('button', 'dot', root); dot.type = 'button'; dot.setAttribute('aria-label', 'pause'); dot.addEventListener('click', () => open());
+  const hold = (on: boolean) => { if (on) freeze.hold(photo.open ? 0 : 0.2); else freeze.release(0.5); captions.hold(on); chapter.hold(on); };
+
+  // ---------------------------------------------------------------- choices
+  const q = ctx.quality, was = { min: q.minScale, max: q.maxScale, dynamic: q.dynamic, scale: q.scale }; let mode = 'auto', audio: any = null;
+  const apply = () => {
+    captions.enabled = S.captions; if (!S.captions) captions.clear(); i.invertY = S.invertY; i.sens = S.sens; i.haptics = S.haptics; if (i.lefty !== S.lefty) { i.lefty = S.lefty; touch.layout(); } audio = ctx.audio; try { audio.setMaster(S.master); audio.setMusic(S.music); } catch { /* silent */ }
+    if (S.quality !== mode && !shot) { mode = S.quality; const set = (dynamic: boolean, scale: number, max: number) => { q.dynamic = dynamic; q.scale = scale; q.maxScale = max; dispatchEvent(new Event('resize')); }; if (mode === 'auto') set(was.dynamic, was.scale, was.max); else if (mode === 'light') set(false, was.min, was.max); else if (mode === 'balanced') set(true, Math.min(0.72, was.max), Math.min(0.78, was.max)); else set(false, was.max, was.max); }
+    if (!shot) saveSettings(S);
+  };
+  const photo = new Photo(root, ctx, { hold, label: () => ({ deep: 'the deep', nave: 'the nave', sea: 'the mirror sea', garden: 'the garden', dunes: 'the dust', eye: 'the eye', night: 'first night' } as Record<string, string>)[ctx.realm?.id ?? ''] ?? 'somewhere' });
+  const veil = new Veil(root, ctx, { settings: S, apply, photo: () => photo.enter(), hold, canTravel: () => !ctx.story.busy && ctx.realm?.id !== 'between' && ctx.pipeline.transition.uTrans.value.x < 0.01 });
+  const open = () => { if (!veil.open && !photo.open && ctx.realm && !hints.asking) veil.enter(); };
+  apply();
+
+  // ---------------------------------------------------------------- the page around it
+  // whatever the interface uses, nobody else gets to see: a press on the menu must not skip a film
+  i.guard = e => { const t = e.target as HTMLElement; if (e.type === 'pointerdown') { if (photo.open) return photo.down(e as PointerEvent); if (veil.open) return true; return !!t?.closest?.('.dot'); } const k = e as KeyboardEvent; if (photo.open) return photo.key(k); if (veil.open) return veil.key(k); return k.code === 'Escape' || k.code === 'KeyP' || k.code === 'Tab' || (t === dot && (k.code === 'Enter' || k.code === 'Space')); };
+  const unlock = () => { if (!ctx.audio.unlocked) ctx.audio.unlock().catch(() => {}); }; if (!shot) for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, unlock, { capture: true, passive: true }); // touch may only wake the speakers when it ends
+  ctx.events.on('realm', ({ id }) => { chapter.clear(); if (PLACES.includes(id as RealmId) && !S.seen.includes(id)) { S.seen.push(id); if (!shot) saveSettings(S); } touch.wake(); });
+  let visible = true, over = false, k = 0.5, cur = '', still = 0, cx = 0, cy = 0, lx = 0, ly = 0, dotOn = false; addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; cx = e.clientX; cy = e.clientY; if (Math.hypot(cx - lx, cy - ly) > 1.5) { still = 0; lx = cx; ly = cy; } });
+
+  const api: LucyUI = {
+    caption(id) { captions.show(id); }, clearCaption() { captions.clear(); }, hint(text, seconds) { hints.show(text, seconds); }, prompt(text) { hints.prompt(text); },
+    chapter(title, sub) { hints.quiet = false; const n = S.seen.filter(x => x !== 'eye').indexOf(ctx.realm?.id ?? '') + 1; chapter.show(title, sub, ctx.realm?.id === 'eye' ? S.seen.length : n); },
+    setVisible(v) { visible = v; root.classList.toggle('hide', !v); hints.quiet = !v; }, pause(on = true) { if (on) open(); else veil.close(); }, photo(on = true) { if (on) photo.enter(); else photo.close(); }, get paused() { return veil.open || photo.open; },
+    update(dt) {
+      if (ctx.audio !== audio) apply(); freeze.update(dt);
+      if (i.photo) { if (photo.open) photo.close(); else if (!hints.asking) { if (veil.open) veil.close(false, false); photo.enter(); } } else if (i.menu) { if (photo.open) photo.close(); else if (veil.open) veil.back(); else open(); } else if (veil.open && i.nav.back) veil.back();
+      const o = veil.open || photo.open; if (o !== over) { over = o; root.classList.toggle('over', o); } const g = o ? 0 : dt, play = visible && !o && i.enabled && !ctx.story.busy && !!ctx.realm;
+      chapter.update(g); hints.update(g); touch.update(dt, play); flow.update(dt, visible && !o); veil.update(dt); photo.update(dt);
+      // words carry only as much shade as the picture behind them asks for
+      light.update(dt, busy() || hints.active); const want = 0.34 + 0.66 * smooth(0.16, 0.66, chapter.active ? light.band(0.18, 0.5) : light.band(0.72, 0.96)); if (Math.abs(want - k) > 0.03) { k += clamp(want - k, -0.2, 0.2); root.style.setProperty('--k', k.toFixed(2)); }
+      // the cursor is only there while it is needed
+      still += dt; const steer = i.cursorSteer && !i.locked && !o && i.device === 'mouse', c = o || hints.asking ? '' : steer || i.locked || still > 1.6 ? 'none' : ''; if (c !== cur) { cur = c; ctx.renderer.domElement.style.cursor = c; } reticle.classList.toggle('on', steer && still < 1.2 && i.enabled); if (steer) reticle.style.transform = `translate3d(${cx}px,${cy}px,0)`;
+      const d = !o && visible && !!ctx.realm && !hints.asking && !shot && (i.device === 'touch' || (!i.locked && still < 2.2)); if (d !== dotOn) { dotOn = d; dot.classList.toggle('on', d); }
+      if (shot) step(o ? dt : dt);
+    },
+  };
+  /** captures have no wall clock: move every animation by the simulated time instead */
+  const step = (dt: number) => { for (const a of document.getAnimations()) { if (a.playState === 'running') a.pause(); if (dt <= 0 || a.playState === 'finished') continue; const end = Number(a.effect?.getComputedTiming().endTime ?? 0), t = Number(a.currentTime ?? 0) + dt * 1000; if (t >= end) a.finish(); else a.currentTime = t; } };
+  if (shot) (api as any).dev = { captions, chapter, hints, touch, flow, veil, photo, light, settings: S };
+  return api;
+}
