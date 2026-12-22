@@ -51,7 +51,7 @@ export class Lake {
         vec3 n=normalize(vec3(-s.x,1.0,-s.y)); vec3 R=reflect(rd,n); R.y=abs(R.y)+1e-5; R=normalize(R); vec3 R0=vec3(rd.x,dn,rd.z); float ci=clamp(dot(-rd,n),0.0,1.0); float F=uGlass+(1.0-uGlass)*pow(1.0-ci,3.6);
         /* reeds, trees, hills and her: a true mirror, bent by the same slopes */
         float reach=clamp(tt*0.35,0.12,40.0); vec4 q=uMirrorM*vec4(P+(R-R0)*reach,1.0); float lod=clamp(log2(1.0+sqrt(var)*2.0*reach/(tt*px)),0.0,4.0); vec4 mr=textureLod(tMirror,q.xy/q.w,lod); float open=clamp(-mr.r*0.25,0.0,1.0); vec3 obj=max(mr.rgb,0.0)*(1.0-open);
-        vec3 c=obj; vec3 rs=R; if(open>0.002) c+=open*nMirrorSky(rs,R0,px,var,dn,N_LAYERS); c*=F; c+=vec3(0.00028,0.00042,0.00050)*uNight.y+vec3(0.010,0.016,0.022)*uNight.w*uNight.w*(1.0-F); c+=l_riderGlow(P,n)*0.25;
+        vec3 c=obj; vec3 rs=R; if(open>0.002) c+=open*(nMirrorSky(rs,R0,px,var,dn,N_LAYERS)+nDoorRay(P,rs,px)); c*=F; c+=vec3(0.00028,0.00042,0.00050)*uNight.y+vec3(0.010,0.016,0.022)*uNight.w*uNight.w*(1.0-F); c+=l_riderGlow(P,n)*0.25;
         lucyOut(c,0.0,n,vec3(0.0),0.05,0.0); vec4 a=uPrevViewProj*vec4(P,1.0), b=uPrevViewProj*vec4(rd,0.0); if(a.w>0.0&&b.w>0.0) gNrmVel.zw=clamp((b.xy/b.w-a.xy/a.w)*0.5,-1.0,1.0)*open; }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.name = 'lake'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
     // where the mirror sees nothing it must say so

@@ -22,6 +22,10 @@ const GBUFFER_PARS = /* glsl */ `
 layout(location = 1) out highp vec4 gNrmVel;
 layout(location = 2) out lowp vec4 gAlbRM;
 vec2 lucyOctEnc(vec3 n){ n/=(abs(n.x)+abs(n.y)+abs(n.z)+1e-9); vec2 e=n.z>=0.0?n.xy:(1.0-abs(n.yx))*vec2(n.x>=0.0?1.0:-1.0,n.y>=0.0?1.0:-1.0); return e; }
+/* nothing invalid may enter the frame: one NaN here would be smeared by every later pass and remembered for ever (comparisons with NaN are false) */
+float lucyFin(float x){ return x>0.0 ? min(x,6.0e4) : 0.0; }
+vec3 lucySafe(vec3 c){ return vec3(lucyFin(c.x),lucyFin(c.y),lucyFin(c.z)); }
+vec2 lucySafeN(vec2 e){ return vec2(abs(e.x)<=1.0?e.x:0.0,abs(e.y)<=1.0?e.y:0.0); }
 float lucyPackRM(float r, float m){ return m>0.5 ? 0.502+clamp(r,0.0,1.0)*0.498 : clamp(r,0.0,1.0)*0.498; }
 #ifdef LUCY_MOVING
 uniform mat4 uMotion; /* current world -> previous world, rigid */
@@ -37,11 +41,11 @@ const GBUFFER_CUSTOM = /* glsl */ `
 #define LUCY_GBUF_FN
 /** color: final lit radiance. ambient: 0..1 share of it that is indirect light. */
 void lucyOut(vec3 color, float ambient, vec3 nW, vec3 albedo, float rough, float metal){
-  gl_FragColor=vec4(color, clamp(ambient,0.0,1.0)); gNrmVel=vec4(lucyOctEnc(nW),0.0,0.0); gAlbRM=vec4(sqrt(clamp(albedo,0.0,1.0)),lucyPackRM(rough,metal)); }
+  gl_FragColor=vec4(lucySafe(color), min(lucyFin(ambient),1.0)); gNrmVel=vec4(lucySafeN(lucyOctEnc(nW)),0.0,0.0); gAlbRM=vec4(sqrt(min(lucySafe(albedo),1.0)),lucyPackRM(lucyFin(rough),metal)); }
 #ifdef LUCY_MOVING
 void lucyOutMoving(vec3 color, float ambient, vec3 nW, vec3 albedo, float rough, float metal, vec3 worldPos){ lucyOut(color,ambient,nW,albedo,rough,metal); gNrmVel.zw=lucyExtraVel(worldPos); }
 #endif
-void lucySky(vec3 color){ gl_FragColor=vec4(color,0.0); gNrmVel=vec4(0.0); gAlbRM=vec4(0.0); }
+void lucySky(vec3 color){ gl_FragColor=vec4(lucySafe(color),0.0); gNrmVel=vec4(0.0); gAlbRM=vec4(0.0); }
 #endif
 `;
 
@@ -55,14 +59,14 @@ diffuseColor.a *= material.transmissionAlpha;
 #if defined( OPAQUE )
   #if defined( STANDARD )
     float lucyAmb = clamp( dot( reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular, vec3(0.2126,0.7152,0.0722) ) / max( dot( outgoingLight, vec3(0.2126,0.7152,0.0722) ), 1e-4 ), 0.0, 1.0 );
-    gl_FragColor = vec4( outgoingLight, lucyAmb );
-    gNrmVel = vec4( lucyOctEnc( inverseTransformDirection( normal, viewMatrix ) ), 0.0, 0.0 );
+    gl_FragColor = vec4( lucySafe( outgoingLight ), min( lucyFin( lucyAmb ), 1.0 ) );
+    gNrmVel = vec4( lucySafeN( lucyOctEnc( inverseTransformDirection( normal, viewMatrix ) ) ), 0.0, 0.0 );
     #ifdef LUCY_MOVING
       gNrmVel.zw = lucyExtraVel( ( uInvView_g * vec4( -vViewPosition, 1.0 ) ).xyz );
     #endif
-    gAlbRM = vec4( sqrt( clamp( diffuseColor.rgb, 0.0, 1.0 ) ), lucyPackRM( roughnessFactor, metalnessFactor ) );
+    gAlbRM = vec4( sqrt( min( lucySafe( diffuseColor.rgb ), 1.0 ) ), lucyPackRM( lucyFin( roughnessFactor ), metalnessFactor ) );
   #else
-    gl_FragColor = vec4( outgoingLight, 0.0 );
+    gl_FragColor = vec4( lucySafe( outgoingLight ), 0.0 );
     gNrmVel = vec4( 0.0 ); gAlbRM = vec4( 0.0 );
   #endif
 #else

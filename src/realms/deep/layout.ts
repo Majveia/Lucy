@@ -57,7 +57,7 @@ export function ringProfile() {
     const x = (i + 0.5) / N; let tau = 0, dust = 0.35, alb = 0.8, hue = 0.3;
     const f1 = fbm(x * 46, 1, 6), f2 = fbm(x * 210, 9, 5), f3 = fbm(x * 760, 21, 3);
     // C: a veil with sharp plateaus
-    const C = plate(x, 0.012, 0.15, 0.004); tau += C * (0.10 + 0.22 * smooth(0.52, 0.62, f1) + 0.10 * f2 + 0.55 * plate(x, 0.052, 0.0585, 0.0008) + 0.8 * plate(x, 0.108, 0.1125, 0.0008));
+    const C = plate(x, 0.012, 0.15, 0.004); tau += C * (0.34 + 0.34 * smooth(0.50, 0.62, f1) + 0.22 * f2 + 0.55 * plate(x, 0.052, 0.0585, 0.0008) + 0.8 * plate(x, 0.108, 0.1125, 0.0008));
     // B: the dense road
     const B = plate(x, 0.152, 0.545, 0.0035); tau += B * (0.75 + 1.9 * smooth(0.35, 0.72, f1) + 0.55 * f2);
     // the Silence: a dark gap with two thin wires in it
@@ -68,16 +68,16 @@ export function ringProfile() {
     tau += 0.75 * Math.exp(-(((x - 0.981) / 0.0022) ** 2)) + 0.12 * Math.exp(-(((x - 0.9835) / 0.0075) ** 2));
     dust = clamp(0.16 + 0.75 * smooth(0.42, 0.75, fbm(x * 30 + 3, 33, 5)) + 0.3 * (f3 - 0.5) + 0.35 * S + 0.3 * C + 0.5 * smooth(0.96, 0.97, x));
     alb = clamp(0.42 + 0.5 * f1 + 0.34 * (f2 - 0.5) + 0.2 * (f3 - 0.5) - 0.28 * C, 0.1, 1);
-    hue = clamp(0.18 + 0.7 * smooth(0.55, 0.75, x) + 0.35 * (fbm(x * 18, 51, 3) - 0.5));
-    const rr = RIN + x * (ROUT - RIN); for (const [l, w] of LANES) { const k = Math.exp(-Math.pow((rr - l) / w, 4)), e = Math.exp(-Math.pow((Math.abs(rr - l) - w * 1.32) / (w * 0.22), 2)); tau = tau + (2.3 - tau) * k; dust = dust + (1 - dust) * k; alb = alb + (0.82 - alb) * k; hue = hue + (0.72 - hue) * k; alb *= 1 - 0.62 * e; tau *= 1 - 0.5 * e; }
+    hue = clamp(0.42 + 0.5 * smooth(0.55, 0.75, x) + 0.35 * (fbm(x * 18, 51, 3) - 0.5));
+    const rr = RIN + x * (ROUT - RIN); for (const [l, w] of LANES) { const k = Math.exp(-Math.pow((rr - l) / w, 4)), e = Math.exp(-Math.pow((Math.abs(rr - l) - w * 1.32) / (w * 0.22), 2)); tau = tau + (2.3 - tau) * k; dust = dust + (1 - dust) * k; alb = alb + (0.66 - alb) * k; hue = hue + (0.72 - hue) * k; alb *= 1 - 0.62 * e; tau *= 1 - 0.5 * e; }
     d[i * 4] = tau; d[i * 4 + 1] = dust; d[i * 4 + 2] = alb; d[i * 4 + 3] = hue;
   }
   return d;
 }
 
 // ------------------------------------------------------------------ the Eye and the four doors
-const from = (az: number, el: number, dist: number, y0 = 115) => dirOf(az, el).multiplyScalar(dist).add(new THREE.Vector3(R0 * Math.cos(TH0), y0, R0 * Math.sin(TH0)));
-export const EYE = from(6.5, 14, 5600); export const RS = 185;
+export const from = (az: number, el: number, dist: number, y0 = 248) => dirOf(az, el).multiplyScalar(dist).add(new THREE.Vector3(R0 * Math.cos(TH0), y0, R0 * Math.sin(TH0)));
+export const EYE = from(6.5, 13.2, 5600); export const RS = 185;
 export const NAVE = from(35, 7.5, 2350);
 export const SEA = from(98, 13, 1900);
 export const GARDEN = from(-158, 27, 1750);

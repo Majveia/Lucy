@@ -70,25 +70,29 @@ export class Rings {
           vec4 pf=textureGrad(tProf,vec2(x,0.5),vec2(dr.x/(ROUT-RIN),0.0),vec2(dr.y/(ROUT-RIN),0.0)); float tau=pf.r, dust=pf.g, alb=pf.b, hue=pf.a;
           /* propellers: small moons that drag an S through the ice */
           float prop=0.0; for(int i=0;i<${PROPS.length};i++){ vec4 q=uProps[i]; float a=th-q.y; a-=L_TAU*floor(a/L_TAU+0.5); float s=a*q.x/(q.z*300.0), d=(r-q.x)/(q.z*22.0); if(abs(s)>2.6||abs(d)>5.0) continue; float sg=sign(s), e=exp(-abs(s)*1.4)*smoothstep(0.0,0.08,abs(s)); float c=d*sg-0.9-0.45*sqrt(abs(s)); float gap=exp(-c*c*2.2)*e, w=exp(-l_sq(c-1.35)*3.0)*e+0.6*exp(-l_sq(c+1.3)*4.0)*e; tau*=1.0-0.93*gap; tau+=w*0.9*step(0.02,pf.r); prop+=w; }
-          /* clumps: wakes of self gravity, sheared by the orbit, three octaves that disappear below a pixel */
-          float u=th/L_TAU; float lodA=log2(max(fr*2.0,fs*0.12)*8.0+1e-3), lodB=log2(max(fr*5.0,fs*0.5)*8.0+1e-3); float ps=r*0.0040;
-          vec4 c1=l_n2(vec2(u*57.0+ps*0.5,r/90.0),lodA-1.0), c2=l_n2(vec2(u*331.0+ps*2.6,r/23.0),lodA+1.2), c3=l_n2(vec2(u*1601.0+ps*9.0,r/5.1),lodB+1.6);
-          float k1=c1.r-0.5, k2=c2.r-0.5, k3=c3.r-0.5; float cl=k1*1.0+k2*1.25+k3*0.9; tau*=max(1.0+1.2*cl*(1.0-0.75*smoothstep(0.86,0.99,dust)),0.08); alb*=clamp(1.0+(0.75*(k2+k3)+0.35*k1)*(1.0-0.6*smoothstep(0.86,0.99,dust)),0.2,1.7);
+          /* clumps: wakes of self gravity, sheared by the orbit. Every octave is filtered by the pixel that looks at it and the
+             radius it reads is bent by a slow noise in the plane, so no two terms can weave a cloth */
+          float u=th/L_TAU; vec2 dpx=dFdx(p), dpy=dFdy(p); vec2 du=vec2(p.x*dpx.y-p.y*dpx.x,p.x*dpy.y-p.y*dpy.x)/(r*r*L_TAU); vec4 wa=l_n2(p*0.00083,log2(fs*0.21)), wb=l_n2(p.yx*0.0047+0.31,log2(fs*1.2)); float rw=r+(wa.r-0.5)*46.0+(wb.g-0.5)*9.0; float ps=rw*0.0040;
+          float f1=1.0-smoothstep(3.5,11.0,fr), f2=1.0-smoothstep(0.9,2.9,fr), f3=1.0-smoothstep(0.20,0.65,fr); f1*=1.0-smoothstep(20.0,60.0,fs); f2*=1.0-smoothstep(7.0,22.0,fs); f3*=1.0-smoothstep(1.4,4.5,fs);
+          vec4 c1=f1>0.0?textureGrad(tNoise2,vec2(u*57.0+ps*0.5,rw/90.0),vec2(du.x*57.0,dr.x/90.0),vec2(du.y*57.0,dr.y/90.0)):vec4(0.5), c2=f2>0.0?textureGrad(tNoise2,vec2(u*331.0+ps*2.6,rw/23.0),vec2(du.x*331.0,dr.x/23.0),vec2(du.y*331.0,dr.y/23.0)):vec4(0.5), c3=f3>0.0?textureGrad(tNoise2,vec2(u*1601.0+ps*9.0,rw/5.1),vec2(du.x*1601.0,dr.x/5.1),vec2(du.y*1601.0,dr.y/5.1)):vec4(0.5);
+          float am=0.45+1.1*wa.b; float k1=(c1.r-0.5)*f1*am, k2=(c2.r-0.5)*f2*am, k3=(c3.r-0.5)*f3; float calm=smoothstep(0.86,0.99,dust); float cl=k1*1.0+k2*1.25+k3*0.9; tau*=max(1.0+1.2*cl*(1.0-0.75*calm),0.08); alb*=clamp(1.0+(0.75*(k2+k3)+0.35*k1)*(1.0-0.6*calm)+0.22*(wa.g-0.5),0.2,1.7);
           vec4 fd=field(p); tau*=1.0-0.94*fd.y; if(tau<0.0015) discard;
-          vec3 hN=ringH(p,1.0-smoothstep(2.0,16.0,fr)); vec3 N=ringN(p,hN); float near=1.0-smoothstep(20.0,140.0,dist);
-          /* combed powder: grooves that follow the orbit, finer on the calm lanes */
-          float calm=smoothstep(0.86,0.99,dust); float gr=sin(r*L_TAU/0.42+1.2*sin(u*L_TAU*900.0+k2*4.0))*smoothstep(0.16,0.05,fr)*calm; float g2=sin(r*L_TAU/3.1+2.0*k1+k2*5.0)*smoothstep(1.2,0.35,fr);
-          vec2 er=p/r, es=vec2(-er.y,er.x); float ridge=(1.0-abs(2.0*c3.b-1.0))-0.5; float nr=(k3*0.34+ridge*0.16)*smoothstep(2.0,0.4,fr)+k2*0.22+gr*0.10+g2*0.05, na=(c3.g-0.5)*0.10*smoothstep(2.0,0.4,fr)+(c2.g-0.5)*0.05; vec2 mic=(l_n2(p*0.61,log2(fs*320.0)).rg-0.5)*0.16*near*(1.0-0.7*calm); N=normalize(N+vec3(er.x*nr+es.x*na+mic.x,0.0,er.y*nr+es.y*na+mic.y));
-          vec3 rd=-V; float side=dot(N,V)>=0.0?1.0:-1.0; vec3 Nv=N*side; float mv=max(abs(dot(normalize(ringN(p,hN)),V)),0.02), ms=dot(N,uSunDir); float m0=max(abs(ms),0.004); float same=step(0.0,ms*side);
-          m0=mix(m0,max(m0,0.05),0.8); float refl=m0/(m0+mv)*(1.0-exp(-tau*(1.0/mv+1.0/m0))); float df=m0-mv; float tra=abs(df)<0.004?tau/m0*exp(-tau/m0):m0/df*(exp(-tau/m0)-exp(-tau/mv));
+          vec3 hN=ringH(p,1.0-smoothstep(1.5,9.0,fr)); vec3 N0=ringN(p,hN), N=N0; float near=1.0-smoothstep(14.0,90.0,dist);
+          /* combed powder: grooves that follow the orbit, finer on the calm lanes; ripples, crust and grain up to the lens */
+          float gr=sin(r*L_TAU/0.42+1.2*sin(u*L_TAU*900.0+k2*4.0))*(1.0-smoothstep(0.05,0.16,fr))*calm; float g2=sin(rw*L_TAU/3.1+2.0*k1+k2*5.0)*(1.0-smoothstep(0.35,1.2,fr));
+          vec2 er=p/r, es=vec2(-er.y,er.x); vec4 m1=l_n2(p*0.61,log2(fs*156.0)), m2=l_n2(p.yx*2.9+0.17,log2(fs*742.0)); float rid=(0.5-abs(c3.b-0.5)*2.0)*f3, crust=smoothstep(0.42,0.60,m1.b+0.35*(m2.r-0.5));
+          float nr=k3*0.62+rid*0.24+k2*0.30+gr*0.13+g2*0.075, na=(c3.g-0.5)*0.20*f3+(c2.g-0.5)*0.07*f2; vec2 mic=((m1.rg-0.5)*0.42+(m2.rg-0.5)*0.40)*near*(1.0-0.55*calm); N=normalize(N+vec3(er.x*nr+es.x*na+mic.x,0.0,er.y*nr+es.y*na+mic.y));
+          alb*=mix(1.0,(0.62+0.42*crust)*(0.72+0.56*m2.b),near);
+          vec3 rd=-V; float side=dot(N0,V)>=0.0?1.0:-1.0; vec3 Nv=N*side; float mv=max(abs(dot(N0,V)),0.02), ms=dot(N,uSunDir); float m0=max(abs(ms),0.004); float same=smoothstep(-0.015,0.015,ms*side);
+          m0=mix(m0,max(m0,0.02),0.8); float refl=m0/(m0+mv)*(1.0-exp(-tau*(1.0/mv+1.0/m0))); float df=m0-mv; float tra=abs(df)<0.004?tau/m0*exp(-tau/m0):m0/df*(exp(-tau/m0)-exp(-tau/mv));
           float c=dot(uSunDir,rd); float pd=mix(l_hg(c,0.25),l_hg(c,0.80),0.45)*12.566; float pr=0.62+0.55*l_sq(max(-c,0.0))+0.35*max(c,0.0); float ph=mix(pr,pd,clamp(dust*0.92,0.0,1.0));
           float sh=vSw*(1.0-0.93*fd.x); if(dist<150.0) sh*=l_sunShadow(vP+N*0.15); vec3 sun=uSunCol*dSunT(vP)*sh*uIgn;
-          vec3 tint=mix(vec3(1.0,0.80,0.60),vec3(0.70,0.86,1.10),hue); tint=mix(tint,vec3(1.0),0.35*dust);
-          vec3 L=sun*tint*alb*(ph*0.20*max(mix(tra,refl,same),0.0)*(1.0+0.35*gr*calm)+0.16*alb*max(ms*side,0.0)*(1.0-exp(-tau*2.0)));
+          vec3 tint=mix(vec3(1.0,0.82,0.64),vec3(0.66,0.85,1.14),hue); tint=mix(tint,vec3(1.0),0.35*dust);
+          vec3 L=sun*tint*alb*(ph*0.20*max(mix(tra,refl,same),0.0)*(1.0+0.45*gr)+0.16*alb*max(ms*side,0.0)*(1.0-exp(-tau*2.0)));
           /* cold light of the sky and of the bright limb, and the embers of the Eye */
-          float al=1.0-exp(-tau/mv); vec3 te=normalize(uEye.xyz-vP); float ce=dot(te,rd); vec3 eye=uEyeCol*(0.30*max(dot(Nv,te),0.0)+0.10*pow(max(ce,0.0),6.0)); L+=al*alb*tint*(vec3(0.0038,0.0062,0.0125)*(0.55+0.45*Nv.y)+eye);
+          float al=1.0-exp(-tau*2.6/mv); vec3 te=normalize(uEye.xyz-vP); float ce=dot(te,rd); vec3 eye=uEyeCol*(0.30*max(dot(Nv,te),0.0)+0.10*pow(max(ce,0.0),6.0)); L+=al*alb*tint*(vec3(0.0052,0.0085,0.0170)*(0.55+0.45*Nv.y)+eye);
           /* crystals that catch the sun for a moment, at every scale the eye can still resolve */
-          float gs=clamp(fs*3.0,0.028,6.0); float lv=log2(gs/0.028)*0.5, l0=floor(lv), lf=lv-l0; float g0=glint(p,V,0.045*pow(4.0,l0)), g1=glint(p,V,0.045*pow(4.0,l0+1.0)); float gg=mix(g0,g1,lf)*(1.0-smoothstep(500.0,2200.0,dist)); L+=sun*gg*al*(0.8+5.0*pow(max(c,0.0),5.0))*0.55;
+          float gs=clamp(fs*3.0,0.028,6.0); float lv=log2(gs/0.028)*0.5, l0=floor(lv), lf=lv-l0; float g0=glint(p,V,0.045*pow(4.0,l0)), g1=glint(p,V,0.045*pow(4.0,l0+1.0)); float gg=mix(g0,g1,lf)*(1.0-smoothstep(500.0,2200.0,dist)); L+=sun*gg*al*(0.9+5.0*pow(max(c,0.0),5.0))*0.8;
           /* the furrow: walls of lit powder, sparks that cool */
           vec3 gold=mix(vec3(1.0,0.62,0.26),vec3(0.55,0.75,1.0),smoothstep(0.0,0.6,fd.w)); L+=gold*fd.z*(0.55+2.6*smoothstep(0.35,0.75,c3.g)+7.0*gg)*uIgn;
           L+=al*alb*(l_riderGlow(vP,Nv)*0.9+vec3(0.55,0.72,1.0)*l_pulse(vP,90.0,7.0)*(0.25+1.3*smoothstep(0.4,0.8,c3.r+0.4*k2)));
@@ -121,7 +125,7 @@ export class Rings {
         vec3 L=sun*(alb*max(nl,0.0)*0.318*1.5+sss*mix(vec3(1.0),tint,0.5)*0.42+sp+vein*tr*fw*0.10);
         vec3 R=reflect(rd,N); float Fr=0.02+0.98*pow(1.0-nv,5.0); L+=textureLod(tSkyC,R,1.0+rough*6.0).rgb*Fr*1.4*uIgn;
         vec3 te=normalize(uEye.xyz-vW); vec3 eye=uEyeCol*(0.32*max(dot(N,te),0.0)*alb+0.5*pow(max(dot(R,te),0.0),24.0)*(0.1+Fr)+0.25*pow(max(dot(rd,te),0.0),4.0)*l_sq(1.0-nv)*tr);
-        vec3 amb=alb*vec3(0.0042,0.0070,0.0140)*(0.5+0.5*N.y)+eye; L+=l_riderGlow(vW,N)*alb*1.1+vec3(0.5,0.7,1.0)*l_pulse(vW,90.0,7.0)*(0.25+2.2*vein+0.9*l_sq(1.0-nv)); L+=mix(vec3(1.0,0.62,0.26),vec3(0.55,0.75,1.0),smoothstep(0.0,0.6,fd.w))*vI.w*tr*0.5*uIgn;
+        vec3 amb=alb*(vec3(0.0042,0.0070,0.0140)*(0.5+0.5*N.y)+vec3(0.44,0.46,0.50)*0.42*dSunT(vW)*uIgn*(0.5-0.5*N.y))+eye; L+=l_riderGlow(vW,N)*alb*1.1+vec3(0.5,0.7,1.0)*l_pulse(vW,90.0,7.0)*(0.25+2.2*vein+0.9*l_sq(1.0-nv)); L+=mix(vec3(1.0,0.62,0.26),vec3(0.55,0.75,1.0),smoothstep(0.0,0.6,fd.w))*vI.w*tr*0.5*uIgn;
         lucyOut(L+amb,clamp(l_luma(amb)/max(l_luma(L+amb),1e-4),0.0,1.0),N,alb,rough,0.0); }`;
     for (let l = 0; l < LEVELS.length; l++) {
       const L = LEVELS[l], n = Math.round(L.n * (q >= 3 ? 1 : q === 2 ? 0.86 : 0.7)); const near: number[] = [], far: number[] = []; const cells: [number, number, number][] = []; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const d = Math.hypot(i, j); if (d <= n) cells.push([d, i, j]); } cells.sort((a, b) => a[0] - b[0]); for (const [d, i, j] of cells) (d <= L.hi ? near : far).push(i, j);

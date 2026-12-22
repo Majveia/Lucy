@@ -82,7 +82,7 @@ export function bodyMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<st
     roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;',
     normal: 'normal=r_bump(normal,vViewPosition,gH,1.0);',
     emissive: 'totalEmissiveRadiance=gEmi;',
-    indirect: /* glsl */ `{ float ao=vMi.x; float nv=saturate(dot(normal,normalize(vViewPosition))); float so=saturate(pow(nv+ao,exp2(-16.0*gRou-1.0))-1.0+ao); irradiance*=ao; iblIrradiance*=ao; radiance*=so;
+    indirect: /* glsl */ `{ float ao=vMi.x; float nv=saturate(dot(normal,normalize(vViewPosition))); float so=saturate(pow(nv+ao,exp2(-16.0*gRou-1.0))-1.0+ao); irradiance*=ao; radiance*=so;
       #ifdef USE_CLEARCOAT
         clearcoatRadiance*=saturate(ao*1.35);
       #endif

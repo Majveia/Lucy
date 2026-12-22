@@ -1,0 +1,69 @@
+import * as THREE from 'three';
+import { Realm, type GroundHit, type View } from '../../core/types';
+import { defaultLook } from '../../core/post-types';
+import { fxMaterial, skyDome } from '../../core/scene-kit';
+import { clamp, rng, smooth } from '../../core/math';
+import { NIGHT_GLSL, nightUniforms } from './sky';
+import { Lake, MAX_DROPS, waterUniforms } from './water';
+import { height, Land, makeLife, LAKE } from './land';
+import { Her } from './figure';
+import { freshState, type NightState } from './state';
+
+const D2R = Math.PI / 180;
+/** First Night. Hadar, 3.2 million years ago: a lake, a sky, and someone who looks up. */
+export default class Night extends Realm {
+  readonly id = 'night' as const;
+  /** set by a cinematic: everything obeys it. null: the night lives by itself */
+  film: NightState | null = null; /** how far the morning has come in free play */ dawn = 0; readonly her: Her; private free = freshState(); private sky = nightUniforms(); private wat = waterUniforms(); private lake!: Lake; private land!: Land; private dropU = { value: new THREE.Vector4(0, 1, 0, 0) }; private trail: THREE.Vector4[] = []; private lastDrop = new THREE.Vector3(); private meteor = { at: 24, k: 0 }; private r = rng(1974);
+  constructor(ctx: any) { super(ctx); this.her = new Her(this.ctx, this.sky); }
+  fresh(): NightState { return freshState(); }
+
+  async build() {
+    const { ctx } = this, U = ctx.U, lv = ctx.quality.level; const layers = lv >= 2 ? 6 : lv >= 1 ? 5 : 4;
+    this.look = defaultLook({ exposure: 1, contrast: 1.04, saturation: 0.92, bloom: 0.09, halation: 0.12, vignette: 0.30, grain: 0.028, ao: 0.7, gi: 0, ssr: 0, motionBlur: 0.35 } as any); this.near = 0.05; this.physics = { ...this.physics, gravity: 15, cruise: 24, surge: 72, hover: 0.55, center: new THREE.Vector3(LAKE.x, 0, LAKE.z), radius: 900, ceiling: 260 }; this.spawn = { position: new THREE.Vector3(6.5, 0.9, 26), yaw: 0.16, pitch: 0.06, speed: 0 };
+    const tex = await new THREE.TextureLoader().loadAsync(ctx.base + (lv >= 2 ? 'night/band.webp' : 'night/band-s.webp')).catch(e => { console.error('[night] band', e); return new THREE.Texture(); }); tex.colorSpace = THREE.NoColorSpace; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; this.sky.tBand.value = tex; await ctx.breathe();
+    const dome = skyDome(U, `#define N_LAYERS ${layers}\n#define NIGHT_DERIV\n` + NIGHT_GLSL + `vec3 sky(vec3 rd, vec2 uv){ return rd.y<-0.02?vec3(0.0):nSky(rd); }`, this.sky as any); this.scene.add(dome); this.lake = new Lake(ctx, this.sky, this.wat, layers, lv >= 2 ? 0.6 : 0.4); await ctx.breathe();
+    this.land = new Land(ctx, this.sky, this.wat, layers); await this.land.build(); this.scene.add(this.land.group); await this.her.load().catch(e => console.error('[night] figure', e)); this.scene.add(this.her.group); const life = makeLife(ctx, this.sky, this.dropU); this.fx.add(life.fireflies, life.drop, this.door()); this.lake.attach(this.scene, dome);
+    // mist: a hand's breadth over the far water, thinner than you think, and distance itself
+    this.aerial = { glsl: NIGHT_GLSL + /* glsl */ `vec3 aerial(vec3 c, vec3 w, vec3 ro, vec3 rd, float d, bool sky){ float D=sky?9000.0:d; if(D<18.0) return c; float rich; vec3 h=normalize(vec3(rd.x,0.035,rd.z)+vec3(1e-5,0.0,0.0)); vec3 E=nGlow(h,0.5,rich); float ry=abs(rd.y)<1e-4?1e-4:rd.y; float H=1.25; float y0=max(ro.y,0.0), y1=max(ro.y+rd.y*D,0.0); float I=H*(exp(-y0/H)-exp(-y1/H))/ry; float far=abs(I); float e=min(D,700.0); vec2 p1=ro.xz+rd.xz*e*0.35, p2=ro.xz+rd.xz*e*0.8; float n=l_n2(p1*0.0046+uNight.x*0.0006,1.0).x*0.6+l_n2(p2*0.0031-uNight.x*0.0004,1.0).x*0.7; float dn=smoothstep(0.38,0.86,n)*uMist*smoothstep(18.0,110.0,D); float T=exp(-min(far,460.0)*0.0036*dn); if(sky) return mix(E*0.92,c,T); float hz=exp(-max(D-90.0,0.0)/5200.0); c=mix(E*0.62,c,hz); return mix(E*0.92,c,T); }`, uniforms: { ...this.sky, uMist: this.mist } as any }; this.aerial.glsl = this.aerial.glsl.replace('vec3 aerial(', 'uniform float uMist; vec3 aerial(');
+    this.gates = [{ to: 'deep', position: new THREE.Vector3(0, 0, -74), normal: new THREE.Vector3(0, 0, 1), radius: 11, style: 'bare', open: () => this.doorK > 0.5 }]; this.makeViews();
+  }
+  private mist = { value: 1 }; private doorK = 0;
+  private door() { const g = new THREE.PlaneGeometry(34, 17); g.translate(0, 8.5, -74); const m = new THREE.Mesh(g, fxMaterial(this.ctx.U, { name: 'door', uniforms: this.sky as any, blend: 'add', vertex: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }', fragment: NIGHT_GLSL + 'varying vec3 vP; void main(){ if(uDoor.w<0.002) discard; float px=length(uCam-vP)*2.0*uCamNF.z/uRes.y; gl_FragColor=vec4(nDoor(vec2(vP.x-uDoor.x,vP.y),px),0.0); }' })); m.frustumCulled = false; m.name = 'door'; return m; }
+
+  /** photographs of the film for the harness; asking for a view poses the night */
+  private makeViews() {
+    const v = (o: Partial<NightState>, view: View): View => { const pos = view.pos!; const V: any = { bare: true, t: 0, ...view }; Object.defineProperty(V, 'pos', { enumerable: true, get: () => { this.film = { ...freshState(), clock: 52, gate: 0, ...o }; return pos; } }); return V; };
+    this.views = {
+      shore: v({ head: 0.8, wander: { az: 15.5, alt: 37.5, i: 1 } }, { pos: [0, 0.62, 9.1], target: [0, 0.95, 0], fov: 70 }),
+      figure: v({ head: 0.9, hand: 0 }, { pos: [0.35, 0.95, 3.0], target: [0.02, 0.72, 0], fov: 34 }),
+      hand: v({ head: 1, hand: 0.95, wander: { az: 13, alt: 39, i: 1.2 } }, { pos: [0.10, 0.76, 0.80], target: [0.17, 1.22, -0.22], fov: 38, focus: 1.0, dof: 0.6 }),
+      sky: v({ head: 1 }, { pos: [0, 0.6, 9], target: [0, 5.3, 0], fov: 62 }),
+      reflection: v({ head: 1, drops: [[0.06, -0.66, 50.3, 1], [0.06, -0.66, 51.2, 0.6]], glass: 0.62, wander: { az: -4, alt: 73, i: 3 } }, { pos: [0.06, 0.95, -0.42], target: [0.06, 0, -0.66], fov: 48 }),
+      reeds: v({ head: 0.6 }, { pos: [-2.6, 0.55, 9.3], target: [-3.6, 0.75, 5.2], fov: 42, focus: 3, dof: 0.3 }),
+      epilogue: v({ head: 1, hand: 0.6, dawn: 0.5, gate: 0, wander: { az: 6, alt: 30, i: 4 } }, { pos: [0, 0.92, 8.4], target: [0, 1.75, 0], fov: 60 }),
+      dawn: v({ head: 0.8, dawn: 0.8, gate: 0 }, { pos: [0, 1.7, 11.2], target: [0, 2.7, 0], fov: 60 }), above: v({}, { pos: [40, 95, 60], target: [0, 0, -120], fov: 60 }), mud: v({}, { pos: [2.6, 0.85, 5.2], target: [1.6, 0, 2.2], fov: 44 }), acacia: v({}, { pos: [-20, 1.2, -20], target: [-61, 4.5, -63], fov: 30 }),
+      play: { player: { pos: [6.5, 0.9, 26], yaw: 0.16, pitch: 0.06 } },
+    };
+  }
+  enter() { if (!this.film) this.dawn = this.awaken > 0.5 ? 0.62 : this.dawn; }
+  ground(p: THREE.Vector3): GroundHit { const h = height(p.x, p.z); if (h <= 0.002) return { y: 0, n: new THREE.Vector3(0, 1, 0), kind: 'water' }; const e = 0.4; return { y: h, n: new THREE.Vector3(height(p.x - e, p.z) - height(p.x + e, p.z), 2 * e, height(p.x, p.z - e) - height(p.x, p.z + e)).normalize(), kind: 'sand' }; }
+  collide(p: THREE.Vector3, r: number, push: THREE.Vector3) { // nobody runs into her
+    const near = (x: number, z: number, R: number, top: number) => { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = R + r; if (d >= m || p.y > top) return false; const k = (m - d) / Math.max(d, 1e-3); push.set(dx * k, 0, dz * k); return true; }; if (near(0, 0, 0.55, 1.5)) return true; for (const t of this.land?.trunks ?? []) if (near(t.x, t.z, t.y, 6)) return true; return false;
+  }
+
+  /** the night when nobody directs it */
+  private live(dt: number, t: number): NightState {
+    const s = this.free, p = this.ctx.player; s.clock = 40 + t; const c = (t % 74) / 74; s.head = 0.35 + 0.65 * smooth(0.05, 0.16, c) * (1 - smooth(0.80, 0.95, c)); s.hand = smooth(0.30, 0.42, c) * (1 - smooth(0.60, 0.74, c)); s.dawn = this.dawn; const w = t * 0.011; s.wander.az = 28 * Math.sin(w * 1.7 + 0.6); s.wander.alt = 36 + 12 * Math.sin(w * 2.3 + 0.2); s.wander.i = 1.1;
+    if (dt > 0) { if (this.meteor.at < t) { this.meteor.k = t; this.meteor.at = t + 18 + 40 * this.r(); } const m = (t - this.meteor.k) / 0.75; s.meteor = this.meteor.k > 0 && m < 1.6 ? m : -1;
+      // the rider touches the water: every crossing is a new ring, the wake is their sum
+      const d = p.pos.distanceTo(this.lastDrop), low = p.pos.y < 1.6 && height(p.pos.x, p.pos.z) < 0; const gap = 0.5 + p.speed * 0.045; if (low && d > gap && !p.frozen) { this.lastDrop.copy(p.pos); this.trail.push(new THREE.Vector4(p.pos.x, p.pos.z, s.clock - 0.12, 0.55 + clamp(p.speed / 50) * 0.7)); if (this.trail.length > MAX_DROPS) this.trail.shift(); } }
+    s.gate = 1; s.drops = this.trail.filter(q => s.clock - q.z < 20).map(q => [q.x, q.y, q.z, q.w]); return s;
+  }
+  update(dt: number, t: number) {
+    if (!this.lake) return; const s = this.film ?? this.live(dt, t), S = this.sky, W = this.wat; S.uNight.value.set(s.clock, s.adapt, s.ignite, s.dawn); const dir = (az: number, alt: number, v: THREE.Vector4) => { const a = az * D2R, e = alt * D2R; v.x = Math.sin(a) * Math.cos(e); v.y = Math.sin(e); v.z = -Math.cos(a) * Math.cos(e); }; dir(s.wander.az, s.wander.alt, S.uWan.value); S.uWan.value.w = s.wander.i;
+    const m = s.meteor; if (m > 0 && m < 1.6) { const h = clamp(m), q = clamp(m - 0.35); const P = (k: number, v: THREE.Vector4) => dir(-33 + 17 * k, 47 - 21 * k, v); P(q, S.uMetA.value); P(h, S.uMetB.value); S.uMetA.value.w = (1 - smooth(0.9, 1.6, m)) * smooth(0, 0.12, m); } else S.uMetA.value.w = 0;
+    W.uGlass.value = s.glass; const n = Math.min(MAX_DROPS, s.drops.length); W.uDropN.value = n; for (let i = 0; i < n; i++) { const d = s.drops[s.drops.length - n + i]; W.uDrops.value[i].set(d[0], d[1], d[2], d[3]); } this.dropU.value.set(s.fallAt.x, Math.max(0, s.fall), s.fallAt.z, s.fall >= 0 ? 1 : 0); this.mist.value = s.mist; this.doorK = s.gate; S.uDoor.value.w = s.gate; this.her.pose(s.clock, s.head, s.hand); this.lake.render(this.scene);
+  }
+  dispose() { this.lake?.dispose(); this.her.dispose(); super.dispose(); }
+}

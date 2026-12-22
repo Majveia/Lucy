@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inflate, loadBytes } from '../core/bytes';
 
 /** Material ids, in step with `enum Mat` in tools/rider/kit.h */
 export const MAT = { SUIT: 0, OBSIDIAN: 1, CERAMIC: 2, MANTLE: 3, TROUSER: 4, LINEN: 5, HAND: 6, MASK: 7, BOOT: 8, GOLD: 9, LINING: 10, SASH: 11 };
@@ -13,8 +14,7 @@ export interface RiderMesh { geo: THREE.BufferGeometry; bind: THREE.Vector3[]; p
  * header, skeleton, then attribute streams (structure of arrays) and the index.
  */
 export async function loadRider(url: string): Promise<RiderMesh> {
-  const res = await fetch(url); if (!res.ok || !res.body) throw new Error(`rider mesh ${url}: HTTP ${res.status}`);
-  const buf = await new Response(res.body.pipeThrough(new DecompressionStream('deflate-raw' as CompressionFormat))).arrayBuffer();
+  const buf = await inflate(await loadBytes(url), 'deflate-raw');
   const head = new Uint32Array(buf, 0, 4); if (head[0] !== 0x3152444c || head[3] !== NB) throw new Error('rider mesh: unknown format, rebuild with tools/rider/build.sh');
   const n = head[1], nt = head[2]; const box = new Float32Array(buf, 16, 6); const lo = box.subarray(0, 3), ex = box.subarray(3, 6);
   const bones = new Float32Array(buf, 40, NB * 4), bonesI = new Int32Array(buf, 40, NB * 4); const bind: THREE.Vector3[] = [], parent = new Int32Array(NB);

@@ -36,12 +36,12 @@ export class Stem {
   constructor(readonly name: string, private p: Player2, readonly out: AudioNode, private files: [string | null, string | null]) {}
   file(major: boolean) { return this.files[major ? 1 : 0] ?? this.files[major ? 0 : 1]!; }
   /** pos(t) in beats, at(b) context time of an absolute beat */
-  run(now: number, pos: number, at: (b: number) => number, major: boolean) {
+  run(now: number, pos: number, at: (b: number) => number, major: boolean, snap: number | null = null) {
     this.on = this.on.filter(o => o.h.end > now); if (this.target < 0.003) { this.idle += 1; if (this.idle > 150) this.stop(now, 0.25); return; } this.idle = 0;
     const f = this.file(major), I = MAN.stems[f], r = this.p.bank.ready.get(f); if (!I || !r) return; const look = 0.55;
     for (const cyc of [Math.floor(pos / CYCLE), Math.floor(pos / CYCLE) + 1]) {
       const b0 = cyc * CYCLE + I.b0, t0 = at(b0) - (I.at - (MAN.head - MAN.mark)), t1 = at(cyc * CYCLE + I.b1); if (now + look < t0 || now > t1 - 0.4) continue; const cur = this.on.find(o => o.cyc === cyc); if (cur && cur.maj === major) continue; if (cur && this.files[0] === null) continue;
-      const beat = Math.ceil(pos + 0.35), late = now > t0 - 0.02, t = late ? at(beat) : t0; const off = Math.max(0, t - t0); const c: Clip = { buf: r.buf, at: r.zero + (MAN.head - MAN.mark) + off, dur: I.dur - off }; const h = this.p.clip(c, t, this.out, { gain: 1, attack: late ? 0.09 : 0 }); if (!h) return; if (cur) { cur.h.stop(t, 0.05); cur.cyc = -1e9; } this.on.push({ h, cyc, maj: major });
+      const late = now > t0 - 0.02, hard = late && snap !== null && !cur, t = hard ? Math.max(now, at(snap!)) : late ? at(Math.ceil(pos + 0.35)) : t0; const off = Math.max(0, t - t0); const c: Clip = { buf: r.buf, at: r.zero + (MAN.head - MAN.mark) + off, dur: I.dur - off }; const h = this.p.clip(c, t, this.out, { gain: 1, attack: hard ? 0.004 : late ? 0.09 : 0 }); if (!h) return; if (cur) { cur.h.stop(t, 0.05); cur.cyc = -1e9; } this.on.push({ h, cyc, maj: major });
     }
   }
   stop(now: number, tau = 0.04) { for (const o of this.on) o.h.stop(now, tau); this.on = []; }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadBytes } from './bytes';
 import { COMMON } from './glsl';
 import { Pass, makeRT } from './pass';
 import type { SharedUniforms } from './uniforms';
@@ -54,7 +55,7 @@ export async function bakeSharedTextures(r: THREE.WebGLRenderer, U: SharedUnifor
   U.tNoise2.value = n2.texture;
   r.setRenderTarget(null);
 
-  const buf = new Uint8Array(await (await fetch(base + 'tex/blue128.bin')).arrayBuffer());
+  const buf = new Uint8Array(await loadBytes(base + 'tex/blue128.bin'));
   const blue = new THREE.DataTexture(buf, 128, 128, THREE.RGBAFormat, THREE.UnsignedByteType);
   blue.wrapS = blue.wrapT = THREE.RepeatWrapping; blue.minFilter = blue.magFilter = THREE.NearestFilter; blue.generateMipmaps = false; blue.needsUpdate = true; blue.name = 'blue';
   U.tBlue.value = blue;

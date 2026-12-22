@@ -35,39 +35,44 @@ export function makeRoom(ac: BaseAudioContext, id: string, cap = 9): AudioBuffer
 }
 
 /**
- *  groups/overs -> pump (kick breath) -> tone (dive low-pass, air high-pass) -> music -> voice duck -.
- *  drums, bass --------------------------> tone ------------------------------------------------------+-> glue -> limiter -> gate -> out
- *  sfx, ambience, voice ------------------------------------------------------------------------------'
+ *  tonal layers -> pump (kick breath) -> tone (air high-pass, dive low-pass) -> music -> duck -> carve -> gate -> glue -> limiter -> master
+ *  drums, bass ----------------------------^          reverb, echo -> wetPump -> over --^                  ^       ^
+ *  sfx, ambience (each with its own duck) ----------------------------------------------------------------'       |
+ *  voice (never gated: she speaks into the silence) --------------------------------------------------------------'
  */
 export class Mixer {
-  readonly pump: GainNode; readonly tone: GainNode; readonly over: GainNode; readonly music: GainNode; readonly duck: GainNode; readonly sfx: GainNode; readonly amb: GainNode; readonly voice: GainNode; readonly send: GainNode; readonly echo: GainNode; readonly pre: GainNode; readonly gate: GainNode; readonly master: GainNode; readonly air: BiquadFilterNode; readonly dive: BiquadFilterNode; readonly wetPump: GainNode; readonly sfxDuck: GainNode; readonly ambDuck: GainNode; readonly analyser: AnalyserNode; readonly noise: AudioBuffer;
+  readonly pump: GainNode; readonly tone: GainNode; readonly over: GainNode; readonly music: GainNode; readonly duck: GainNode; readonly sfx: GainNode; readonly amb: GainNode; readonly voice: GainNode; readonly send: GainNode; readonly echo: GainNode; readonly pre: GainNode; readonly gate: GainNode; readonly master: GainNode; readonly air: BiquadFilterNode; readonly dive: BiquadFilterNode; readonly wetPump: GainNode; readonly sfxDuck: GainNode; readonly ambDuck: GainNode; readonly carve: BiquadFilterNode; readonly analyser: AnalyserNode; readonly noise: AudioBuffer;
   private room: { id: string; conv: ConvolverNode; g: GainNode } | null = null; private irs = new Map<string, AudioBuffer>(); cap: number;
   constructor(readonly ac: BaseAudioContext, readonly level: number, beat: number) {
     const G = (v = 1) => { const g = ac.createGain(); g.gain.value = v; return g; }; this.cap = level <= 0 ? 2.6 : level === 1 ? 4.5 : 9;
     this.pump = G(); this.wetPump = G(); this.tone = G(); this.over = G(); this.music = G(); this.duck = G(); this.sfx = G(); this.amb = G(); this.voice = G(); this.send = G(); this.echo = G(); this.pre = G(); this.gate = G(); this.master = G(0.9); this.sfxDuck = G(); this.ambDuck = G();
     this.air = ac.createBiquadFilter(); this.air.type = 'highpass'; this.air.frequency.value = 18; this.air.Q.value = 0.6; this.dive = ac.createBiquadFilter(); this.dive.type = 'lowpass'; this.dive.frequency.value = 20000; this.dive.Q.value = 0.5;
-    this.pump.connect(this.tone); this.tone.connect(this.air).connect(this.dive).connect(this.music); this.wetPump.connect(this.over); this.over.connect(this.music); this.music.connect(this.duck).connect(this.pre); this.sfx.connect(this.sfxDuck).connect(this.pre); this.amb.connect(this.ambDuck).connect(this.pre); this.voice.connect(this.pre);
+    this.pump.connect(this.tone); this.tone.connect(this.air).connect(this.dive).connect(this.music); this.wetPump.connect(this.over); this.over.connect(this.music); this.carve = ac.createBiquadFilter(); this.carve.type = 'peaking'; this.carve.frequency.value = 2300; this.carve.Q.value = 0.6; this.carve.gain.value = 0; this.music.connect(this.duck).connect(this.carve).connect(this.gate); this.sfx.connect(this.sfxDuck).connect(this.gate); this.amb.connect(this.ambDuck).connect(this.gate); this.gate.connect(this.pre); this.voice.connect(this.pre);
     // dotted-eighth ping-pong, darker with every repeat
     const dl = ac.createDelay(2), dr = ac.createDelay(2), fb = G(0.44), lp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(), mg = ac.createChannelMerger(2); dl.delayTime.value = beat * 0.75; dr.delayTime.value = beat * 0.75; lp.type = 'lowpass'; lp.frequency.value = 2900; lp.Q.value = 0.4; hp.type = 'highpass'; hp.frequency.value = 280; hp.Q.value = 0.4;
     this.echo.connect(hp).connect(dl); dl.connect(lp).connect(dr); dr.connect(fb).connect(dl); dl.connect(mg, 0, 0); dr.connect(mg, 0, 1); const eg = G(0.8); mg.connect(eg); eg.connect(this.wetPump); const es = G(0.35); eg.connect(es).connect(this.send);
     const glue = ac.createDynamicsCompressor(); glue.threshold.value = -17; glue.knee.value = 14; glue.ratio.value = 2; glue.attack.value = 0.018; glue.release.value = 0.24; const trim = G(dB(-3.4)); this.pre.connect(glue).connect(trim);
-    this.analyser = ac.createAnalyser(); this.analyser.fftSize = 2048; this.analyser.smoothingTimeConstant = 0; trim.connect(this.analyser); this.tail = trim; this.gate.connect(this.master).connect(ac.destination); this.fallback();
+    this.analyser = ac.createAnalyser(); this.analyser.fftSize = 2048; this.analyser.smoothingTimeConstant = 0; trim.connect(this.analyser); this.tail = trim; this.master.connect(ac.destination); this.fallback();
     const sr = ac.sampleRate, N = Math.floor(sr * 3.7); this.noise = ac.createBuffer(2, N, sr); for (let c = 0; c < 2; c++) { const d = this.noise.getChannelData(c); let s = 12345 + c * 777; for (let i = 0; i < N; i++) { s = (Math.imul(s, 1664525) + 1013904223) | 0; d[i] = s / 2147483648; } const w = Math.floor(sr * 0.05); for (let i = 0; i < w; i++) { const k = i / w; d[i] = d[i] * Math.sqrt(k) + d[N - w + i] * Math.sqrt(1 - k); } }
   }
   /** seamless part of the noise buffer */
   get noiseLoop() { return this.noise.duration - 0.05; }
   private tail: AudioNode; private lim: AudioNode[] = [];
-  private fallback() { const c = this.ac.createDynamicsCompressor(); c.threshold.value = -4; c.knee.value = 0; c.ratio.value = 20; c.attack.value = 0.001; c.release.value = 0.09; const g = this.ac.createGain(); g.gain.value = 0.72; this.tail.connect(c).connect(g).connect(this.gate); this.lim = [c, g]; }
+  private fallback() { const c = this.ac.createDynamicsCompressor(); c.threshold.value = -4; c.knee.value = 0; c.ratio.value = 20; c.attack.value = 0.001; c.release.value = 0.09; const g = this.ac.createGain(); g.gain.value = 0.72; this.tail.connect(c).connect(g).connect(this.master); this.lim = [c, g]; }
   async limiter() {
     const ac = this.ac as any; if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined') return false; const url = URL.createObjectURL(new Blob([LIMITER], { type: 'application/javascript' }));
-    try { await ac.audioWorklet.addModule(url); const n = new AudioWorkletNode(ac, 'lucy-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); this.tail.disconnect(this.lim[0]); this.lim[1].disconnect(); this.tail.connect(n).connect(this.gate); this.lim = [n]; return true; } catch { return false; } finally { URL.revokeObjectURL(url); }
+    try { await ac.audioWorklet.addModule(url); const n = new AudioWorkletNode(ac, 'lucy-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); this.tail.disconnect(this.lim[0]); this.lim[1].disconnect(); this.tail.connect(n).connect(this.master); this.lim = [n]; return true; } catch { return false; } finally { URL.revokeObjectURL(url); }
   }
+  /** housekeeping on the audio clock, so that a sleeping tab or an offline render cannot cut a tail */
+  private trash: { at: number; f: () => void }[] = [];
+  later(at: number, f: () => void) { this.trash.push({ at, f }); }
+  sweep(now: number) { if (this.trash.length && this.trash.some(t => t.at <= now)) { const due = this.trash.filter(t => t.at <= now); this.trash = this.trash.filter(t => t.at > now); for (const t of due) { try { t.f(); } catch { /* already gone */ } } } }
   /** walk into another space; the old one rings out behind you */
   space(id: RealmId | string, now: number, fadeS = 1.6) {
     if (this.room?.id === id) return; let ir = this.irs.get(id); if (!ir) { ir = makeRoom(this.ac, id, this.cap); this.irs.set(id, ir); if (this.irs.size > 2) for (const k of this.irs.keys()) if (k !== id && k !== this.room?.id) { this.irs.delete(k); break; } }
     const conv = this.ac.createConvolver(); conv.normalize = false; conv.buffer = ir; const g = this.ac.createGain(); g.gain.value = 0; this.send.connect(conv).connect(g).connect(this.wetPump); g.gain.setValueAtTime(this.room ? 0 : 1, now); g.gain.linearRampToValueAtTime(1, now + fadeS);
-    const old = this.room; if (old) { try { this.send.disconnect(old.conv); } catch { /* already gone */ } old.g.gain.setTargetAtTime(0, now + fadeS * 0.5, fadeS); setTimeout(() => { old.conv.disconnect(); old.g.disconnect(); }, (fadeS * 5 + 1) * 1000); } this.room = { id, conv, g };
+    const old = this.room; if (old) { try { this.send.disconnect(old.conv); } catch { /* already gone */ } old.g.gain.setTargetAtTime(0, now + fadeS * 0.5, fadeS); this.later(now + fadeS * 5 + 1, () => { old.conv.disconnect(); old.g.disconnect(); }); } this.room = { id, conv, g };
   }
   /** silence that is really silent: forget every tail */
-  flush(now: number) { const r = this.room; if (!r) return; try { this.send.disconnect(r.conv); } catch { /* fine */ } r.g.gain.cancelScheduledValues(now); r.g.gain.setTargetAtTime(0, now, 0.012); const dead = r; setTimeout(() => { dead.conv.disconnect(); dead.g.disconnect(); }, 400); const id = r.id; this.room = null; this.space(id, now, 0.01); }
+  flush(now: number) { const r = this.room; if (!r) return; try { this.send.disconnect(r.conv); } catch { /* fine */ } r.g.gain.cancelScheduledValues(now); r.g.gain.setTargetAtTime(0, now, 0.012); const dead = r; this.later(now + 0.4, () => { dead.conv.disconnect(); dead.g.disconnect(); }); const id = r.id; this.room = null; this.space(id, now, 0.01); }
 }

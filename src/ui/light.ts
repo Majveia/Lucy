@@ -3,17 +3,21 @@ import type { Ctx } from '../core/types';
 
 /**
  * How bright is the picture behind a line of text? Reads the smallest bloom level a few times per second through a
- * pixel buffer, so the GPU never has to wait. 0 = black, 1 = white.
+ * pixel buffer, so the GPU never has to wait, and says which ink will hold: warm white on night, near black on noon.
  */
 export class Light {
-  /** rows from the bottom of the frame to the top */
-  private rows: number[] = []; private busy = false; private t = 0; private buf: Uint16Array | null = null; k = 0.4;
+  private w = 0; private h = 0; private L: Float32Array | null = null; private busy = false; private t = 0; private buf: Uint16Array | null = null;
   constructor(private ctx: Ctx) {}
-  /** mean brightness of a horizontal band, a and b measured from the top of the frame */
-  band(a: number, b: number) { const n = this.rows.length; if (!n) return 0.35; let s = 0, c = 0; for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n; if (y >= a - 0.5 / n && y <= b + 0.5 / n) { s += this.rows[i]; c++; } } return c ? s / c : 0.35; }
+  /** darkest and brightest relative luminance (15th and 85th percentile) inside a box, in fractions of the frame from the top left */
+  range(x0: number, y0: number, x1: number, y1: number): [number, number] {
+    const { L, w, h } = this; if (!L) return [0.02, 0.05]; const v: number[] = []; for (let y = 0; y < h; y++) { const fy = 1 - (y + 0.5) / h; if (fy < y0 - 0.5 / h || fy > y1 + 0.5 / h) continue; for (let x = 0; x < w; x++) { const fx = (x + 0.5) / w; if (fx >= x0 && fx <= x1) v.push(L[y * w + x]); } }
+    if (!v.length) return [0.02, 0.05]; v.sort((a, b) => a - b); return [v[Math.floor((v.length - 1) * 0.15)], v[Math.ceil((v.length - 1) * 0.85)]];
+  }
+  /** > 1 when dark ink is easier to read there than light ink (ratio of the worst contrasts) */
+  noon(x0: number, y0: number, x1: number, y1: number) { const [lo, hi] = this.range(x0, y0, x1, y1); return ((lo + 0.05) / 0.054) / (0.95 / (hi + 0.05)); }
   update(dt: number, wanted: boolean) {
-    this.t -= dt; if (!wanted || this.busy || this.t > 0) return; const p = this.ctx.pipeline as any, B: THREE.WebGLRenderTarget[] = p.bloom; const rt = B?.[Math.min(B.length - 2, 8)]; if (!rt || !this.ctx.realm) return; this.t = 0.34; this.busy = true;
-    const w = rt.width, h = rt.height, n = w * h * 4; if (!this.buf || this.buf.length !== n) this.buf = new Uint16Array(n); const buf = this.buf, L = this.ctx.realm.look, ex = L.exposure;
-    Promise.resolve((this.ctx.renderer as any).readRenderTargetPixelsAsync(rt, 0, 0, w, h, buf)).then(() => { const f = THREE.DataUtils.fromHalfFloat; const x0 = Math.floor(w * 0.18), x1 = Math.ceil(w * 0.82); this.rows = []; for (let y = 0; y < h; y++) { let s = 0; for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4; const l = (f(buf[i]) * 0.2126 + f(buf[i + 1]) * 0.7152 + f(buf[i + 2]) * 0.0722) * ex; s += Math.pow(l / (l + 0.62), 0.55); } this.rows.push(s / (x1 - x0)); } }).catch(() => { this.t = 5; }).finally(() => { this.busy = false; });
+    this.t -= dt; if (this.busy || this.t > (wanted ? 0 : -0.7)) return; const p = this.ctx.pipeline as any, B: THREE.WebGLRenderTarget[] = p.bloom; const rt = B?.[Math.min(B.length - 2, 8)]; if (!rt || !this.ctx.realm) return; this.t = 0.34; this.busy = true;
+    const w = rt.width, h = rt.height, n = w * h * 4; if (!this.buf || this.buf.length !== n) this.buf = new Uint16Array(n); const buf = this.buf, S = this.ctx.realm.look, ex = S.exposure;
+    Promise.resolve((this.ctx.renderer as any).readRenderTargetPixelsAsync(rt, 0, 0, w, h, buf)).then(() => { const f = THREE.DataUtils.fromHalfFloat, o = new Float32Array(w * h); for (let i = 0; i < w * h; i++) { const l = (f(buf[i * 4]) * 0.2126 + f(buf[i * 4 + 1]) * 0.7152 + f(buf[i * 4 + 2]) * 0.0722) * ex; o[i] = Math.min(1, l * (1 + l * 0.12) / (1 + l * 0.62)); } this.L = o; this.w = w; this.h = h; }).catch(() => { this.t = 5; }).finally(() => { this.busy = false; });
   }
 }

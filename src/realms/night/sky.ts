@@ -9,13 +9,16 @@ import * as THREE from 'three';
  * With its reflection it closes into an almond. An eye.
  */
 export const BAND = { l0: -42, l1: 90, B: 27.39 };
-export const nightUniforms = () => ({ tBand: { value: null as THREE.Texture | null }, uNight: { value: new THREE.Vector4(0, 1, 1, 0) }, uWan: { value: new THREE.Vector4(0, 0.6, -0.8, 1) }, uMetA: { value: new THREE.Vector4(-0.3, 0.6, -0.7, 0) }, uMetB: { value: new THREE.Vector4(-0.3, 0.6, -0.7, 0) } });
+export const nightUniforms = () => ({ tBand: { value: null as THREE.Texture | null }, uNight: { value: new THREE.Vector4(0, 1, 1, 0) }, uWan: { value: new THREE.Vector4(0, 0.6, -0.8, 1) }, uMetA: { value: new THREE.Vector4(-0.3, 0.6, -0.7, 0) }, uMetB: { value: new THREE.Vector4(-0.3, 0.6, -0.7, 0) }, uDoor: { value: new THREE.Vector4(0, -74, 11, 0) } });
 export type NightUniforms = ReturnType<typeof nightUniforms>;
 
 export const NIGHT_GLSL = /* glsl */ `
 #ifndef NIGHT_SKY
 #define NIGHT_SKY
-uniform sampler2D tBand; uniform vec4 uNight; /* clock, adapted, ignition, dawn */ uniform vec4 uWan; /* the light that moves: direction, strength */ uniform vec4 uMetA,uMetB;
+#ifndef N_LAYERS
+#define N_LAYERS 1
+#endif
+uniform sampler2D tBand; uniform vec4 uNight; /* clock, adapted, ignition, dawn */ uniform vec4 uWan; /* the light that moves: direction, strength */ uniform vec4 uMetA,uMetB; uniform vec4 uDoor; /* x, z, radius, open */
 const vec3 N_AX=vec3(0.0,-0.27563736,-0.96126170), N_UP=vec3(0.0,0.96126170,-0.27563736); const vec3 N_GOLD=vec3(1.0,0.70,0.34);
 vec4 nH4(vec3 p){ vec4 q=fract(vec4(p.xyzx)*vec4(0.1031,0.1030,0.0973,0.1099)); q+=dot(q,q.wzxy+33.33); return fract((q.xxyz+q.yzzw)*q.zywx); }
 /* the front that lights the sky from the horizon up: x = lit, y = still ember */
@@ -25,12 +28,12 @@ vec3 nExt(float up){ up=max(up,0.0); float X=1.0/(up+0.15*pow(up*57.3+3.885,-1.2
 vec3 nBand(vec3 d, float lod, out float rich){ float th=acos(clamp(dot(d,N_AX),-1.0,1.0))*57.29578-49.0, ph=atan(d.x,dot(d,N_UP)); float l=24.15-ph*43.24; float ab=abs(th); vec2 uv=vec2((90.0-l)/132.0,0.5+clamp(th,-26.6,26.6)/54.78); float k=smoothstep(17.0,27.0,ab); vec3 c=textureLod(tBand,uv,max(lod,k*6.5)).rgb; c=c*c*1.55; c*=exp(-max(ab-20.0,0.0)*0.085)*smoothstep(-52.0,-34.0,l)*(1.0-smoothstep(78.0,89.0,l)); rich=dot(c,vec3(0.3,0.5,0.2)); return c; }
 float nLod(float ang){ return log2(max(ang*1777.0,1.0)); } /* 4096 px over 132 deg */
 /* everything without points */
-vec3 nGlow(vec3 d, float ang, out float rich){ float up=max(d.y,0.0), dw=uNight.w; vec3 ex=nExt(up); vec2 ig=nIgn(up,0.6); vec3 c=nBand(d,nLod(ang),rich); c*=ex*ig.x*(1.0+0.9*ig.y)*(1.0-smoothstep(0.10,0.62,dw));
+vec3 nGlow(vec3 d, float ang, out float rich){ float up=max(d.y,0.0), dw=uNight.w; vec3 ex=nExt(up); float fa=uNight.z*1.62-asin(clamp(up,0.0,1.0))*0.6366; vec2 ig=vec2(smoothstep(0.02,0.58,fa),0.0); vec3 c=nBand(d,nLod(ang),rich); c*=ex*mix(vec3(ig.x*ig.x*ig.x,ig.x*ig.x*ig.x*ig.x,ig.x*ig.x*ig.x*ig.x*ig.x),vec3(1.0),ig.x*ig.x)*ig.x*(1.0-smoothstep(0.10,0.62,dw));
   float az=d.x/max(length(d.xz),1e-3), cen=d.z<0.0?az:sign(az)*(2.0-abs(az));
   /* airglow: a cool breath that thickens towards the horizon; it is all there is before the stars */
-  float ag=1.0/sqrt(1.0-0.972*(1.0-up*up)); vec3 g=vec3(0.50,0.66,0.80)*0.00115*ag*(0.35+0.65*exp(-X_AG*up)); g+=vec3(0.60,0.74,0.84)*0.0135*exp(-up*11.0)*(0.42+0.58*exp(-cen*cen*2.2));
+  float ag=1.0/sqrt(1.0-0.972*(1.0-up*up)); vec3 g=vec3(0.50,0.66,0.80)*0.00115*ag*(0.35+0.65*exp(-X_AG*up)); g+=vec3(0.60,0.74,0.84)*0.020*exp(-up*10.0)*(0.40+0.60*exp(-cen*cen*2.2));
   /* zodiacal light: the pupil */
-  float zw=0.17+0.10*exp(-up*4.0); float zc=exp(-pow(abs(cen)/(zw*(1.05-0.62*up)),2.0)); g+=vec3(1.0,0.86,0.68)*0.034*zc*exp(-up*2.7)*smoothstep(0.0,0.10,up)*mix(0.35,1.0,ig.x)*(1.0-smoothstep(0.1,0.5,dw));
+  float zw=0.15+0.16*exp(-up*7.0); float zc=exp(-pow(abs(cen)/(zw*(1.05-0.62*up)),2.0)); g+=vec3(1.0,0.87,0.70)*0.105*zc*exp(-up*3.4)*smoothstep(-0.02,0.07,up)*mix(0.62,1.0,ig.x)*(1.0-smoothstep(0.1,0.5,dw));
   /* a ring that was once a star, almost overhead */
   float rn=acos(clamp(dot(d,normalize(vec3(0.21,0.955,-0.20))),-1.0,1.0)); float rr=(rn-0.052)/0.0052; g+=vec3(0.55,0.75,0.80)*0.010*exp(-rr*rr)*(0.55+0.45*sin(atan(d.x-0.21,d.z+0.20)*3.0+1.0))*ig.x*(1.0-dw);
   /* dawn */
@@ -51,7 +54,12 @@ vec3 nPoints(vec3 d, vec3 T1, vec3 T2, float px, float ps, float rich, int n){ i
   if(uWan.w>0.001){ vec3 e=d-uWan.xyz; float u=dot(e,T1), v=dot(e,T2), q=u*u+v*v, I=uWan.w, ra=length(e); float sz=1.0+0.42*I; float core=exp(-0.5*q/(sz*sz)); float gl=0.030/(1.0+q*0.10/sz)+0.0035*exp(-ra*26.0); float look=smoothstep(2.2,4.6,I); float rg=(ra-0.0235)/max(px*0.8,0.00042); gl+=look*0.018*exp(-rg*rg)+look*0.006*exp(-pow((ra-0.0235)/0.006,2.0)); c+=(vec3(1.0,0.92,0.78)*core*3.4+N_GOLD*gl*2.6)*I*ps*mix(nExt(max(uWan.y,0.05)),vec3(1.0),0.5); }
   /* a meteor */
   if(uMetA.w>0.001){ vec3 ab=uMetB.xyz-uMetA.xyz; float h=clamp(dot(d-uMetA.xyz,ab)/dot(ab,ab),0.0,1.0); vec3 e=d-(uMetA.xyz+ab*h); float u=dot(e,T1), v=dot(e,T2); c+=vec3(0.92,0.98,1.0)*exp(-0.5*(u*u+v*v)/(0.5+0.9*h))*uMetA.w*h*h*2.6*ps; } return c*uNight.y; }
+#ifdef NIGHT_DERIV
 vec3 nSky(vec3 d){ vec3 dx=dFdx(d), dy=dFdy(d); float lx=max(length(dx),1e-7), ly=max(length(dy),1e-7), px=sqrt(lx*ly); float rich; vec3 c=nGlow(d,px,rich); return c+nPoints(d,dx/(lx*lx*0.64),dy/(ly*ly*0.64),px,1.0,rich,N_LAYERS); }
+#endif
+/* a ring of light standing in the water: hit point relative to its centre */
+vec3 nDoor(vec2 e, float px){ float r=length(e)/uDoor.z, a=atan(e.x,e.y); float w=max(px/uDoor.z*0.9,0.0016); float d=(r-1.0-0.004*sin(a*5.0+uNight.x*0.4))/w; float k=0.72+0.28*sin(a*2.0-uNight.x*0.23)*sin(a*3.0+uNight.x*0.31); vec3 c=vec3(1.0,0.93,0.80)*exp(-d*d)*2.6*k; float o=r-1.0; c+=N_GOLD*(exp(-abs(o)*46.0)*0.16+exp(-abs(o)*11.0)*0.030)*k; float in1=1.0-smoothstep(0.96,1.0,r); for(int i=1;i<4;i++){ float ri=1.0-0.085*float(i*i); float q=(r-ri)/(w*0.9); c+=N_GOLD*exp(-q*q)*0.16/float(i)*(0.6+0.4*sin(a*float(3+i)+uNight.x*0.2*float(i))); } c+=in1*N_GOLD*0.010*pow(r,3.0); return c*uDoor.w; }
+vec3 nDoorRay(vec3 o, vec3 d, float px){ if(uDoor.w<0.002||abs(d.z)<1e-4) return vec3(0.0); float t=(uDoor.y-o.z)/d.z; if(t<=0.0) return vec3(0.0); vec3 h=o+d*t; return nDoor(vec2(h.x-uDoor.x,h.y),px*t); }
 /* light arriving on a surface: the sky over the lake is in front of her, so everything is lit from behind */
 vec3 nAmb(vec3 n){ float dw=uNight.w, e=dw*dw*(3.0-2.0*dw), ig=mix(0.22,1.0,uNight.z); vec3 c=(0.5+0.5*n.y)*vec3(0.0105,0.0128,0.0160)*ig; c+=pow(max(0.5+0.5*dot(n,vec3(0.0,0.42,-0.907)),0.0),2.0)*vec3(0.0205,0.0205,0.0198)*ig; c+=(0.5-0.5*n.y)*vec3(0.0022,0.0025,0.0028); c+=e*(vec3(0.05,0.075,0.12)*(0.5+0.5*n.y)+vec3(0.62,0.36,0.18)*pow(max(0.5+0.5*dot(n,vec3(0.0,0.12,-0.99)),0.0),3.0)*0.5); return c*uNight.y; }
 #endif

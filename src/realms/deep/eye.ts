@@ -33,8 +33,8 @@ vec2 smoke(float rho, float ph, float y){
   const float TP=26.0; float om=EOM*pow(rho,-1.5); vec2 s=vec2(0.0); float w0=0.0, w1=0.0;
   for(int i=0;i<2;i++){ float u=uEyeT.x/TP+0.5*float(i), k=floor(u), fr=u-k; float w=1.0-abs(2.0*fr-1.0); w=w*w*(3.0-2.0*w); if(i==0) w0=w; else w1=w; if(w<0.004) continue;
     float a=(ph-om*(fr+0.55)*TP)/L_TAU; vec3 sd=fract(vec3(k)*vec3(0.618034,0.754878,0.569840)+float(i)*vec3(0.5,0.31,0.17));
-    float n1=l_n3(vec3(a*2.0,rho*0.19,y*0.05)+sd).r, n2=l_n3(vec3(a*5.0,rho*0.55+n1*0.20,y*0.09)+sd.yzx).r, n3=l_n3(vec3(a*12.0,rho*1.75+n2*0.22,y*0.16)+sd.zxy).r;
-    float r2=1.0-abs(2.0*n2-1.0), r3=1.0-abs(2.0*n3-1.0); s+=w*vec2(n1*0.26+r2*0.36+r3*0.38,n1); }
+    float n1=l_n3(vec3(a*2.0,rho*0.19,y*0.05)+sd).r, n2=l_n3(vec3(a*5.0,rho*0.55+n1*0.20,y*0.09)+sd.yzx).r, n3=l_n3(vec3(a*13.0,rho*1.75+n2*0.22,y*0.16)+sd.zxy).r, n4=l_n3(vec3(a*31.0,rho*5.1+n3*0.30,y*0.22)+sd.yxz).r;
+    float r2=1.0-abs(2.0*n2-1.0), r3=1.0-abs(2.0*n3-1.0), r4=1.0-abs(2.0*n4-1.0); s+=w*vec2(n1*0.20+r2*0.30+r3*0.30+r4*0.20,n1); }
   float n=w0+w1; s/=n; float k=n/sqrt(w0*w0+w1*w1); s=(s-vec2(0.58,0.5))*k+vec2(0.58,0.5); return clamp(s,0.0,1.0); }
 
 /* emission and density of the disc at q; l = direction of the light that will reach us */
@@ -51,8 +51,8 @@ void disc(vec3 q, vec3 l, out vec3 em, out float dn){
   vec3 bb=l_kelvin(max(T,1000.0));
   em=bb*I*(0.05+2.5*hot+0.30*fil);
   /* lead glows like wire in a kiln, glass lets its own colour through */
-  float lead=ro.x*(0.35+0.65*fil); em+=mix(vec3(1.0,0.42,0.12),vec3(1.0,0.80,0.50),wake)*lead*mix(0.30*heat,5.0,wake)*fall*gs*gs*1.6;
-  float aw=mix(0.028*heat,1.0,pet); em+=pc*ro.y*(0.35+0.9*pane)*(0.25+1.2*fil)*aw*mix(1.5,3.4,wake)*pow(RI/rho,0.55)*gs*gs;
+  float lead=ro.x*(0.10+0.90*fil*fil)*mix(0.10,1.0,max(pet,wake)); em+=mix(vec3(1.0,0.42,0.12),vec3(1.0,0.80,0.50),wake)*lead*mix(0.30*heat,5.0,wake)*fall*gs*gs*1.6;
+  float aw=mix(0.014*heat,1.0,pet); em+=pc*ro.y*(0.35+0.9*pane)*(0.08+1.4*fil*fil)*aw*mix(1.5,3.4,wake)*pow(RI/rho,0.55)*gs*gs;
   /* ignition: a front of white fire running outwards */
   float fr=exp(-l_sq((rho-uEyeT.z)/0.42)); em=em*ig+vec3(1.0,0.70,0.42)*fr*uEyeT.w*(0.4+2.0*hot)*9.0;
   em*=env*v; dn=env*v*(0.16+1.5*sm.y*sm.y+0.9*fil)*mix(1.0,0.62,smoothstep(4.0,8.0,rho)); }

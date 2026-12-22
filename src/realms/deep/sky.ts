@@ -50,7 +50,7 @@ export class DeepSky {
   constructor(private ctx: Ctx, private D: Record<string, { value: any }>) {
     const q = ctx.quality.level; const n = q >= 3 ? 1024 : q === 2 ? 768 : 512;
     this.cube = new THREE.WebGLCubeRenderTarget(n, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-    const e = dirOf(6.5, 14), r = new THREE.Vector3().crossVectors(e, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, e); const roll = (36 * Math.PI) / 180; const t = r.clone().multiplyScalar(Math.cos(roll)).addScaledVector(u, Math.sin(roll)); const nn = new THREE.Vector3().crossVectors(e, t).normalize(); const core = e.clone().applyAxisAngle(nn, (9 * Math.PI) / 180); const east = new THREE.Vector3().crossVectors(nn, core).normalize();
+    const e = dirOf(6.5, 13.2), r = new THREE.Vector3().crossVectors(e, new THREE.Vector3(0, 1, 0)).normalize(), u = new THREE.Vector3().crossVectors(r, e); const roll = (36 * Math.PI) / 180; const t = r.clone().multiplyScalar(Math.cos(roll)).addScaledVector(u, Math.sin(roll)); const nn = new THREE.Vector3().crossVectors(e, t).normalize(); const core = e.clone().applyAxisAngle(nn, (9 * Math.PI) / 180); const east = new THREE.Vector3().crossVectors(nn, core).normalize();
     this.U = { tSkyC: { value: this.cube.texture }, uGal: { value: new THREE.Matrix3().set(core.x, east.x, nn.x, core.y, east.y, nn.y, core.z, east.z, nn.z) }, uSkyK: { value: 1 } }; D.tSkyC = this.U.tSkyC; D.uSkyK = this.U.uSkyK;
     this.dome = skyDome(ctx.U, DEEP_GLSL + /* glsl */ `
       uniform samplerCube tSkyC; uniform float uSkyK;

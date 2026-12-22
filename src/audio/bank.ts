@@ -10,8 +10,10 @@ export class Bank {
   /** decoded files with the position of their marker: codec delay differs between browsers, so it is measured, never assumed */
   readonly ready = new Map<string, { buf: AudioBuffer; zero: number }>();
   constructor(private base: string) {}
+  /** the dev server answers unknown paths with a page: only ask for what the manifest knows */
+  private static known(f: string) { return f.startsWith('vo') || f in MAN.stems || f in MAN.loops || f in MAN.sprites; }
   prefetch(file: string) {
-    let p = this.bytes.get(file); if (p) return p; const url = file.startsWith('vo/') ? `${this.base}${file}.mp3` : `${this.base}audio/${file}.mp3`;
+    let p = this.bytes.get(file); if (p) return p; if (!Bank.known(file)) return Promise.resolve(null); const url = file.startsWith('vo/') ? `${this.base}${file}.mp3` : `${this.base}audio/${file}.mp3`;
     p = (async () => { for (let k = 0; k < 3; k++) { try { const r = await fetch(url); if (r.ok) return await r.arrayBuffer(); if (r.status === 404) return null; } catch { /* offline for a moment */ } await new Promise(r => setTimeout(r, 400 * (k + 1))); } return null; })();
     this.bytes.set(file, p); p.then(b => { if (!b) this.bytes.delete(file); }); return p;
   }

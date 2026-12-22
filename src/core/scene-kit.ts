@@ -45,13 +45,15 @@ uniform highp sampler2DShadow tSunSh; uniform mat4 uSunShM[2]; uniform vec4 uSun
 float l_sunShadow(vec3 w){ float z=-(uViewMat*vec4(w,1.0)).z; if(z<0.0||z>uSunShC[1].y) return 1.0; int c=z<uSunShC[0].y?0:1; vec4 p=(c==0?uSunShM[0]:uSunShM[1])*vec4(w,1.0); vec3 q=p.xyz/p.w; if(q.x<0.0||q.x>1.0||q.y<0.0||q.y>1.0) return 1.0; return textureLod(tSunSh,q,0.0); }
 `;
 
+/** three declares modelMatrix for vertex shaders only, but sets it for whichever stage uses it */
+const own = (f: string) => (/\bmodelMatrix\b/.test(f) && !/uniform[^;]*\bmodelMatrix\b/.test(f) ? 'uniform mat4 modelMatrix;\n' : '') + f;
 /** Hand written lit material writing the G-buffer. GLSL bodies get the LUCY library + BRDF. */
 export function gbufferMaterial(U: SharedUniforms, o: { vertex: string; fragment: string; uniforms?: Record<string, { value: any }>; defines?: Record<string, any>; side?: THREE.Side; name?: string }) {
-  return new THREE.ShaderMaterial({ name: o.name ?? 'gbuffer', uniforms: { ...U, ...(o.uniforms ?? {}) }, defines: o.defines ?? {}, side: o.side ?? THREE.FrontSide, blending: THREE.NoBlending, vertexShader: `#include <lucy_lib>\n${o.vertex}`, fragmentShader: `#include <lucy_lib>\n#include <lucy_brdf>\n#include <lucy_gbuffer>\n${o.fragment}` });
+  return new THREE.ShaderMaterial({ name: o.name ?? 'gbuffer', uniforms: { ...U, ...(o.uniforms ?? {}) }, defines: o.defines ?? {}, side: o.side ?? THREE.FrontSide, blending: THREE.NoBlending, vertexShader: `#include <lucy_lib>\n${o.vertex}`, fragmentShader: `#include <lucy_lib>\n#include <lucy_brdf>\n#include <lucy_gbuffer>\n${own(o.fragment)}` });
 }
 /** Transparent/additive FX material for `realm.fx`. */
 export function fxMaterial(U: SharedUniforms, o: { vertex: string; fragment: string; uniforms?: Record<string, { value: any }>; defines?: Record<string, any>; side?: THREE.Side; blend?: 'add' | 'alpha' | 'premul'; depthTest?: boolean; name?: string }) {
-  const m = new THREE.ShaderMaterial({ name: o.name ?? 'fx', uniforms: { ...U, ...(o.uniforms ?? {}) }, defines: o.defines ?? {}, side: o.side ?? THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: o.depthTest ?? true, vertexShader: `#include <lucy_lib>\n${o.vertex}`, fragmentShader: `#include <lucy_lib>\n#include <lucy_brdf>\n${o.fragment}` });
+  const m = new THREE.ShaderMaterial({ name: o.name ?? 'fx', uniforms: { ...U, ...(o.uniforms ?? {}) }, defines: o.defines ?? {}, side: o.side ?? THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: o.depthTest ?? true, vertexShader: `#include <lucy_lib>\n${o.vertex}`, fragmentShader: `#include <lucy_lib>\n#include <lucy_brdf>\n${own(o.fragment)}` });
   if (o.blend === 'alpha') m.blending = THREE.NormalBlending; else { m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = THREE.OneFactor; m.blendDst = o.blend === 'premul' ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; } return m;
 }
 

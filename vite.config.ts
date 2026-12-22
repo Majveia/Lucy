@@ -1,5 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import path from 'node:path';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
 
 const here = (p: string) => path.resolve(import.meta.dirname, p);
 
@@ -12,9 +14,18 @@ const discover: Plugin = {
   },
 };
 
+/** wraps binary assets in JSON for hosts that only serve known file types; src/core/bytes.ts reads them */
+const pack: Plugin = {
+  name: 'lucy-pack', apply: 'build', enforce: 'post',
+  closeBundle() {
+    const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])); const out = here('dist'); if (!fs.existsSync(out)) return;
+    for (const f of walk(out)) if (/\.(bin|gz)$/.test(f)) { const d = zlib.deflateRawSync(fs.readFileSync(f), { level: 9 }).toString('base64'); fs.writeFileSync(f + '.json', JSON.stringify({ d })); fs.rmSync(f); }
+  },
+};
+
 export default defineConfig({
   base: './',
-  plugins: [discover],
+  plugins: [discover, pack],
   resolve: { alias: { '@': here('src') } },
   server: { port: 5173, strictPort: true, hmr: false, watch: { ignored: ['**/shots/**', '**/tools/**', '**/docs/**', '**/assets-src/**', '**/dist/**'] } },
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 4000, sourcemap: false },

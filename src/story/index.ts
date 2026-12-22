@@ -106,14 +106,14 @@ class Story implements StoryAPI {
   awakenRealm() {
     const { ctx } = this, r = ctx.realm; if (!r || this.rite || !isSong(r.id) || this.awakened.has(r.id)) return; const id = r.id, dur = Math.max(4, r.awakenDuration), drop = clamp((r as any).dropAt ?? 0.36, 0.05, 0.95) * dur; const shot = r.awakenShot(); const cues: [number, () => void][] = [];
     if (id === 'nave') cues.push([Math.max(0.2, drop - 1.5), () => void this.now('nave_3')], [drop + 6, () => void this.say('nave_4')]); if (id === 'garden') cues.push([dur + 0.8, () => void this.say('garden_2')]); cues.sort((a, b) => a[0] - b[0]);
-    this.rite = { r, id, t: 0, dur, shot, drop, cues, end: Math.max(dur, shot ? shot.duration - (shot.blendOut ?? 0) : 0) }; ctx.input.enabled = false; if (shot) void ctx.rig.play(shot); ctx.events.emit('heart', {}); ctx.events.emit('awakenStart', { id }); ctx.audio.play('heart', { pos: r.heart?.position }); ctx.audio.cue('awaken', { id, duration: dur, drop }); ctx.audio.play('riser', { rate: 1 }); ctx.input.rumble(0.2, 0.6, 300);
+    this.rite = { r, id, t: 0, dur, shot, drop, cues, end: Math.max(dur, shot ? shot.duration - (shot.blendOut ?? 0) : 0) }; ctx.input.enabled = false; if (shot) void ctx.rig.play(shot); ctx.events.emit('heart', {}); ctx.events.emit('awakenStart', { id }); ctx.audio.play('heart', { pos: r.heart?.position }); ctx.audio.cue('awaken.pre', { id, duration: dur, drop }); ctx.input.rumble(0.2, 0.6, 300);
   }
   /** a line that cannot wait its turn */
   private now(id: string) { this.hush(); this.said.add(id); return this.speak(id); }
   private stepRite(dt: number) {
     const w = this.rite!, { ctx } = this, p = ctx.player; if (ctx.realm !== w.r) { this.rite = null; ctx.input.enabled = true; p.frozen = false; return; } const t0 = w.t; w.t += dt;
     if (w.t < 1.5) p.vel.multiplyScalar(Math.exp(-dt * 2.8)); else if (!p.frozen) { p.frozen = true; p.vel.multiplyScalar(0.02); }
-    w.r.awaken = clamp(w.t / w.dur); w.r.onAwaken(w.r.awaken); if (t0 < w.drop && w.t >= w.drop) { ctx.rig.kick(0.5); ctx.audio.play('awaken', { pos: w.r.heart?.position }); ctx.input.rumble(0.8, 0.8, 500); } for (const [at, f] of w.cues) if (at > t0 && at <= w.t) f();
+    w.r.awaken = clamp(w.t / w.dur); w.r.onAwaken(w.r.awaken); if (t0 < w.drop && w.t >= w.drop) { ctx.rig.kick(0.5); ctx.audio.cue('awaken.hit', { id: w.id }); ctx.input.rumble(0.8, 0.8, 500); } for (const [at, f] of w.cues) if (at > t0 && at <= w.t) f();
     if (w.t >= w.end) { for (const [at, f] of w.cues) if (at > w.t) void this.wait(at - w.t).then(f); this.rite = null; w.r.awaken = 1; w.r.onAwaken(1); this.awakened.add(w.id); this.pending = w.id; this.remember(); ctx.audio.awaken(w.id); ctx.events.emit('awakenDone', { id: w.id }); p.frozen = false; ctx.input.enabled = true; ctx.rig.stop(1.2); void this.wait(5.5).then(() => { if (ctx.realm === w.r && !this.busy) ctx.ui.hint('a door has opened', 5); }); }
   }
 

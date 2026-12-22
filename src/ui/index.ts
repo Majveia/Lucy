@@ -53,9 +53,13 @@ export async function createUI(ctx: Ctx): Promise<LucyUI> {
   ctx.events.on('realm', ({ id }) => { chapter.clear(); if (PLACES.includes(id as RealmId) && !S.seen.includes(id)) { S.seen.push(id); if (!shot) saveSettings(S); } touch.wake(); });
   let visible = true, over = false, k = 0.5, cur = '', still = 0, cx = 0, cy = 0, lx = 0, ly = 0, dotOn = false; addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; cx = e.clientX; cy = e.clientY; if (Math.hypot(cx - lx, cy - ly) > 1.5) { still = 0; lx = cx; ly = cy; } });
 
+  /** warm white by night, near black at noon; a line that is already being read changes its ink only when it has to */
+  const zone = { head: [0.1, 0.16, 0.9, 0.44], foot: [0.2, 0.7, 0.8, 0.96] } as const, noon = { head: false, foot: false }, since = { head: 9, foot: 9 };
+  const ink = (dt: number, free: boolean) => { for (const z of ['head', 'foot'] as const) { since[z] += dt; const r = light.noon(...(zone[z] as unknown as [number, number, number, number])), n = noon[z] ? r > 0.55 : r > (free ? 1.15 : 1.8); if (n !== noon[z] && (free || since[z] > 1.2)) { noon[z] = n; since[z] = 0; root.classList.toggle(z + '-noon', n); } } };
+
   const api: LucyUI = {
     caption(id) { captions.show(id); }, clearCaption() { captions.clear(); }, hint(text, seconds) { hints.show(text, seconds); }, prompt(text) { hints.prompt(text); },
-    chapter(title, sub) { hints.quiet = false; const n = S.seen.filter(x => x !== 'eye').indexOf(ctx.realm?.id ?? '') + 1; chapter.show(title, sub, ctx.realm?.id === 'eye' ? S.seen.length : n); },
+    chapter(title, sub) { hints.quiet = false; const n = S.seen.filter(x => x !== 'eye').indexOf(ctx.realm?.id ?? '') + 1; ink(0, true); chapter.show(title, sub, ctx.realm?.id === 'eye' ? S.seen.length : n); },
     setVisible(v) { visible = v; root.classList.toggle('hide', !v); hints.quiet = !v; }, pause(on = true) { if (on) open(); else veil.close(); }, photo(on = true) { if (on) photo.enter(); else photo.close(); }, get paused() { return veil.open || photo.open; },
     update(dt) {
       if (ctx.audio !== audio) apply(); freeze.update(dt);
@@ -63,7 +67,7 @@ export async function createUI(ctx: Ctx): Promise<LucyUI> {
       const o = veil.open || photo.open; if (o !== over) { over = o; root.classList.toggle('over', o); } const g = o ? 0 : dt, play = visible && !o && i.enabled && !ctx.story.busy && !!ctx.realm;
       chapter.update(g); hints.update(g); touch.update(dt, play); flow.update(dt, visible && !o); veil.update(dt); photo.update(dt);
       // words carry only as much shade as the picture behind them asks for
-      light.update(dt, busy() || hints.active); const want = 0.34 + 0.66 * smooth(0.16, 0.66, chapter.active ? light.band(0.18, 0.5) : light.band(0.72, 0.96)); if (Math.abs(want - k) > 0.03) { k += clamp(want - k, -0.2, 0.2); root.style.setProperty('--k', k.toFixed(2)); }
+      const words = busy() || hints.active; light.update(dt, words); ink(dt, !words); const [, hi] = light.range(0.2, 0.72, 0.8, 0.96), want = 0.4 + 0.6 * smooth(0.02, 0.3, hi); if (Math.abs(want - k) > 0.05) { k += clamp(want - k, -0.2, 0.2); root.style.setProperty('--k', k.toFixed(2)); }
       // the cursor is only there while it is needed
       still += dt; const steer = i.cursorSteer && !i.locked && !o && i.device === 'mouse', c = o || hints.asking ? '' : steer || i.locked || still > 1.6 ? 'none' : ''; if (c !== cur) { cur = c; ctx.renderer.domElement.style.cursor = c; } reticle.classList.toggle('on', steer && still < 1.2 && i.enabled); if (steer) reticle.style.transform = `translate3d(${cx}px,${cy}px,0)`;
       const d = !o && visible && !!ctx.realm && !hints.asking && !shot && (i.device === 'touch' || (!i.locked && still < 2.2)); if (d !== dotOn) { dotOn = d; dot.classList.toggle('on', d); }
