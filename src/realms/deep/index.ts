@@ -48,7 +48,9 @@ export default class DeepRealm extends Realm {
     const h = p.y - this.rings.height(p.x, p.z); const tau = this.rings.tau(Math.hypot(p.x, p.z)); this.physics.gravity = h > -8 && tau > 0.09 ? 20 * (1 - smooth(14, 90, h)) : 0;
   }
   ground(p: THREE.Vector3): GroundHit | null { return this.rings.ground(p); }
-  collide(p: THREE.Vector3, r: number, push: THREE.Vector3) { const a = this.giant.collide(p, r, push), b = this.rings.collide(p, r, push), c = this.life.collide(p, r, push), d = this.doors.collide(p, r, push); return a || b || c || d; }
+  /** every door is a free passage through whatever it is set in: a drop of ocean, a small planet, a wall of glass */
+  private passage(p: THREE.Vector3) { for (const g of this.gates) { const dx = p.x - g.position.x, dy = p.y - g.position.y, dz = p.z - g.position.z, R = g.radius, s = dx * g.normal.x + dy * g.normal.y + dz * g.normal.z; if (s < R * 5 && s > -R * 16 && dx * dx + dy * dy + dz * dz - s * s < R * R * 1.6) return true; } return false; }
+  collide(p: THREE.Vector3, r: number, push: THREE.Vector3) { const a = this.giant.collide(p, r, push), b = this.rings.collide(p, r, push), c = this.life.collide(p, r, push), d = !this.passage(p) && this.doors.collide(p, r, push); return a || b || c || d; }
   titleShot(): CineShot | null { return null; }
   dispose() { super.dispose(); this.sky.dispose(); this.rings.dispose(); this.env.dispose(); }
 }
