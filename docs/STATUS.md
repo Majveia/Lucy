@@ -16,24 +16,28 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 | narration (33 lines) | – | done |
 | The Deep | deep | landed, all four doors tested from both sides; to raise: scale-like spots on the bright side of the disc, large rocks near the rider, ground detail, critic |
 | First Night, intro, story, epilogue | night-story | landed, opening plays from first touch to flight; to raise: critic, epilogue check |
-| rider | rider | landed; to raise: six cameras, critic |
+| rider | rider | landed; round 2 running: must read against black and noon, cloth, wake |
 | score and sound | audio | landed; to raise: mixer and limiter, codec delay in the bank, nobody has heard it yet |
 | controls, camera, interface | flow-ui | landed; to raise: player and camera rewrite, critic |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | playable; architecture and light rebuilt; awakening and shards being finished; then independent critic |
-| The Mirror Sea | sea | playable, song and way home tested (docs/notes/sea.md); to raise: independent critic |
-| The Garden | garden | playable at 2.7 M triangles (docs/notes/garden.md); awakening being finished; then independent critic |
-| The Dust | dunes | playable; spray near the camera and awakening being finished; then independent critic |
-| Inside the Eye | eye | first version in the tree (entrance ring works); all five movements being landed; not yet in the preview |
-| sparks, doors, tunnel, light effects | threads | tunnel, doors and sparks work and are in the preview; the rider's own effects being finished |
+| The Nave | nave | landed; critic round 1: 6.6 (critics/nave-1.md), round 2 running: the rose window as the only sun |
+| The Mirror Sea | sea | landed; critic round 1: 6.0 (critics/sea-1.md); next: something must really wake, the leviathan |
+| The Garden | garden | landed, 2.7 M triangles; critic round 1: 6.0 (critics/garden-1.md); next: the tree becomes the sun |
+| The Dust | dunes | landed; critic round 1: 5.2 (critics/dunes-1.md), round 2 running: one travelling ring of light |
+| Inside the Eye | eye | landed, 0-145 s and into the epilogue without errors; critic round 1: 5.3 (critics/eye-1.md), round 2 running: thread and people as the only light |
+| sparks, doors, tunnel, light effects | threads | landed; two critics call the light path a quest marker, redesign running; paths to the doors in the Deep |
 
 ## After the waves
 Independent critics per world and for the whole journey, integration test of the full arc on desktop, touch and gamepad, performance, README (credits, controls, honest notes on techniques, ElevenLabs free-tier licence and attribution), production build, private artifact for the user (then declare `downloads`, `ui`, `room`), PR text.
 
+## Critics
+Fresh agent (`model: sonnet`), the prompt of `CRITIC.md` verbatim, neutral file names, frames at 1280x720. Verdicts live in `docs/critics/<part>-<round>.md`. Every awakening should be ONE event: Dust = a ring of light from the queen's heart, Nave = the rose becomes the sun, Garden = the tree becomes the sun, Sea = a leviathan rises, Eye = the people are the light. Not yet judged: the Deep, First Night and film, rider, interface.
+
 ## Tests worth repeating
+- `tools/eye/journey.mjs [--port 5190] --every 8 --after 90 --out sheet.png`: from the Deep into the black hole, through the climax and the whole epilogue (about 15 minutes in software rendering).
 - `tools/check/journey.mjs <base url of a production build> sea,nave,garden,dunes`: goes to each world, touches the heart, waits for the song to wake, checks that the last door leads home. Start with `deep,<world>` to take the visitor's way through the tunnel. In software rendering allow several minutes per world.
 - `tools/check/doors.js`: `node tools/shot.mjs deep --with rider --t 0.05 --size 96x54 --acc 1 --out x.png --eval "$(cat tools/check/doors.js)"` flies through every door of a world from both sides.
 
 ## Preview page
-- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the opening film, First Night, the Deep and the four song worlds and the tunnel between them (22 December, 20:31 UTC). Inside the Eye is not in it yet: leave `eye` out of the build until the climax has landed. Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night [more finished worlds]`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
+- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey since 22 December, 21:16 UTC (opening film, First Night, the Deep, tunnel, four song worlds, inside the Eye, epilogue). Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night sea nave garden dunes eye`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
 - `src/core/stats.ts`: frame rate, resolution and GPU in the lower left corner of previews (key left of 1), because this container has no GPU.
