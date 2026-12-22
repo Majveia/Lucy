@@ -56,5 +56,6 @@ export function boardMaterial(U: SharedUniforms, R: RiderUniforms, motion: { val
       }`,
     albedo: 'boardMat(); diffuseColor.rgb=gAlb;', roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;', normal: 'normal=r_bump(normal,vViewPosition,gH,1.0);', emissive: 'totalEmissiveRadiance=gEmi;',
   });
-  finish(mat, { key: 'board', lights: 'material.clearcoat=gCC; material.clearcoatRoughness=clamp(gCCR+geometryRoughness,0.045,1.0);' }); markMoving(mat, motion, U); return mat;
+  // from straight behind, the deck looks into the light at a flat angle: a real lacquer would turn white there. This one stays obsidian, a dim mirror under bright gold
+  finish(mat, { key: 'board', lights: 'material.clearcoat=gCC; material.clearcoatRoughness=clamp(gCCR+geometryRoughness,0.045,1.0); float dk=vEd.y<0.5?1.0-gMet:0.0; material.clearcoatF90=mix(1.0,0.16,dk); material.specularColorBlended*=1.0-0.75*dk; material.specularF90*=1.0-0.95*dk;' }); markMoving(mat, motion, U); return mat;
 }
