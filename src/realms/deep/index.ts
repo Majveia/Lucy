@@ -20,7 +20,7 @@ export default class DeepRealm extends Realm {
   async build() {
     const { ctx, D } = this, U = ctx.U; const at = new THREE.Vector3(SX, H + 1.2, SZ);
     this.spawn = { position: at, yaw: 0, pitch: 0.03, speed: 0 }; this.near = 0.15; this.far = 42000; this.physics = { ...this.physics, gravity: 18, cruise: 90, surge: 420, hover: 0.7, center: new THREE.Vector3(2900, 500, -900), radius: 7000 };
-    this.look = defaultLook({ exposure: 1, saturation: 1, bloom: 0.1, motionBlur: 0.6 }); U.uSunDir.value.copy(SUN); U.uSunCol.value.set(7.0, 6.7, 6.3);
+    this.look = defaultLook({ exposure: 1, autoExposure: 0.85, autoMin: 0.3, autoMax: 1.15, autoKey: 0.1, saturation: 1, bloom: 0.1, motionBlur: 0.6 }); U.uSunDir.value.copy(SUN); U.uSunCol.value.set(7.0, 6.7, 6.3);
     this.sun = makeSun(ctx, { reach: 150, intensity: 1 }); this.sun.position.copy(SUN); this.scene.add(this.sun);
     this.eye = new Eye(ctx, D, at); this.sky = new DeepSky(ctx, D); this.rings = new Rings(ctx, D, this.sun); this.giant = new Giant(ctx, D); this.fx.add(this.eye.build()); await this.sky.bake(); this.scene.add(this.sky.dome); this.fx.add(this.sky.stars, sunCard(ctx, D)); await ctx.breathe();
     this.rings.build(this.scene, this.fx); await ctx.breathe(); await this.giant.build(this.scene, this.fx, this.rings.U);

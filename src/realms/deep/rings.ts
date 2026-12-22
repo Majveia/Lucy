@@ -120,7 +120,7 @@ export class Rings {
         float nv=max(dot(N,V),0.02), nl=dot(N,uSunDir), c=dot(rd,uSunDir); vec4 fd=field(vW.xz); float lift=smoothstep(0.0,1.0,(vL.y*0.5+0.5)); float sh=1.0-0.9*fd.x*(1.0-lift*0.6); if(dist<150.0) sh*=l_sunShadow(vW+N*(0.05+0.02*s)); vec3 sun=uSunCol*dSunT(vW)*sh*uIgn;
         vec3 tint=mix(vec3(1.0,0.84,0.66),vec3(0.74,0.88,1.06),clamp(vI.z+0.5*(vB.x-0.5),0.0,1.0)); vec3 alb=tint*mix(0.34,0.86,frost)*(0.65+0.45*vB.y); float rough=mix(0.16,0.62,frost);
         /* light that has been inside: deep blue where the ice is thick, white where it is thin */
-        float thick=clamp(nv*1.15,0.0,1.0)*min(s,6.0); vec3 tr=exp(-thick*vec3(0.78,0.42,0.20)); float fw=0.12+1.5*pow(max(c*0.5+0.5,0.0),5.0)+5.0*pow(max(c,0.0),14.0); vec3 sss=tr*(0.16+0.55*l_sq(1.0-nv))*fw*(1.0-0.55*frost)*clamp(0.75-nl*0.6,0.12,1.2);
+        float thick=clamp(nv*1.15,0.0,1.0)*(min(s,6.0)+0.9); vec3 tr=exp(-thick*vec3(0.78,0.42,0.20)); float fw=0.12+1.3*pow(max(c*0.5+0.5,0.0),5.0)+2.2*pow(max(c,0.0),14.0); vec3 sss=tr*(0.16+0.55*l_sq(1.0-nv))*fw*(1.0-0.55*frost)*clamp(0.75-nl*0.6,0.12,1.2);
         vec3 H=normalize(V+uSunDir); float a2=l_sq(l_sq(rough)); float nh=max(dot(N,H),0.0); float D=a2/(3.1416*l_sq(nh*nh*(a2-1.0)+1.0)); float F=0.02+0.98*pow(1.0-max(dot(V,H),0.0),5.0); float sp=min(D*F*0.25/max(nv*0.5+0.5*max(nl,0.0),0.08),30.0)*max(nl,0.0);
         vec3 L=sun*(alb*max(nl,0.0)*0.318*1.5+sss*mix(vec3(1.0),tint,0.5)*0.42+sp+vein*tr*fw*0.10);
         vec3 R=reflect(rd,N); float Fr=0.02+0.98*pow(1.0-nv,5.0); L+=textureLod(tSkyC,R,1.0+rough*6.0).rgb*Fr*1.4*uIgn;

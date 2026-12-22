@@ -73,7 +73,7 @@ class Story implements StoryAPI {
     const { ctx } = this; if (this.inviting) { this.inviting = false; ctx.audio.unlock().catch(() => {}); ctx.ui.hint('', 0.01); ctx.audio.play('ui'); const f = this.film as Intro; f.begin(this.save.intro); return; }
     if (!this.film || !this.film.playing || ctx.shot) return; this.holdT = 0; const again = this.clock - this.skipT < 3; if (again) this.skip(); else { this.skipT = this.clock; if (!(this.film as any).steering) ctx.ui.hint(ctx.input.device === 'touch' ? 'tap again to skip' : 'once more to skip', 2.6); }
   }
-  private skip() { const f = this.film as any; this.skipT = -9; this.holdT = -1; if (!f?.skip) return; this.hush(); f.skip(); }
+  private skip() { const f = this.film as any; this.skipT = -9; this.holdT = -1; if (!f?.skip) return; this.hush(); this.ctx.ui.hint('', 0.01); f.skip(); }
   private play(f: Film, t: number, playing: boolean) { this.film = f; f.t = t; f.playing = playing; this.epoch++; }
   /** scrub a cinematic: the harness calls this and then renders. `play` lets it run on from there */
   async seek(name: 'intro' | 'epilogue', seconds: number, play = false) {
