@@ -1,3 +1,11 @@
-# The Garden: state (work in progress)
-Files: `src/realms/garden/*` (index, shared GLSL, land, tree, grass, flowers, birds, water, life, far, sky), `tools/garden/bake-tree.mjs` bakes `public/garden/tree.bin.gz`.
-Everything in the brief exists in a first form; tuning goes on from the captures in `shots/garden/`.
+# The Garden: notes (src/realms/garden, tools/garden, public/garden)
+1. Layout: World Tree at the origin on `TREE_Y` 40, heart pool in the old stump at (24, 101), spawn (6, 852) looking down -Z, sun behind the tree as seen from the heart. `treeform.ts` holds every shared shape, `land.ts` bakes height and sun horizon (near 2048, far 1024); `ground()` reads the same texels as the shaders.
+2. Plants: `field.ts` is the engine for all of them (patches, dithered grains, crest culling, wake trail, presence map). `grass.ts` 4 blade grains and 4 seed-head grains, `flowers.ts` three species in 5 grains; beyond 100-230 m flowers become `g_dabs` in the land shader, dabs a few pixels wide at any distance.
+3. Tree: grown and packed by `node tools/garden/bake-tree.mjs` into `public/garden/tree.bin.gz` (1.6 MB). Wood has a far index beyond 474 m with geomorph, leaves four grains, crown shadow and transmission come from two maps along the sun (`relight`).
+4. Light in the shade: `g_lamp` is the crown as a light source, green by day, gold once woken. `g_eve` wakes flowers and fireflies early in the tree's shadow.
+5. Awakening is a pure function of `awaken` in `index.ts` `dusk(k)`: hush to .25, strike, bloom front .25-.80, sap threads .28-.62, crown .405-.715, lamp .38-.74, rose of birds from .33, complete at about .86 when played in real time. `enter()` restores the woken state from `ctx.story.awakened`. Spark cords hide while it plays (`cords()`).
+6. Birds: `birds.ts`, 50,176 at high quality, density field flocking on the GPU. They need simulated time: a still at `awaken` .75 shows them as a cloud. To judge the rose, step the story first and then take the picture.
+7. Views: spawn, meadow, macro, tree, bark, crown, murmuration, pool, awakened, dancing. After an `awaken: 1` view the later views of the same run stay woken.
+8. Riding: the stump has a grass bank (and an unseen ramp where the spring leaves it) so that the heart can be reached from the open sides; the ramp up the trunk and the glide from the crown are `paths[1]`.
+9. Known flaws: brook stays dark where it mirrors the crown; bark close up shows faint dotted parallax steps on cracks; the hush at `awaken` .20-.25 is almost black; the elder is only a silhouette. Frame cost at 960x540 on a busy machine (load 5-6): spawn 1.9 s, awakened 1.7 s, budget 1.5 s; 2.2 M realm triangles at the spawn. Not yet measured on a quiet machine.
+10. Next: real reflections for the brook near the eye, a second tree species as middle scale, more air between the mesas at the horizon.
