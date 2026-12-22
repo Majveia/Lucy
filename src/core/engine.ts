@@ -101,7 +101,7 @@ export class Engine {
    * `silent` cuts straight through (story use). Falling into the Eye goes through black.
    */
   async travel(id: RealmId, o: { silent?: boolean; color?: THREE.ColorRepresentation } = {}) {
-    if (this.busy) return; this.busy = true; const { ctx } = this, from = ctx.realm?.id ?? null; const color = new THREE.Color((id === 'eye' ? 0x000000 : o.color ?? GATE_COLOR[id] ?? 0xffd9a0) as any); if (!o.silent) ctx.audio.play('gate'); ctx.events.emit('travel', { from, to: id });
+    if (this.busy) return; if (!this.has(id)) { this.ctx.ui.hint('This door is still dreaming.', 4); return; } this.busy = true; const { ctx } = this, from = ctx.realm?.id ?? null; const color = new THREE.Color((id === 'eye' ? 0x000000 : o.color ?? GATE_COLOR[id] ?? 0xffd9a0) as any); if (!o.silent) ctx.audio.play('gate'); ctx.events.emit('travel', { from, to: id });
     try {
       if (o.silent || id === 'eye' || id === 'between' || !this.has('between')) { const slow = id === 'eye' ? 1.5 : 0.95; const pre = this.build(id); pre.catch(() => {}); await this.cover(color, slow); await pre; await this.enter(id); this.uncover(id === 'eye' ? 2.4 : 1.5); return; }
       const via = (await this.build('between')) as TransitRealm; await this.cover(color, 0.34); via.ready = 0; via.route(from, id, color); await this.enter('between'); ctx.audio.cue('travel.in', { from, to: id }); this.uncover(0.7);

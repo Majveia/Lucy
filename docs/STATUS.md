@@ -27,3 +27,9 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 
 ## After the waves
 Independent critics per world and for the whole journey, integration test of the full arc on desktop, touch and gamepad, performance, README (credits, controls, honest notes on techniques, ElevenLabs free-tier licence and attribution), production build, private artifact for the user (then declare `downloads`, `ui`, `room`), PR text.
+
+## Preview page
+- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: an early build that starts in the Deep (`window.LUCY_PREVIEW = { realm: 'deep' }` in index.html, unfinished realms removed from the copy). Republish to the same slug.
+- The host serves `.bin` and `.gz` as downloads: the owner's page can fetch them, visitors on a public link cannot. Before the final build every binary asset has to travel as png, webp, json or js.
+- `src/core/stats.ts`: frame rate, resolution and GPU in the lower left corner of previews (key left of 1), because this container has no GPU.
+

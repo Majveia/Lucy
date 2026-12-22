@@ -23,8 +23,9 @@ engine.onError = oops;
   if (audio) ctx.audio = audio; if (ui) ctx.ui = ui; if (rider) ctx.rider = rider; if (story) ctx.story = story;
   await ctx.rider.init();
   (window as any).__LUCY__ = installHarness(engine);
+  if (params.has('stats') || (window as any).LUCY_PREVIEW) (await import('./core/stats')).installStats(engine);
   if (ctx.shot) { boot.remove(); (window as any).__LUCY__.booted = true; return; }
-  const direct = params.get('realm') as RealmId | null;
+  const direct = (params.get('realm') ?? (window as any).LUCY_PREVIEW?.realm ?? null) as RealmId | null; // a preview build may start inside a finished world
   if (story && !direct) { engine.start(); await ctx.story.start(); }
   else { await engine.enter(direct ?? (['deep', 'dunes', 'sea', 'garden', 'nave', 'test'] as RealmId[]).find(r => engine.has(r))!); engine.start(); canvas.addEventListener('pointerdown', () => ctx.audio.unlock(), { once: true }); }
   boot.style.opacity = '0'; setTimeout(() => boot.remove(), 1700);
