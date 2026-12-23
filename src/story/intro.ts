@@ -23,7 +23,7 @@ export class Intro extends Film {
     say(T.dark, 'intro_1'); say(T.stood, 'intro_2'); say(T.up, 'intro_3'); say(T.name, 'intro_4'); say(T.only, 'intro_5'); say(T.moving, 'intro_6'); say(T.bones, 'intro_7'); say(T.means, 'intro_8'); say(T.asked, 'intro_9'); say(T.come, 'intro_10'); say(T.show, 'intro_11');
     this.cue(0.05, () => { a.setRealm('night'); a.cue('intro.dark'); }); this.cue(T.lake, () => a.cue('intro.lake')); this.cue(T.ignite, () => a.cue('intro.stars')); this.cue(T.drift, () => a.cue('intro.moving')); this.cue(T.drop, () => a.cue('intro.ripple')); this.cue(T.light, () => a.cue('intro.plunge')); this.cue(T.still, () => a.cue('intro.eye')); this.cue(T.show, () => a.cue('intro.breath', { seconds: T.DROP - T.show }));
     this.cue(T.DROP - 0.02, () => { a.setRealm('deep'); a.cue('intro.drop'); ctx.rig.kick(0.4); ctx.input.rumble(0.5, 0.9, 500); }); this.cue(T.rider - 0.2, () => a.play('surge', { gain: 0.6 })); this.cue(T.tear, () => { a.cue('intro.tear'); ctx.hitStop(60); ctx.rig.kick(0.6); ctx.input.rumble(0.7, 1, 420); });
-    this.cue(T.hand, () => stage.prepare('deep')); this.hold(T.DROP - 0.3, () => stage.settled('deep')); this.cue(T.cross, () => void stage.enter('deep')); this.hold(T.cross + 0.02, () => !stage.has('deep') || ctx.realm?.id === 'deep');
+    this.cue(T.hand, () => stage.prepare('deep')); this.hold(T.DROP - 0.3, () => stage.settled('deep')); this.cue(T.cross, () => void stage.enter('deep')); this.hold(T.cross + 0.02, () => !stage.has('deep') || this.there());
   }
   /** first touch */
   begin(returning: boolean) { this.began = true; this.playing = true; this.t = 0; if (returning) { this.quick = true; this.jumpTo = T.DROP - 1.6; this.dip = 0; } }
@@ -105,10 +105,12 @@ export class Intro extends Film {
   }
   private last = 0;
   apply(t: number, dt: number) {
-    const { stage } = this, r = stage.ctx.realm; if (!r) return; const star = !this.began && !this.playing && t <= 0 ? 1 : (1 - smooth(T.out - 0.12, T.out + 0.5, t)) * (this.jumpTo >= 0 ? 1 - smooth(0.3, 0.8, this.dip) : 1); this.star.set(star); stage.lens(0);
-    if (r.id === 'night' && (t < T.cross || stage.has('deep'))) this.night(Math.min(t, T.cross), dt); else this.beyond(t, dt);
+    const { stage } = this, r = stage.ctx.realm; if (!r) return; const star = !this.began && !this.playing && t <= 0 ? 1 : (1 - smooth(T.out - 0.12, T.out + 0.5, t)) * (this.jumpTo >= 0 ? 1 - smooth(0.3, 0.8, this.dip) : 1); this.star.set(star);
+    if (r.id === 'night' && (t < T.cross || stage.has('deep'))) { stage.lens(0); this.night(Math.min(t, T.cross), dt); } else if (this.free || r.id === 'night' || this.there()) this.beyond(t, dt); else { stage.burst(1, false, LIGHT); stage.ctx.player.frozen = true; }
     const last = this.last; this.last = t; for (const c of [T.hand, T.eye, T.back, T.ball, T.drop]) if ((last < c) !== (t < c)) stage.cut();
   }
+  /** the engine keeps the last picture on the screen while a world warms up; nobody may start flying behind it */
+  private there() { const { stage } = this; return stage.ctx.realm?.id === 'deep' && !stage.engine?.hold; }
   /** the light opens again, and he is already flying: from here on the hands on the controls are the visitor's */
   private free = false; get steering() { return this.t >= T.cross; }
   private beyond(t: number, dt: number) {

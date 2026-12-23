@@ -19,27 +19,29 @@ export class Shared {
       tGH: n(), tGF: n(), tGS: n(), tGT: n(), tGR: n(), tTrail: n(), tLeafSh: n(), tWoodSh: n(), uTreeM: n(new THREE.Matrix4()),
       uAmbUp: V3(), uAmbDn: V3(), uAmbSun: V3(), uLamp: V4(), uLampCol: V3(1, 0.62, 0.24),
       uBloomF: V4(0, 0, 0, 0) /* front radius, front glow, open everywhere, petals rising */, uGoldF: V4(0, 0, 0, 0) /* sap front m, glow, crown ignition, dance */, uNight: n(0), uHush: n(0), uWindD: V4(0.78, 0.62, 1, 0),
-      uKey: V4(0, 0, 0, 1) /* the tree as the sun: on, radiance, how far its light has come (m), depth of the front (m) */,
+      uKey: V4(0, 0, 0, 1) /* the tree as the sun: on, radiance, how far its light has come (m), depth of the front (m) */, uSpark: V4(0, 0, 0, 0) /* the birds as sparks: how far the rose in the sky has opened, its glow */,
     };
   }
 }
 
 export const GARDEN = /* glsl */ `
-uniform highp sampler2D tGH,tGF,tGS,tGT,tTrail,tLeafSh,tWoodSh; uniform sampler2D tGR; uniform mat4 uTreeM; uniform vec3 uAmbUp,uAmbDn,uAmbSun,uLampCol; uniform vec4 uLamp,uBloomF,uGoldF,uWindD; uniform float uNight,uHush; uniform vec4 uKey;
+uniform highp sampler2D tGH,tGF,tGS,tGT,tTrail,tLeafSh,tWoodSh; uniform sampler2D tGR; uniform mat4 uTreeM; uniform vec3 uAmbUp,uAmbDn,uAmbSun,uLampCol; uniform vec4 uLamp,uBloomF,uGoldF,uWindD; uniform float uNight,uHush; uniform vec4 uKey,uSpark;
 const vec2 G_HEART=vec2(${HEART.x.toFixed(3)},${HEART.z.toFixed(3)}); const float G_TREEY=${TREE_Y.toFixed(1)}; const vec3 G_LAMP=vec3(0.0,${LAMP_Y.toFixed(1)},0.0), G_SUN=vec3(0.0,${KEY_Y.toFixed(1)},0.0);
 /* ---- the key light. by day the sun; once the garden is awake the tree itself, seen from wherever you are ---- */
 vec3 kL=vec3(0.0,1.0,0.0), kC=vec3(0.0); float kE=0.0; /* towards it, its colour here, the crest of its first front */
 /* that front is no circle: it runs along the roots first, some of it is always ahead */
 float g_arrive(vec2 p){ float r=length(p), a=atan(p.y,p.x+1e-5)/L_TAU; float n=textureLod(tNoise2,vec2(a*2.0,0.37),0.0).r, m=textureLod(tNoise2,p*0.0037+0.21,0.0).r; return r*(1.20-0.46*smoothstep(0.36,0.66,n))+(m-0.5)*min(r*0.45,70.0); }
 vec2 g_dawn(vec2 p){ if(uKey.z>3.0e4) return vec2(1.0,0.0); float d=uKey.z-g_arrive(p), w=uKey.w; return vec2(smoothstep(0.0,w,d),exp(-l_sq((d-w*0.5)/(w*0.6)))); }
-void g_keyTree(vec3 w){ vec3 d=G_SUN-w; float r=sqrt(dot(d,d)+1.0); kL=d/r; float rh=length(w.xz)+1.0, a=atan(w.z,w.x+1e-5)/L_TAU; /* limbs and masses of leaves stand before it: the light falls over the land in fans */ float fan=mix(0.52,1.24,smoothstep(0.34,0.62,textureLod(tNoise2,vec2(a*5.0,log2(rh+40.0)*0.10-uTime*0.0016),1.0).r)); fan=mix(fan,0.9,smoothstep(120.0,30.0,rh)); vec2 f=g_dawn(w.xz); kE=f.y; float fall=1.0/(1.0+pow(r/1500.0,1.3)); kC=mix(vec3(1.0,0.69,0.32),vec3(1.0,0.45,0.15),smoothstep(300.0,5200.0,r))*(uKey.y*fall*fan*f.x*(1.0+1.7*f.y)); }
+void g_keyTree(vec3 w){ vec3 d=G_SUN-w; float r=sqrt(dot(d,d)+1.0); kL=d/r; float rh=length(w.xz)+1.0, a=atan(w.z,w.x+1e-5)/L_TAU; /* limbs and masses of leaves stand before it: their shadows fall over the whole land, all away from the trunk */ float lr=log2(rh+40.0)*0.055-uTime*0.0013; float b0=textureLod(tNoise2,vec2(a*3.0,lr),1.0).r, b1=textureLod(tNoise2,vec2(a*11.0+0.37,lr*1.7),1.0).r; float fan=smoothstep(0.38,0.50,b0+0.06)*0.72+0.28; fan*=mix(0.62,1.22,smoothstep(0.40,0.57,b1)); fan=mix(fan,0.95,smoothstep(130.0,30.0,rh)); vec2 f=g_dawn(w.xz); kE=f.y; float fall=1.0/(1.0+pow(r/1900.0,1.4)); kC=mix(vec3(1.0,0.70,0.33),vec3(1.0,0.55,0.22),smoothstep(300.0,5200.0,r))*(uKey.y*fall*fan*f.x*(1.0+1.7*f.y)); }
 void g_key(vec3 w){ if(uKey.x<0.5){ kL=uSunDir; kC=uSunCol; } else g_keyTree(w); }
 /* for fragments whose vertex already gathered the colour */
 void g_keyV(vec3 w, inout vec3 lamp){ if(uKey.x<0.5){ kL=uSunDir; kC=uSunCol; } else { kL=normalize(G_SUN-w); kC=lamp; lamp=vec3(0.0); } }
 /* the glow the tree leaves in the air between the eye and a distance d */
-vec3 g_aura(vec3 ro, vec3 rd, float d){ if(uKey.x<0.5) return vec3(0.0); vec3 q=vec3(0.0,G_TREEY+200.0,0.0)-ro; float b=dot(q,rd), h=sqrt(max(dot(q,q)-b*b,0.0)), H=sqrt(h*h+5600.0); float I=(atan((d-b)/H)+atan(b/H))/H; float y=ro.y+rd.y*clamp(b,0.0,d); return mix(vec3(1.0,0.46,0.13),vec3(1.0,0.66,0.32),exp(-h/170.0))*(I*exp(-max(y-80.0,0.0)/520.0)*(0.22+0.78*exp(-h/330.0))*smoothstep(h*0.6,h*1.5+60.0,uKey.z)*uKey.y*1.35); }
+vec3 g_aura(vec3 ro, vec3 rd, float d){ if(uKey.x<0.5) return vec3(0.0); vec3 q=vec3(0.0,G_TREEY+200.0,0.0)-ro; float b=dot(q,rd), h=sqrt(max(dot(q,q)-b*b,0.0)), H=sqrt(h*h+5600.0); float I=(atan((d-b)/H)+atan(b/H))/H; float y=ro.y+rd.y*clamp(b,0.0,d); return mix(vec3(1.0,0.46,0.13),vec3(1.0,0.66,0.32),exp(-h/170.0))*(I*exp(-max(y-80.0,0.0)/420.0)*(0.045+0.955*exp(-h/185.0))*smoothstep(h*0.6,h*1.5+60.0,uKey.z)*uKey.y*1.65); }
+/* the roots go on under the meadow, much further than the wood: light runs out through them ahead of the day, and a little of it stays */
+float g_veins(vec2 p){ if(uKey.x<0.5||uKey.z<1.0) return 0.0; float r=length(p)+1.0, a=atan(p.y,p.x+1e-5)/L_TAU, l=log2(r); vec2 q=vec2(a*4.0+0.10*sin(l*5.0),l*0.55); float n=textureLod(tNoise2,q,3.2).r-0.5, m=textureLod(tNoise2,q*vec2(3.0,1.7)+0.37,3.0).r-0.5; float v=smoothstep(0.016,0.0,abs(n))+0.55*smoothstep(0.022,0.0,abs(m))*smoothstep(0.10,0.02,abs(n)); float d=uKey.z*1.35-g_arrive(p), w=uKey.w*1.6; float ahead=uKey.z>3.0e4?0.0:smoothstep(-0.2,0.4,d/w)*exp(-max(d,0.0)/(w*2.6)); float stay=smoothstep(0.0,w*3.0,d)*exp(-r/420.0)*(0.055+0.05*uGoldF.w*pow(0.5+0.5*sin(l*9.0-uTime*1.6),6.0)*(0.5+uBeat.x)); return v*smoothstep(26.0,60.0,r)*(ahead*1.5+stay); }
 /* behind every tall tuft lies its shadow: strokes that all point away from the tree */
-float g_streak(vec2 p){ float r=length(p)+1.0, a=atan(p.y,p.x+1e-5)/L_TAU, l=log2(L_TAU*r/5.6), l0=floor(l), k=smoothstep(0.25,0.75,l-l0); float n=mix(textureLod(tNoise2,vec2(a*exp2(l0),r*0.0125),0.0).r,textureLod(tNoise2,vec2(a*exp2(l0+1.0),r*0.0125),0.0).r,k); return smoothstep(0.36,0.60,n); }
+float g_streak(vec2 p){ float r=length(p)+1.0, a=atan(p.y,p.x+1e-5)/L_TAU, l=log2(L_TAU*r/5.6), l0=floor(l), k=smoothstep(0.25,0.75,l-l0); float n=mix(textureLod(tNoise2,vec2(a*exp2(l0),r*0.0095),4.2).r,textureLod(tNoise2,vec2(a*exp2(l0+1.0),r*0.0095),4.2).r,k); return smoothstep(0.435,0.545,n); }
 /* height and normal: the CPU reads the very same texels */
 vec4 g_hn(vec2 p){ vec2 a=abs(p); float m=max(a.x,a.y); vec4 t; if(m<${(NEAR - 8).toFixed(1)}) t=textureLod(tGH,p/${(NEAR * 2).toFixed(1)}+0.5,0.0); else t=textureLod(tGF,p/${(FAR * 2).toFixed(1)}+0.5,0.0); return vec4(t.x+t.y,t.z,sqrt(max(1.0-t.z*t.z-t.w*t.w,0.05)),t.w); }
 /* x: metres above ground needed to see the sun, y: same for the crown's lamp, z: hollow depth, w: how well grass grows */
@@ -56,6 +58,10 @@ vec3 g_lamp(vec3 w, vec3 n, float up, float clear){ vec3 d=G_LAMP-w; float r2=do
 vec3 g_amb(vec3 n){ float s=max(dot(n,normalize(vec3(kL.x,0.12,kL.z)+1e-4))*0.5+0.5,0.0); return mix(uAmbDn,uAmbUp,n.y*0.5+0.5)+uAmbSun*s*s; }
 /* the same for things that stand upright: half the sky's light comes from the side that faces the evening's back, so bark and stone keep their relief in the shade */
 vec3 g_ambR(vec3 n){ float f=dot(n,vec3(-0.506,0.520,0.688))*0.5+0.5; return g_amb(n)*0.62+uAmbUp*0.78*f*f*f; }
+/* 1 inside the cone between the lens and the rider: nothing may cover him */
+float g_between(vec3 p){ vec3 r=uPlayer+vec3(0.0,0.95,0.0)-uCam; float L2=dot(r,r); if(L2>300.0||L2<0.3) return 0.0; vec3 q=p-uCam; float t=dot(q,r)/L2; if(t<0.0||t>0.98) return 0.0; float rad=mix(0.30,1.35,t); return smoothstep(rad*1.4,rad,length(q-r*t)); }
+/* what spills from under the board onto everything that grows there */
+vec3 g_board(vec3 w, vec3 n){ vec3 d=uPlayer+vec3(0.0,0.05,0.0)-w; float r2=dot(d,d); float k=max(1.0-r2/11.0,0.0); return uRiderLight.rgb*(k*k*0.55/(r2+0.16))*(0.35+0.65*max(dot(n,d)*inversesqrt(r2+1e-4),0.0)); }
 /* gusts: fronts of moving air that travel, curl and overtake each other. xy lean, z strength */
 vec3 g_wind(vec2 p){ vec2 d=uWindD.xy; float t=uTime; vec2 w=textureLod(tNoise2,p*0.0011+vec2(t*0.0021,-t*0.0013),0.0).rg-0.5; vec2 q=p*0.0036-d*t*0.034+w*0.42; float a=textureLod(tNoise2,q,0.0).r, b=textureLod(tNoise2,q*3.1-d*t*0.041+0.37,0.0).r; float g=smoothstep(0.40,0.74,a)*1.05+(b-0.5)*0.75+0.12; g=max(g,0.0)*uWindD.z; vec2 l=d*g+vec2(-d.y,d.x)*(w.x*1.5+(b-0.5)*0.5)*g; return vec3(l,g); }
 /* xy push, z press, w wake memory for flowers */

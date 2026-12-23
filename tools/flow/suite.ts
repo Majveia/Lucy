@@ -1,6 +1,7 @@
 /** The questions we ask the controller, with the numbers we want back. */
 import { HZ, at, diff, lens, max, mean, min, reaction, simulate, slice, unwrap, type Mods, type Run, type Scenario, type Series, type Step } from './bench';
 
+export { simulate, HZ, lens, at } from './bench';
 export interface Check { group: string; name: string; value: number; unit: string; lo?: number; hi?: number; digits?: number }
 export interface Panel { title: string; unit: string; y: number[][]; t: number[][]; lo?: number; hi?: number; band?: [number, number]; zero?: boolean }
 export interface Card { id: string; title: string; note: string; panels: Panel[] }

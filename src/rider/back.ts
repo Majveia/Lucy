@@ -50,7 +50,7 @@ vec3 r_around(vec3 nV, vec2 uv, float lod){ float g=1.0-clamp(nV.z,0.0,1.0); vec
 `;
 export const RIM_GLSL = /* glsl */ `
 /* backlight: xyz radiance, w how much of an edge this is. The width is counted in pixels against the silhouette, so an arm seven pixels wide gets it as well as a shoulder.
-   It comes from what is bright around him and from where he is heading, in the colour of that place; edges that look away from it keep a trace.
+   It comes from what is bright around him and from where he is heading, in the colour of that place; edges that look away from it stay dark: an even line all round is a sticker.
    wrap: the same light as it rolls over the lit side of a limb and gives it a body, before the edge */
 vec4 r_rim(vec3 prevW, vec3 nV, float soft, out vec3 wrap){
   wrap=vec3(0.0); if(uRim.x<=0.0) return vec4(0.0); float z; vec2 uv=r_was(prevW,z), as=vec2(uRes.y/uRes.x,1.0); vec4 K=texelFetch(tKey,ivec2(0),0); vec3 kc=mix(texelFetch(tKey,ivec2(1,0),0).rgb,vec3(1.04,0.99,0.93),0.28);
@@ -59,6 +59,8 @@ vec4 r_rim(vec3 prevW, vec3 nV, float soft, out vec3 wrap){
   vec2 P=uv*uRes, d=vec2(0.0); float s=0.0, ro=l_blue(gl_FragCoord.xy,uFrame).x;
   for(int i=0;i<RIM_N;i++){ float a=(float(i)+ro)*(L_TAU/float(RIM_N)); vec2 k=vec2(cos(a),sin(a)); float e=texelFetch(tLinP,clamp(ivec2(P+k*uRim.y),ivec2(0),ivec2(uRes)-1),0).r-z; float h=0.46*smoothstep(0.07,0.26,e)+0.54*smoothstep(0.6,2.4,e); s+=h; d+=k*h; }
   s/=float(RIM_N); if(s<=0.01) return vec4(0.0); vec2 n=d/max(length(d),1e-3); vec3 nb=r_back(uv+n*as*0.022,0.8), E=0.45*nb+0.75*r_back(uv+n*as*0.12,2.6)+0.5*r_back(uv+n*as*0.24,3.8); float L=r_lum(E)*uRim.z;
-  float w=(0.11+0.89*smoothstep(-0.55,0.80,dot(n,ld)))*mix(0.55,1.0,saturate(L/(1.3*K.z+2.0e-3))); /* where he already stands dark against something bright there is nothing to rescue */ w*=1.0-0.90*smoothstep(0.10,0.40,r_lum(nb)*uRim.z);
+  float w=(0.02+0.98*smoothstep(-0.10,0.80,dot(n,ld)))*mix(0.55,1.0,saturate(L/(1.3*K.z+2.0e-3))); /* where he already stands dark against something bright there is nothing to rescue */ w*=1.0-0.90*smoothstep(0.10,0.40,r_lum(nb)*uRim.z);
   vec3 hue=mix(kc,E/max(r_lum(E),1e-4),0.45*smoothstep(0.0005,0.02,L)); return vec4(hue*top*w,smoothstep(0.02,0.42,s)*mix(0.45,1.0,max(g,soft))); }
+/* the same light as it flashes on metal and satin where they are turned towards it */
+vec3 r_glint(vec3 nV, vec2 uv, float sharp){ if(uRim.x<=0.0) return vec3(0.0); vec4 K=texelFetch(tKey,ivec2(0),0); vec3 kc=mix(texelFetch(tKey,ivec2(1,0),0).rgb,vec3(1.04,0.99,0.93),0.28); vec2 go=(uAhead2-uv)/vec2(uRes.y/uRes.x,1.0), ld=K.xy*1.3+go/max(length(go),1e-3)*0.42; ld/=max(length(ld),1e-3); float q=saturate(dot(nV,vec3(ld*0.80,0.60))); return kc*min(1.30*pow(K.z+1.0e-5,0.31),1.30)*pow(q,sharp)*mix(0.45,1.0,uRim.w)*(1.0-0.45*K.w); }
 `;

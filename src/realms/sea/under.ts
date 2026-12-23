@@ -19,7 +19,7 @@ vec3 deepCol(vec3 rd, float y, float gl){ float up=rd.y*0.5+0.5; vec3 c=mix(vec3
 export function makeAerial(sky: Sky, w: Record<string, { value: any }>): AerialSpec {
   return { glsl: LAYOUT_GLSL + PANO_GLSL + WATER_GLSL + /* glsl */ `
 vec3 aerial(vec3 c, vec3 w, vec3 ro, vec3 rd, float d, bool sky){
-  float ld=uWl.w<4.0?lineDist(ro,rd):(ro.y<uWl.x?-1.0:1.0); if(ld<0.0){ if(sky) d=4000.0; vec3 T=exp(-SIG*min(d,900.0)); c=c*T+deepCol(rd,ro.y,sky?1.0:mix(0.30,1.0,smoothstep(-8.5,-2.5,w.y)))*(1.0-T); if(ld>-0.0035) c*=0.35+0.65*smoothstep(0.0,-0.0035,ld); return c; }
+  float ld=uWl.w<4.0?lineDist(ro,rd):(ro.y<uWl.x?-1.0:1.0); if(ld<0.0){ if(sky) d=4000.0; vec3 T=exp(-SIG*min(d,900.0)); c=c*T+deepCol(rd,ro.y,sky?1.0:mix(mix(0.30,1.0,smoothstep(-8.5,-2.5,w.y)),1.0,smoothstep(55.0,120.0,d)))*(1.0-T); if(ld>-0.0035) c*=0.35+0.65*smoothstep(0.0,-0.0035,ld); return c; }
   if(!sky){ float h=max(w.y,0.0); float t=1.0-exp(-pow(d/uSea.x,1.35)*exp(-h*0.0016)); vec3 f=normalize(vec3(rd.x,0.030,rd.z)); vec4 e=skyEnv(f,3.0); float g=exp(-max(length(normalize(rd.xz)-normalize(uMoonD.xz))-0.05,0.0)*5.0); c=mix(c,e.rgb*(0.80+0.25*g),t); }
   if(ld<0.004) c=mix(c*1.25+vec3(0.01,0.02,0.025),c,smoothstep(0.0,0.004,ld)); return c; }`, uniforms: { ...sky.uniforms, ...w } };
 }

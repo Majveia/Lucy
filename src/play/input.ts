@@ -9,6 +9,8 @@ interface Finger { id: number; x: number; y: number; sx: number; sy: number; t: 
 
 const WASD = ['KeyW', 'KeyA', 'KeyS', 'KeyD'], ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const now = () => performance.now();
+/** when it happened, not when a busy page got round to it */
+const when = (e: Event) => { const t = e.timeStamp, n = now(); return t > 0 && t <= n + 5 && n - t < 4000 ? t : n; };
 
 /**
  * One vocabulary for every device.
@@ -81,7 +83,7 @@ export class Input {
     const c = e.code, tag = (e.target as HTMLElement)?.tagName; if (e.metaKey || e.ctrlKey || e.altKey) return; if (tag === 'TEXTAREA') return;
     if (!this.blocked && (c === 'Space' || c === 'Tab' || ARROWS.includes(c))) e.preventDefault(); if (e.repeat) return;
     this.any = true; this.idle = 0; this.keys.add(c); if (this.device !== 'pad' || !this.blocked) this.device = 'mouse'; if (WASD.includes(c)) this.wasd = 0;
-    if (c === 'KeyP') this.photo = true; if (c === 'Escape' || (c === 'Tab' && !this.blocked)) this.menu = true; if (this.blocked) return;
+    const a = ARROWS.indexOf(c); if (a >= 0) this.keyDir = a + 1; if (c === 'KeyP') this.photo = true; if (c === 'Escape' || (c === 'Tab' && !this.blocked)) this.menu = true; if (this.blocked) return;
     if (c === 'Space') this.jump = true; if (c === 'KeyF' || c === 'Enter') this.pulse = true;
     if (c === 'KeyQ') this.trick = { type: 'roll', dir: -1 }; if (c === 'KeyE') this.trick = { type: 'roll', dir: 1 }; if (c === 'KeyR') this.trick = { type: 'flip', dir: 1 }; if (c === 'KeyX') this.trick = { type: 'spin', dir: 1 };
   }
@@ -114,16 +116,16 @@ export class Input {
       const l = Math.hypot(mx, my); if (l > 180 && l > this.avg * 9 + 60) return; this.avg += (l - this.avg) * 0.12; // a locked pointer sometimes jumps by half a screen
       if (this.locked || this.drag) { const k = 0.0021 * this.sens; this.rawLook.x -= mx * k; this.rawLook.y -= my * k; this.lookIdle = 0; this.idle = 0; } else if (this.cursorSteer) this.idle = 0; return;
     }
-    const f = this.fingers.get(e.pointerId); if (f) this.slide(f, e.clientX, e.clientY);
+    const f = this.fingers.get(e.pointerId); if (f) this.slide(f, e.clientX, e.clientY, when(e));
   }
   private up(e: PointerEvent, cancelled: boolean) {
     if (e.pointerType === 'mouse') { if (e.button === 2) this.keys.delete('Mouse2'); else { this.drag = false; this.lmb = -1; } return; }
-    const f = this.fingers.get(e.pointerId); if (f) this.lift(f, cancelled);
+    const f = this.fingers.get(e.pointerId); if (f) this.lift(f, cancelled, when(e));
   }
 
   // ------------------------------------------------------------------ touch
   private touch(e: PointerEvent) {
-    this.device = 'touch'; const x = e.clientX, y = e.clientY, t = now(); const f: Finger = { id: e.pointerId, x, y, sx: x, sy: y, t, role: 'look', far: 0, path: [t, x, y], zone: null, tx: 0, ty: 0 }; this.glide.set(0, 0);
+    this.device = 'touch'; const x = e.clientX, y = e.clientY, t = when(e); const f: Finger = { id: e.pointerId, x, y, sx: x, sy: y, t, role: 'look', far: 0, path: [t, x, y], zone: null, tx: 0, ty: 0 }; this.glide.set(0, 0);
     if (this.blocked) return; const old = this.fingers.get(f.id); if (old) this.drop(old); const others = [...this.fingers.values()].filter(q => q.role !== 'spent'); this.fingers.set(f.id, f);
     f.zone = this.zones.find(z => Math.hypot(z.x - x, z.y - y) < z.r) ?? null; if (f.zone) { f.zone.on = true; this.onTouch?.(f.zone.id, f.zone.x, f.zone.y); if (f.zone.id === 'sing') this.pulse = true; else this.jump = true; return; }
     // two fingers of one hand landing together are a gesture, not two thumbs
@@ -134,8 +136,8 @@ export class Input {
   }
   private startStick(f: Finger) { f.role = 'stick'; Object.assign(this.stick, { on: true, x: f.sx, y: f.sy, dx: 0, dy: 0, surge: 0 }); }
   private endStick(f: Finger) { if (f.role === 'stick') { this.stick.on = false; this.stick.dx = this.stick.dy = this.stick.surge = 0; } }
-  private slide(f: Finger, x: number, y: number) {
-    const dx = x - f.x, dy = y - f.y, t = now(); f.x = x; f.y = y; f.far = Math.max(f.far, Math.hypot(x - f.sx, y - f.sy)); f.path.push(t, x, y); while (f.path.length > 6 && t - f.path[0] > 90) f.path.splice(0, 3); this.idle = 0;
+  private slide(f: Finger, x: number, y: number, t: number) {
+    const dx = x - f.x, dy = y - f.y; f.x = x; f.y = y; f.far = Math.max(f.far, Math.hypot(x - f.sx, y - f.sy)); f.path.push(t, x, y); while (f.path.length > 6 && t - f.path[0] > 90) f.path.splice(0, 3); this.idle = 0;
     if (f.role === 'pair' && this.pair) {
       const two = [...this.fingers.values()].filter(q => q.role === 'pair'); if (two.length < 2) return; const d = Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y); const P = this.pair;
       if (P.mode === 'pinch') { this.zoom -= Math.log(Math.max(d, 20) / Math.max(P.d, 20)) * 1.1; P.d = d; return; }
@@ -146,8 +148,8 @@ export class Input {
     else if (f.role === 'look' && (!f.zone || f.far > 12)) { const v = Math.hypot(dx, dy) / Math.max(4, t - (f.path[f.path.length - 6] ?? t - 16)); const k = this.touchGain() * (0.78 + 0.5 * smooth(0.15, 1.6, v)); f.tx += dx * k; f.ty += dy * k * 0.85; this.rawLook.x -= dx * k; this.rawLook.y -= dy * k * 0.85; this.lookIdle = 0; }
   }
   private touchGain() { return 0.0052 * this.sens * (900 / Math.max(500, Math.min(innerWidth, innerHeight) * 1.6)); }
-  private lift(f: Finger, cancelled: boolean) {
-    const t = now(), age = t - f.t, p = f.path; const span = Math.max(12, p[p.length - 3] - p[0]), late = t - p[p.length - 3] > 60; const vx = late ? 0 : (f.x - p[1]) / span, vy = late ? 0 : (f.y - p[2]) / span, v = Math.hypot(vx, vy); const role = f.role, zone = f.zone; this.drop(f); if (cancelled || zone || this.blocked) return;
+  private lift(f: Finger, cancelled: boolean, t: number) {
+    const age = t - f.t, p = f.path; const span = Math.max(12, p[p.length - 3] - p[0]), late = t - p[p.length - 3] > 60; const vx = late ? 0 : (f.x - p[1]) / span, vy = late ? 0 : (f.y - p[2]) / span, v = Math.hypot(vx, vy); const role = f.role, zone = f.zone; this.drop(f); if (cancelled || zone || this.blocked) return;
     if (age < 230 && f.far < 13) { this.pulse = true; this.lastTap = t; this.tapX = f.x; this.tapY = f.y; this.onTouch?.('tap', f.x, f.y); return; }
     if ((role === 'look' || role === 'stick') && age < (role === 'look' ? 280 : 190) && v > 0.85 && f.far > 26) { this.trick = Math.abs(vx) > Math.abs(vy) ? { type: 'roll', dir: Math.sign(vx) } : { type: 'flip', dir: -Math.sign(vy) }; this.undo.set(f.tx * 0.85, f.ty * 0.85); this.onTouch?.('flick', f.x, f.y); return; } // the view returns what the flick has turned
     if (role === 'look' && v > 0.12) { const k = this.touchGain() * 1000 * 0.62; this.glide.set(-vx * k, -vy * k * 0.7).clampLength(0, 3.4); }
@@ -196,15 +198,15 @@ export class Input {
     // fingers arrive in uneven beats: a whisper of smoothing, too short to feel
     if (this.device === 'touch') { this.smoothLook.copy(this.rawLook).multiplyScalar(damp(dt, 0.012)); this.look.copy(this.smoothLook); this.rawLook.sub(this.smoothLook); } else { this.look.copy(this.rawLook); this.rawLook.set(0, 0); }
     if (this.invertY) this.look.y *= -1;
-    if (this.blocked) this.overlay(dt); if (!this.enabled || this.blocked) { this.move.set(0, 0); this.look.set(0, 0); this.surge = this.rise = 0; this.jump = this.pulse = false; this.trick = null; this.pitchTo = NaN; if (this.blocked) this.zoom = 0; }
+    if (this.blocked) this.overlay(dt); if (!this.blocked) this.keyDir = 0; if (!this.enabled || this.blocked) { this.move.set(0, 0); this.look.set(0, 0); this.surge = this.rise = 0; this.jump = this.pulse = false; this.trick = null; this.pitchTo = NaN; if (this.blocked) this.zoom = 0; }
   }
   private turnC = 0;
   /** arrows, d-pad and stick become steps with repeat */
   private overlay(dt: number) {
-    const N = this.nav, k = this.keys; let d = this.navDir; if (!d) { if (k.has('ArrowUp')) d = 1; else if (k.has('ArrowDown')) d = 2; else if (k.has('ArrowLeft')) d = 3; else if (k.has('ArrowRight')) d = 4; else if (Math.abs(N.ly) > 0.55) d = N.ly < 0 ? 1 : 2; else if (Math.abs(N.lx) > 0.55) d = N.lx < 0 ? 3 : 4; }
+    const N = this.nav, k = this.keys; let d = this.navDir || this.keyDir; this.keyDir = 0; if (!d) { if (k.has('ArrowUp')) d = 1; else if (k.has('ArrowDown')) d = 2; else if (k.has('ArrowLeft')) d = 3; else if (k.has('ArrowRight')) d = 4; else if (Math.abs(N.ly) > 0.55) d = N.ly < 0 ? 1 : 2; else if (Math.abs(N.lx) > 0.55) d = N.lx < 0 ? 3 : 4; }
     if (d !== this.lastDir) { this.lastDir = d; this.repeat = 0.36; } else if (d) { this.repeat -= dt; if (this.repeat > 0) return; this.repeat = 0.085; } if (!d) return; if (d < 3) N.y = d === 1 ? -1 : 1; else N.x = d === 3 ? -1 : 1;
   }
-  private lastDir = 0;
+  private lastDir = 0; private keyDir = 0;
   /** clear one-frame edges; whatever wanted to see the finished frame runs first */
   end() { if (this.post.length) { const p = this.post; this.post = []; for (const f of p) { try { f(); } catch (e) { console.error(e); } } } this.jump = this.pulse = this.photo = this.menu = this.any = false; this.trick = null; this.zoom = 0; }
 }

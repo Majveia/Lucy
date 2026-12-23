@@ -45,7 +45,11 @@ bool g_seen(vec3 g, float r){ vec4 c=projectionMatrix*(viewMatrix*vec4(g,1.0)); 
 /* total lean of a stem: habit, wind, the wake and the song. returns direction and angle */
 vec3 g_lean(vec3 g, vec2 habit, float flex, out float gust){ vec3 w=g_wind(g.xz); vec4 tr=g_trail(g.xz); vec4 so=g_song(g); gust=w.z; float sh=(1.0-uHush)*(0.25+w.z)*0.055; vec2 l=habit+w.xy*0.55*flex+tr.xy*1.25+so.xy*1.1+vec2(sin(uTime*(5.0+3.0*aR.w)+aR.w*40.0),cos(uTime*(4.4+3.0*aR.z)+aR.z*40.0))*sh*flex; l+=vec2(sin(uBeat.w*3.14159),0.0)*0.05*uGoldF.w; float m=length(l)+1e-4; return vec3(l/m,min(m+tr.z*1.0,1.45)); }
 vec3 g_stem(vec3 ln, float H, float t, out vec3 tan_){ float a=ln.z*0.38, b=ln.z*1.12; vec3 P1=H*0.55*vec3(ln.x*sin(a),cos(a),ln.y*sin(a)), P2=H*vec3(ln.x*sin(b),cos(b),ln.y*sin(b)); tan_=normalize(2.0*(1.0-t)*P1+2.0*t*(P2-P1)+vec3(0.0,1e-4,0.0)); return 2.0*(1.0-t)*t*P1+t*t*P2; }
-float g_height(vec2 p, vec4 s, vec3 v){ return s.w*smoothstep(0.10,2.6,g_root(p))*(0.46+0.78*v.y); }
+/* stems between the lens and the rider bow below the line to his board */
+float g_veil(vec3 g, float H){ vec3 r=uPlayer-uCam; float L=length(r.xz); if(L>17.0||L<0.5) return H; vec2 f=r.xz/L, q=g.xz-uCam.xz; float s=dot(q,f)/L; if(s>1.07||s*L<-0.8) return H; float lat=abs(q.x*f.y-q.y*f.x), wd=mix(0.42,1.25,clamp(s,0.0,1.0)); float k=smoothstep(wd+0.85,wd,lat)*smoothstep(1.07,0.98,s)*smoothstep(17.0,12.0,L); return mix(H,clamp(uCam.y+r.y*clamp(s,0.0,1.0)-0.12-g.y,0.04,H),k); }
+float g_height(vec2 p, vec4 s, vec3 v){ float h=s.w*smoothstep(0.06,1.9,g_root(p))*(0.46+0.78*v.y); float dh=distance(p,G_HEART);
+  /* around the hollow it grows in tussocks, knee high to shoulder high, and leaves the rim in tongues */
+  if(dh<118.0){ vec4 n=textureLod(tNoise2,p*0.031+0.17,0.0), m=textureLod(tNoise2,p*0.115+0.4,0.0); float c=clamp(0.10+1.95*smoothstep(0.43,0.64,n.r*0.45+m.r*0.55)+0.40*(m.b-0.5),0.07,1.95)*smoothstep(0.0,3.2,dh-27.4-16.0*max(n.g-0.34,0.0)); h*=mix(1.0,c,smoothstep(118.0,62.0,dh)); } return h; }
 `;
 
 export const PLANT = PLANT_ATTR + PLANT_BODY;

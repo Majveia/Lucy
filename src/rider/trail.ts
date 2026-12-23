@@ -3,53 +3,51 @@ import type { Ctx } from '../core/types';
 import { fxMaterial } from '../core/scene-kit';
 import { clamp, rng } from '../core/math';
 import { BACK_GLSL } from './back';
+import { CUT_GLSL } from './cape';
 import type { RiderUniforms } from './glsl';
 
+/** columns of the hem that leave a trail */
+export const HEMS = 9;
 /**
- * The wake: on black, silk threads of light torn from the two tips of the tail; by day only air that is still turning, with dust in it.
- * It opens within two metres, thins out towards the lens instead of running through it, and ends in sparks.
+ * The trail is the hem of the mantle, drawn out. Where the cloth ends its gold threads go on, at the same places, through the air he has crossed:
+ * as wide as the hem, tapering to nothing over three board lengths, along the true path of the flight.
  */
 export class Trail {
-  readonly mesh: THREE.Mesh; private N: number; private d: Float32Array; private tex: THREE.DataTexture; private head = 0; private count = 0; private acc = 0; private dist = 0; private last = new THREE.Vector3(); private u;
-  constructor(ctx: Ctx, R: RiderUniforms, spark: { value: THREE.Color }) {
-    const N = (this.N = ctx.quality.level >= 3 ? 176 : ctx.quality.level >= 1 ? 128 : 80); this.d = new Float32Array(N * 3 * 4); this.tex = new THREE.DataTexture(this.d, N, 3, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter;
-    /** uTr: head, samples, capacity, seconds it lives. uWk: length 0..1, seconds of the stub that always stays, distance of the rider from the lens */
-    this.u = { tTr: { value: this.tex }, uTr: { value: new THREE.Vector4(0, 0, N, 3.0) }, uWk: { value: new THREE.Vector4(1, 0.05, 6, 0) }, uSpark: spark };
-    const a: number[] = [], ix: number[] = []; for (let k = 0; k < 3; k++) { const C = k === 2 ? 1 : 2, o = a.length / 3; for (let i = 0; i < N; i++) for (let c = 0; c <= C; c++) a.push(i, (c / C) * 2 - 1, k); for (let i = 0; i < N - 1; i++) for (let c = 0; c < C; c++) { const p = o + i * (C + 1) + c, q = p + C + 1; ix.push(p, q, p + 1, p + 1, q, q + 1); } }
+  readonly mesh: THREE.Mesh; private N: number; private d: Float32Array; private tex: THREE.DataTexture; private head = 0; private count = 0; private dist = 0; private last = new THREE.Vector3(); private c = new THREE.Vector3(); private u;
+  constructor(ctx: Ctx, R: RiderUniforms) {
+    const N = (this.N = ctx.quality.level >= 3 ? 72 : ctx.quality.level >= 1 ? 56 : 40), S = ctx.quality.level >= 2 ? 3 : 2, C = (HEMS - 1) * S; this.d = new Float32Array(N * (HEMS + 1) * 4); this.tex = new THREE.DataTexture(this.d, N, HEMS + 1, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter;
+    /** uTr: head, samples, capacity. uWk: length in metres, how much of it is there at this speed, energy */
+    this.u = { tTr: { value: this.tex }, uTr: { value: new THREE.Vector4(0, 0, N, 0) }, uWk: { value: new THREE.Vector4(5.8, 0, 0, 0) } };
+    const a: number[] = [], ix: number[] = []; for (let i = 0; i < N; i++) for (let c = 0; c <= C; c++) a.push(i, c / C, 0); for (let i = 0; i < N - 1; i++) for (let c = 0; c < C; c++) { const p = i * (C + 1) + c, q = p + C + 1; ix.push(p, q, p + 1, p + 1, q, q + 1); }
     const g = new THREE.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const m = fxMaterial(ctx.U, { name: 'riderTrail', blend: 'premul', uniforms: { ...R, ...this.u } as any,
-      vertex: /* glsl */ `${BACK_GLSL} uniform highp sampler2D tTr; uniform vec4 uTr, uWk; varying vec4 vT; varying vec4 vS; varying vec4 vB; varying vec2 vG;
-        /* the ring wraps by hand: % of a negative number is undefined in GLSL and once drew two bars across the meadow */ ivec2 at(float i, int r){ int k=int(uTr.x+0.5)-int(i+0.5); if(k<0) k+=int(uTr.z+0.5); return ivec2(k,r); }
-        void smp(float i, out vec3 L, out vec3 R, out vec3 U, out float t, out float en, out float ds){ i=clamp(i,0.0,max(uTr.y-1.0,0.0)); vec4 a=texelFetch(tTr,at(i,0),0), b=texelFetch(tTr,at(i,1),0), c=texelFetch(tTr,at(i,2),0); L=a.xyz; t=a.w; R=b.xyz; en=b.w; U=c.xyz; ds=c.w; }
-        vec3 smoke(vec3 p, float a){ float k=pow(a,1.35); return (l_curl(p*0.021+vec3(0.0,-uTime*0.012,0.0))*1.25+l_curl(p*0.083)*0.42)*k*0.62+vec3(0.0,0.16*a,0.0); }
-        void main(){ if(uTr.y<2.5){ gl_Position=vec4(2.0,2.0,2.0,1.0); vT=vec4(0.0); vS=vec4(0.0); vB=vec4(0.0); vG=vec2(0.0); return; } float i=min(position.x,uTr.y-1.0);
-          vec3 L,R,U,L1,R1,U1,L2,R2,U2; float t,en,ds,q,d0; smp(0.0,L1,R1,U1,q,q,d0); smp(i,L,R,U,t,en,ds); smp(i-1.0,L1,R1,U1,q,q,q); smp(i+1.0,L2,R2,U2,q,q,q);
-          float age=max(uTime-t,0.0), T=max(uTr.w*0.5*uWk.x,uWk.y), life=age/T; float op=1.0-exp(-max(d0-ds,0.0)/1.05); int k=int(position.z+0.5); vec3 P, sp=R-L;
-          float cam=distance(k==0?L:R,uCam), near=smoothstep(0.56,0.92,cam/max(uWk.z,1.0)), fade=near*(1.0-smoothstep(0.30,1.0,life))*step(position.x,uTr.y-1.5); float px=2.0*uCamNF.z*cam/uRes.y, thin=1.0;
-          if(k<2){ float fk=float(k), bh=max(d0-ds,0.0); vec3 A1=mix(L1,R1,0.5), A2=mix(L2,R2,0.5); vec3 T3=A1-A2; T3/=max(length(T3),1e-4);
-            /* what the tips of a wing leave behind: two vortices, turning against each other, that part in a V and curl up */
-            vec3 X=sp/max(length(sp),1e-4), A=k==0?L:R; float sg=k==0?-1.0:1.0, th=sg*(bh*4.4-uTime*6.5)+fk*1.9; P=A+X*(sg*(0.46*(1.0-exp(-bh/2.2))*(1.0+0.6*en)+0.22*age))+(X*cos(th)+U*sin(th))*op*(0.030+0.035*bh/(1.0+bh)); P+=smoke(P+fk*17.0,age); vec3 v=uCam-P; vec3 s=cross(T3,v); s/=max(length(s),1e-4); float W=0.004+op*op*(0.170+0.06*en)+0.20*op*pow(age,0.7), W1=max(W,px*1.6); thin=px/W1; fade*=mix(1.0,0.55,op); P+=s*W1*position.y*step(0.004,fade); }
-          else { float f=fade>0.004?position.y*0.5+0.5:0.5; P=mix(L,R,f)+smoke(mix(L,R,f)+9.0,age)*0.8+sp*(f-0.5)*(0.25+1.7*en)*age; }
-          vT=vec4(age,op,en,t); vG=vec2(d0-ds,px); vS=vec4(position.y,float(k),fade,thin); vB=vec4(r_back(vec2(0.5,0.42),4.5),r_noon()); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.0); }`,
-      fragment: /* glsl */ `uniform vec3 uSpark; uniform vec3 uGoldE; uniform vec4 uRide; varying vec4 vT; varying vec4 vS; varying vec4 vB; varying vec2 vG;
-        void main(){ float a=vT.x, op=vT.y, en=vT.z, tb=vT.w, s=vS.x; if(vS.z<0.004) discard; float I=0.0, D=0.0, e2=1.0-s*s;
-          if(vS.y<1.5){ /* one fine thread leaves the tip, splits into three, each with its own path and its own breaks, and two that are hardly there */ for(int k=0;k<5;k++){ float f=float(k); float fl=l_n2(vec2(tb*0.55+f*0.37,0.21+f*0.17+vS.y*0.4),0.0).r, br=l_n2(vec2(vG.x*0.33-uTime*0.35+f*0.29,0.13+f*0.071+vS.y*0.5),0.0).r; float c=0.78*sin(f*2.09+0.5+vG.x*(0.9+0.45*f)-uTime*(2.3+0.9*f)+vS.y*3.0)+0.16*(fl*2.0-1.0); float w0=0.030+0.014*f, w=max(w0,vS.w*1.2); I+=exp(-l_sq((s-c)/w))*mix(1.0,smoothstep(0.38,0.60,br)*1.4,op)*w0/w*(k<3?1.0:0.45); } /* threads one can see are crisp; from afar they melt into a soft band whose edge is never drawn */ I*=e2*1.3*(1.0+2.8*smoothstep(0.0065,0.0150,vG.y))*mix(1.0,0.62,op); float n=l_n2(vec2(tb*0.9+vS.y*0.3,s*0.22+0.5),0.0).r, n2=l_n2(vec2(tb*2.7,s*0.6+vS.y*0.5),0.0).g; D=smoothstep(0.30,0.78,n*0.7+n2*0.4)*op*e2*e2; }
-          else { float n=l_n2(vec2(tb*0.8,s*0.22+0.4),0.0).g; I=0.11*smoothstep(0.35,0.80,n)*e2*op; D=0.55*smoothstep(0.32,0.80,n)*e2*op; }
-          I=1.0-exp(-1.1*I);
-          float pw=smoothstep(0.02,0.5,uRide.x)*(0.66+0.20*uBeat.x*exp(-a*3.0)), env=mix(1.0,0.50,op)*exp(-a*3.4)*vS.z; float gl=length(uGoldE); vec3 c=mix(mix(vec3(1.0,0.86,0.66)*gl*0.85,uGoldE,smoothstep(0.0,0.35,op)),uSpark*gl*0.8,smoothstep(0.25,1.2,op*0.55+a));
-          float al=saturate(D*vS.z*pw*exp(-a*2.2)*0.42)*vB.w; vec3 dust=vB.rgb*1.22+uSunCol*0.012; gl_FragColor=vec4(c*I*env*pw*0.52*(1.0-0.94*vB.w)+dust*al,al); }` });
+      vertex: /* glsl */ `${BACK_GLSL} uniform highp sampler2D tTr; uniform vec4 uTr, uWk; varying vec4 vT; varying vec2 vF;
+        /* the ring wraps by hand: % of a negative number is undefined in GLSL */
+        int slot(float i){ int k=int(uTr.x+0.5)-int(i+0.5); if(k<0) k+=int(uTr.z+0.5); return k; }
+        vec3 pt(int k, float u){ float x=u*${HEMS - 1}.0; int c=int(min(floor(x),${HEMS - 2}.0)); return mix(texelFetch(tTr,ivec2(k,c),0).xyz,texelFetch(tTr,ivec2(k,c+1),0).xyz,x-float(c)); }
+        void main(){ vT=vec4(0.0); vF=vec2(0.0); if(uTr.y<2.5||uWk.y<0.004){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; } float i=min(position.x,uTr.y-1.0), u=position.y; int k=slot(i); vec4 q=texelFetch(tTr,ivec2(k,${HEMS}),0), q0=texelFetch(tTr,ivec2(slot(0.0),${HEMS}),0); float beh=max(q0.y-q.y,0.0), l=beh/uWk.x, age=max(uTime-q.x,0.0);
+          vec3 P=pt(k,u), C=pt(k,0.5); P=mix(P,C,l>1.0?1.0:0.70*smoothstep(0.05,1.0,l)); float a=min(age,1.6); P+=(l_curl(C*0.055+vec3(u*0.35,-uTime*0.04,0.0))*0.42+l_curl(P*0.21+u)*0.12)*a+vec3(0.0,0.10*a,0.0);
+          float cam=distance(P,uCam); vT=vec4(u,l,min(age,9.0),uWk.y*smoothstep(0.7,2.6,cam)*step(position.x,uTr.y-1.5)); vF=vec2(r_noon(),beh); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.0); }`,
+      fragment: /* glsl */ `${CUT_GLSL} uniform vec3 uGoldE; uniform vec4 uRide; uniform vec4 uWk; varying vec4 vT; varying vec2 vF;
+        void main(){ float u=vT.x, l=vT.y, no=vF.x; if(l>=1.0||vT.w<0.004) discard; float w=max(fwidth(u),1e-6); vec4 hm=r_hem(u,1.0+vF.y*0.16,w);
+          /* every thread has its own length; the light runs down it, uneven, never a ruled line; between the threads a breath of silk */
+          float reach=0.34+0.66*hm.w, along=smoothstep(1.0,0.10,l/reach), run=l_n2(vec2(vF.y*0.13-uTime*0.35+hm.z*3.0,hm.w),0.0).r, b=0.45+1.1*smoothstep(0.35,0.72,run); float veil=smoothstep(0.42,0.78,l_n2(vec2(u*2.3+3.0,vF.y*0.045-uTime*0.06),0.0).r)*smoothstep(0.0,0.10,u)*smoothstep(1.0,0.90,u);
+          float a=(hm.x*along*0.74+veil*0.10*(1.0-l)*(1.0-l))*(1.0-l)*vT.w*(0.78+0.22*uWk.z); if(a<0.002) discard; vec3 col=uGoldE*mix(vec3(1.0,0.86,0.66),vec3(1.0,0.66,0.36),smoothstep(0.0,0.6,l))*b*mix(1.55,0.95,no)*(1.0+0.8*uRide.w+0.3*uBeat.x); gl_FragColor=vec4(col*a,a*mix(0.25,0.95,no)); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.name = 'riderTrail';
   }
   /** forget where he was: nothing may hang in the air after an arrival, not even in a picture taken with the clock standing still */
-  clear() { this.count = 0; this.acc = 1; this.u.uTr.value.y = 0; }
-  /** wake 0..1, speed, distance to the lens */
-  shape(wake: number, speed: number, lens: number) { const w = this.u.uWk.value; w.x = wake; w.y = 0.9 / Math.max(speed, 1.5); w.z = lens; }
-  update(dt: number, time: number, L: THREE.Vector3, R: THREE.Vector3, up: THREE.Vector3, energy: number) {
-    if (dt <= 0) return; const N = this.N; this.acc += dt; const step = this.last.distanceTo(L); if (this.count > 1 && step > 60) this.clear();
-    if (this.count === 0 || this.acc > 1 / 52) { if (this.count > 0) this.dist += this.last.distanceTo(L); this.head = (this.head + 1) % N; this.count = Math.min(N, this.count + 1); this.acc = 0; this.last.copy(L); if (this.count === 1) { this.put(time, L, R, up, energy); this.head = (this.head + 1) % N; this.count = 2; } }
-    this.put(time, L, R, up, energy); this.u.uTr.value.x = this.head; this.u.uTr.value.y = this.count; this.tex.needsUpdate = true;
+  clear() { this.count = 0; this.u.uTr.value.y = 0; }
+  /** wake 0..1, how much of the trail this speed allows, energy */
+  shape(wake: number, here: number, energy: number) { this.u.uWk.value.set(0.9 + 4.9 * wake, here, energy, 0); }
+  /** `hem` = HEMS world positions from one edge of the hem to the other */
+  update(dt: number, time: number, hem: Float32Array) {
+    if (dt <= 0) return; const N = this.N, m = (HEMS >> 1) * 3; this.c.set(hem[m], hem[m + 1], hem[m + 2]); const step = this.count ? this.last.distanceTo(this.c) : 0; if (this.count > 1 && step > 60) this.clear();
+    if (this.count === 0) { this.last.copy(this.c); this.head = (this.head + 1) % N; this.count = 1; this.put(time, hem, 0); this.head = (this.head + 1) % N; this.count = 2; }
+    else if (step > 0.11) { this.dist += step; this.last.copy(this.c); this.head = (this.head + 1) % N; this.count = Math.min(N, this.count + 1); }
+    if (this.dist > 5e4) { this.dist -= 5e4; for (let i = 0; i < N; i++) this.d[(HEMS * N + i) * 4 + 1] -= 5e4; }
+    this.put(time, hem, this.last.distanceTo(this.c)); this.u.uTr.value.x = this.head; this.u.uTr.value.y = this.count; this.tex.needsUpdate = true;
   }
-  private put(time: number, L: THREE.Vector3, R: THREE.Vector3, up: THREE.Vector3, e: number) { const d = this.d, N = this.N; let o = this.head * 4; d[o] = L.x; d[o + 1] = L.y; d[o + 2] = L.z; d[o + 3] = time; o += N * 4; d[o] = R.x; d[o + 1] = R.y; d[o + 2] = R.z; d[o + 3] = e; o += N * 4; d[o] = up.x; d[o + 1] = up.y; d[o + 2] = up.z; d[o + 3] = this.dist + this.last.distanceTo(L); }
+  private put(time: number, hem: Float32Array, more: number) { const d = this.d, N = this.N; for (let c = 0; c < HEMS; c++) { const o = (c * N + this.head) * 4; d[o] = hem[c * 3]; d[o + 1] = hem[c * 3 + 1]; d[o + 2] = hem[c * 3 + 2]; } const o = (HEMS * N + this.head) * 4; d[o] = time; d[o + 1] = this.dist + more; }
 }
 
 /** Fine sparks in a GPU ring buffer: the CPU only writes births. By day the same motes are dust in the sun. */
