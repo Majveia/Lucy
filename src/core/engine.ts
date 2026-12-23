@@ -95,6 +95,12 @@ export class Engine {
   /** flood the frame with a colour, resolve once nothing else is visible */
   private cover(color: THREE.ColorRepresentation, seconds: number) { this.pipeline.transition.uTransCol.value.set(color as any); this.transRate = 1 / seconds; this.transGoal = 1; return this.until(() => this.transV > 0.995); }
   private uncover(seconds: number) { this.transRate = 1 / seconds; this.transGoal = 0; }
+  /** the light between two worlds has a direction: it comes out of the point the rider flies to (offset from the middle of the screen) */
+  private aimV = new THREE.Vector3(); private aimQ = new THREE.Quaternion();
+  private aim(tv: THREE.Vector4, dt: number) {
+    const c = this.ctx.camera, v = this.aimV.copy(this.ctx.player.vel); let x = 0, y = 0; if (v.lengthSq() > 9) { v.normalize().applyQuaternion(this.aimQ.copy(c.quaternion).invert()); if (v.z < -0.3) { const f = 0.5 / Math.tan((c.fov * Math.PI) / 360); x = clamp((-v.x / v.z) * f / c.aspect, -0.22, 0.22); y = clamp((-v.y / v.z) * f, -0.22, 0.22); } }
+    const k = 1 - Math.exp(-dt / 0.14); tv.z += (x - tv.z) * k; tv.w += (y - tv.w) * k;
+  }
   /**
    * Fly to another world. The door opens into The Between, a tunnel of light the rider keeps surfing while the
    * next world is built, compiled and uploaded behind it; then the light at the end opens.
@@ -116,7 +122,7 @@ export class Engine {
   tick(dt: number, render = true) {
     const { ctx } = this, U = ctx.U, realm = ctx.realm; if (this.hit > 0) { this.hit -= dt; } const ts = this.hit > 0 ? 0.04 : ctx.timeScale; const g = dt * ts;
     ctx.time += g; U.uTime.value += g; U.uDt.value = g; ctx.input.begin(dt); ctx.story.update(dt);
-    const t = this.transGoal; this.transV += (t > this.transV ? 1 : -1) * Math.min(Math.abs(t - this.transV), dt * this.transRate); const tv = this.pipeline.transition.uTrans.value; tv.x = t > 0.5 ? smoother(0, 1, this.transV) : this.transV * this.transV * (3 - 2 * this.transV); tv.y = t; for (let i = this.waits.length - 1; i >= 0; i--) if (this.waits[i].f()) { const w = this.waits.splice(i, 1)[0]; w.r(); }
+    const t = this.transGoal; this.transV += (t > this.transV ? 1 : -1) * Math.min(Math.abs(t - this.transV), dt * this.transRate); const tv = this.pipeline.transition.uTrans.value; tv.x = t > 0.5 ? smoother(0, 1, this.transV) : this.transV * this.transV * (3 - 2 * this.transV); tv.y = t; if (this.transV > 0) this.aim(tv, dt); for (let i = this.waits.length - 1; i >= 0; i--) if (this.waits[i].f()) { const w = this.waits.splice(i, 1)[0]; w.r(); }
     if (realm) {
       ctx.rig.look(dt); ctx.player.update(g); ctx.rig.update(dt); U.uAwaken.value = realm.awaken; this.realmTime += g; realm.update(g, this.realmTime); ctx.rider.update(g); this.sparks.update(g); this.gates.update(g); this.fx.update(g); this.others.update(g);
     }

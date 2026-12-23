@@ -40,8 +40,8 @@ vec3 rcas(vec2 uv, float amt){ vec2 t=1.0/uOutRes; vec3 e=textureLod(tColor,uv,0
   float k=1.0/(1.0+max(l_max3(e),max(max(l_max3(b),l_max3(d)),max(l_max3(f),l_max3(h))))); e*=k;b*=k;d*=k;f*=k;h*=k; vec3 mn=min(min(min(b,d),f),h),mx=max(max(max(b,d),f),h); vec3 hitMin=mn/(4.0*mx+1e-5),hitMax=(1.0-mx)/(4.0*mn-4.0); vec3 lb=max(-hitMin,hitMax); float lobe=max(-0.1875,min(l_max3(lb),0.0))*amt; return max((lobe*(b+d+f+h)+e)/(4.0*lobe+1.0),0.0)/k; }
 vec3 srgb(vec3 c){ return mix(12.92*c,1.055*pow(max(c,1e-8),vec3(1.0/2.4))-0.055,step(0.0031308,c)); }
 void main(){ vec2 uv=vUv, q=uv-0.5; float asp=uOutRes.x/uOutRes.y; float r2=dot(q*vec2(asp,1.0),q*vec2(asp,1.0));
-  /* transition: x progress 0..1, y mode, z centre.x, w centre.y */
-  if(uTrans.x>0.0){ vec2 d=uv-0.5; float pull=uTrans.x*uTrans.x; uv=0.5+d*(1.0-pull*0.55*exp(-dot(d,d)*3.0)); }
+  /* transition: x progress 0..1, y mode (1 closing, 0 opening), zw the point the rider flies to, from the middle of the screen */
+  if(uTrans.x>0.0){ vec2 d=uv-0.5-uTrans.zw; float pull=uTrans.x*uTrans.x; uv=clamp(0.5+uTrans.zw+d*(1.0-pull*0.55*exp(-dot(d,d)*3.0)),0.0,1.0); }
   vec3 c=rcas(uv,uCS.z); float ca=uLens.z*r2; if(ca>0.002){ vec2 off=q*ca*0.0065; c.r=mix(c.r,textureLod(tColor,uv+off,0.0).r,0.9); c.b=mix(c.b,textureLod(tColor,uv-off,0.0).b,0.9); }
   vec3 bl=textureLod(tBloom,uv,0.0).rgb; c=mix(c,bl*uBloomTint,uBloomP.x);
   if(uBloomP.y>0.0){ vec3 h=textureLod(tHal,uv,0.0).rgb; float hl=l_luma(h); c+=vec3(1.0,0.28,0.08)*max(hl-0.6,0.0)*0.035*uBloomP.y/(1.0+0.12*hl); }
@@ -54,7 +54,10 @@ void main(){ vec2 uv=vUv, q=uv-0.5; float asp=uOutRes.x/uOutRes.y; float r2=dot(
   c=film(max(c,0.0));
   /* grain lives in the mids, never in black */
   float gl=l_luma(c); vec4 bn=l_blue(gl_FragCoord.xy,uFrame); float gr=(bn.x+bn.y-1.0); c+=gr*uLens.y*sqrt(clamp(gl,0.0,1.0))*(1.0-0.6*clamp(gl,0.0,1.0))*smoothstep(0.0,0.02,gl);
-  if(uTrans.x>0.0){ float w=smoothstep(0.55,1.0,uTrans.x); float core=exp(-r2*mix(18.0,0.6,w)); c=mix(c,uTransCol*1.15,clamp(w*w+core*uTrans.x*uTrans.x,0.0,1.0)); }
+  /* the light between two worlds: it breaks out of the point the rider flies to, streams past in long fibres and is deep at the edge of the eye; on the way out it tears open in that same point */
+  if(uTrans.x>0.0){ vec2 d=(vUv-0.5-uTrans.zw)*vec2(asp,1.0); float x=uTrans.x, fr=length(d), fa=atan(d.y,d.x)*0.1591549, run=log(fr+0.04)*0.16-uTime*0.21; float f1=textureLod(tNoise2,vec2(fa*3.0,run*0.62),2.5).g, f2=textureLod(tNoise2,vec2(fa*11.0+0.31,run*1.7+0.4),2.0).g, fib=clamp(f1*0.62+f2*0.48,0.0,1.0), e=fr*(1.25-0.85*fib);
+    float a=uTrans.y>0.5?max(smoothstep(0.0,0.42,x*1.6-e),smoothstep(0.78,1.0,x)):(1.0-smoothstep(0.0,0.46,(1.0-x)*1.75-e))*smoothstep(0.0,0.22,x);
+    /* gold in its heart, the colour of the world ahead round it, nearly night at the edge */ vec3 deep=uTransCol*(mix(1.75,0.26,smoothstep(0.0,0.92,fr))*(0.30+1.25*fib))+vec3(1.0,0.70,0.36)*l_max3(uTransCol)*(2.7*exp(-fr*fr*30.0)*(0.45+0.9*f1)+0.55*fib*fib*exp(-fr*4.2)); deep/=1.0+0.40*l_max3(deep); c=mix(c,deep,a); }
   c=mix(c,uFadeC.rgb,uFadeC.a);
   if(uLetter>0.0){ float bar=uLetter*0.5*max(0.0,1.0-asp/2.39); if(vUv.y<bar||vUv.y>1.0-bar) c=vec3(0.0); }
   if(uP3>0.5){ /* sRGB -> P3, then lean into the wider gamut for saturated colour */ vec3 p=vec3(dot(c,vec3(0.8225,0.1774,0.0)),dot(c,vec3(0.0332,0.9669,0.0)),dot(c,vec3(0.0171,0.0724,0.9108))); float mx=l_max3(c), mn=min(c.r,min(c.g,c.b)); float s=mx>0.0?(mx-mn)/mx:0.0; c=mix(p,c,s*s*0.55); }

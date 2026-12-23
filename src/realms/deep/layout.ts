@@ -23,6 +23,8 @@ export const EYE_AXES = (() => { const to = LOOK0.clone().sub(EYE).normalize(), 
 export const TORN = { r0: 3742, r1: 4520, a0: -0.16, a1: -1.0, a2: -1.52 };
 /** the great standing wave the rider wakes up on: centre x, z, height, spread across and along the first look */
 export const HILL = [R0 * Math.cos(TH0) - 40, R0 * Math.sin(TH0) + 100, 165, 640, 330];
+/** its lip: centre x, z, height, spread across and along, turn */
+export const LIP = [R0 * Math.cos(TH0) + 2, R0 * Math.sin(TH0) + 0.6, 26, 330, 31, 0.20];
 
 // ------------------------------------------------------------------ the ring as a landscape
 /** long swells: amplitude m, arms, radial wave number 1/m, phase */
@@ -44,7 +46,8 @@ function flat(x: number, z: number, o: H3): H3 {
   for (const [A, m, k, p] of SWELLS) { const f = m * a - k * q + p, c = Math.cos(f), s = Math.sin(f); h += A * c; dr += A * k * s; ds -= A * m * s; }
   for (const [r0, A, m, L, l0, l1] of TRAINS) { const u = r - r0; if (u <= 0 || u >= L) continue; const e0 = smooth(0, 0.12 * L, u), e1 = 1 - smooth(0.3 * L, L, u), c2 = (1 / l1 - 1 / l0) / L; const f = TAU * (u / l0 + 0.5 * c2 * u * u) - m * a; const E = A * e0 * e1, c = Math.cos(f), s = Math.sin(f); h += E * c; dr -= E * s * TAU * (1 / l0 + c2 * u); ds += E * s * m; }
   const hx = (x - HILL[0]) / HILL[3], hz = (z - HILL[1]) / HILL[4], g = HILL[2] * Math.exp(-hx * hx - hz * hz), gx = (-2 * g * hx) / HILL[3], gz = (-2 * g * hz) / HILL[4], er = 1 / Math.max(r, 1);
-  o.h = h + g; o.r = dr + (gx * x + gz * z) * er; o.s = ds * er + (-gx * z + gz * x) * er; return o;
+  const lc = Math.cos(LIP[5]), ls = Math.sin(LIP[5]), px = x - LIP[0], pz = z - LIP[1], la = (px * lc + pz * ls) / LIP[3], lb = (-px * ls + pz * lc) / LIP[4], lg = LIP[2] * Math.exp(-la * la - lb * lb), lx = -2 * lg * ((la * lc) / LIP[3] - (lb * ls) / LIP[4]), lz = -2 * lg * ((la * ls) / LIP[3] + (lb * lc) / LIP[4]); const Gx = gx + lx, Gz = gz + lz;
+  o.h = h + g + lg; o.r = dr + (Gx * x + Gz * z) * er; o.s = ds * er + (-Gx * z + Gz * x) * er; return o;
 }
 const f = (x: number) => { const s = String(+x.toFixed(6)); return /[.e]/.test(s) ? s : s + '.0'; };
 export const RING_GLSL = /* glsl */ `
@@ -55,7 +58,7 @@ ${SWELLS.map(([A, m, k, p]) => `  t=${f(m)}*a-(${f(k)})*q+${f(p)}; c=cos(t); s=s
   if(fine>0.0){ float u,E;
 ${TRAINS.map(([r0, A, m, L, l0, l1]) => { const c2 = (1 / l1 - 1 / l0) / L; return `  u=r-${f(r0)}; if(u>0.0&&u<${f(L)}){ E=${f(A)}*fine*smoothstep(0.0,${f(0.12 * L)},u)*(1.0-smoothstep(${f(0.3 * L)},${f(L)},u)); t=${f(TAU)}*(u*${f(1 / l0)}+u*u*${(0.5 * c2).toExponential(5)})-${f(m)}*a; c=cos(t); s=sin(t); h+=E*vec3(c,-s*${f(TAU)}*(${f(1 / l0)}+${c2.toExponential(5)}*u),s*${f(m)}); }`; }).join('\n')}
   }
-  h.z/=max(r,1.0); { vec2 q=(p-vec2(${f(HILL[0])},${f(HILL[1])}))/vec2(${f(HILL[3])},${f(HILL[4])}); float d=dot(q,q); if(d<14.0){ float g=${f(HILL[2])}*exp(-d); vec2 gr=-2.0*g*q/vec2(${f(HILL[3])},${f(HILL[4])}); vec2 e=p/max(r,1.0); h+=vec3(g,dot(gr,e),dot(gr,vec2(-e.y,e.x))); } } return h; }
+  h.z/=max(r,1.0); { vec2 q=(p-vec2(${f(HILL[0])},${f(HILL[1])}))/vec2(${f(HILL[3])},${f(HILL[4])}); float d=dot(q,q); if(d<14.0){ float g=${f(HILL[2])}*exp(-d); vec2 gr=-2.0*g*q/vec2(${f(HILL[3])},${f(HILL[4])}); vec2 e=p/max(r,1.0); h+=vec3(g,dot(gr,e),dot(gr,vec2(-e.y,e.x))); } vec2 w=p-vec2(${f(LIP[0])},${f(LIP[1])}); const vec2 cs=vec2(${f(Math.cos(LIP[5]))},${f(Math.sin(LIP[5]))}); vec2 l=vec2(dot(w,cs)/${f(LIP[3])},dot(w,vec2(-cs.y,cs.x))/${f(LIP[4])}); float k=dot(l,l); if(k<14.0){ float g=${f(LIP[2])}*exp(-k); vec2 gr=-2.0*g*(cs*l.x/${f(LIP[3])}+vec2(-cs.y,cs.x)*l.y/${f(LIP[4])}); vec2 e=p/max(r,1.0); h+=vec3(g,dot(gr,e),dot(gr,vec2(-e.y,e.x))); } } return h; }
 float ringS(float r, float th){ if(r<${f(TORN.r0)}||r>${f(TORN.r1)}||th<-2.0) return 0.0; float t=clamp((${f(TORN.a0)}-th)*${f(1 / (TORN.a0 - TORN.a1))},0.0,1.0); return t*t*(3.0-2.0*t); }
 float ringLeft(float r, float th){ if(r<=${f(TORN.r0)}||r>=${f(TORN.r1)}||th>-1.2) return 1.0; return max(smoothstep(${f(TORN.a2)},-1.2,th),1.0-smoothstep(-2.9,-2.3,th)); }
 vec3 ringH(vec2 p, float fine){ vec3 h=ringF(p,fine); float r=length(p); if(fine>0.0){ vec4 b=textureLod(tBank,vec2((r-RIN)/(ROUT-RIN),0.5),0.0); h.x+=b.x*fine; h.y+=b.y*fine; } float th=atan(p.y,p.x), S=ringS(r,th); if(S>0.0){ const vec3 n=vec3(${f(EYE_AXES.y.x)},${f(EYE_AXES.y.y)},${f(EYE_AXES.y.z)}), E=vec3(${f(EYE.x)},${f(EYE.y)},${f(EYE.z)}); float t=clamp((${f(TORN.a0)}-th)*${f(1 / (TORN.a0 - TORN.a1))},0.0,1.0), dS=-6.0*t*(1.0-t)*${f(1 / (TORN.a0 - TORN.a1))}; float hp=E.y-(n.x*(p.x-E.x)+n.z*(p.y-E.z))/n.y; vec2 e=p/r; float gr=-dot(n.xz,e)/n.y, gs=-dot(n.xz,vec2(-e.y,e.x))/n.y, d=hp-h.x; h=vec3(h.x+d*S,mix(h.y,gr,S),mix(h.z,gs,S)+d*dS/r); } return h; }
@@ -67,11 +70,11 @@ export const PROF_N = 4096, BANK_N = 2048;
 /** Separate ringlets with true gaps between them: inner and outer radius, optical depth, dust, reflectance, hue (0 warm .. 1 cold), bank (slope). The road is the one under the spawn. */
 export const RINGLETS: [number, number, number, number, number, number, number][] = [
   [2562, 2600, 0.5, 0.7, 0.45, 0.5, 0.03], [2612, 2654, 0.8, 0.5, 0.5, 0.45, -0.03], [2690, 2768, 1.0, 0.45, 0.55, 0.5, 0.05], [2782, 2806, 0.7, 0.8, 0.6, 0.6, 0.05], [2852, 2940, 1.5, 0.4, 0.7, 0.5, 0.06], [2976, 3058, 1.6, 0.5, 0.75, 0.45, 0.055],
-  [3098, 3302, 2.4, 0.45, 0.85, 0.6, 0.075], [3332, 3336, 0.9, 0.9, 0.9, 0.7, 0], [3374, 3506, 1.9, 0.45, 0.8, 0.5, 0.06], [3552, 3634, 1.7, 0.55, 0.8, 0.65, -0.04], [3668, 3673, 0.9, 0.9, 0.9, 0.6, 0], [3702, 3705, 0.7, 0.95, 0.9, 0.6, 0],
+  [3152, 3322, 2.4, 0.45, 0.85, 0.6, 0.075], [3092, 3118, 1.4, 0.6, 0.85, 0.6, 0.03], [3346, 3350, 0.9, 0.9, 0.9, 0.7, 0], [3374, 3506, 1.9, 0.45, 0.8, 0.5, 0.06], [3552, 3634, 1.7, 0.55, 0.8, 0.65, -0.04], [3668, 3673, 0.9, 0.9, 0.9, 0.6, 0], [3702, 3705, 0.7, 0.95, 0.9, 0.6, 0],
   [3746, 3816, 1.6, 0.5, 0.8, 0.55, 0.02], [3838, 3968, 2.2, 0.45, 0.85, 0.6, 0.02], [3996, 4030, 1.4, 0.7, 0.9, 0.7, 0.02], [4066, 4190, 2.2, 0.45, 0.85, 0.6, 0.02], [4222, 4244, 1.2, 0.8, 0.9, 0.7, 0], [4290, 4396, 2.0, 0.5, 0.85, 0.65, 0.02], [4420, 4512, 1.6, 0.55, 0.8, 0.7, 0.02],
   [4570, 4576, 0.9, 0.9, 0.9, 0.8, 0], [4622, 4760, 1.6, 0.4, 0.8, 0.75, 0.05], [4796, 4830, 1.1, 0.6, 0.8, 0.8, 0.03], [4884, 5048, 1.7, 0.4, 0.85, 0.85, -0.05], [5082, 5160, 1.2, 0.5, 0.8, 0.85, 0.04], [5322, 5328, 0.9, 0.9, 1, 0.9, 0], [5340, 5349, 1.0, 0.9, 1, 0.9, 0]];
 /** calm lanes of bright powder between the rubble: radius, half width. The first one runs under the spawn. */
-export const LANES: [number, number][] = [[R0, 24], [2896, 9], [3018, 8], [3440, 12], [3594, 8], [3902, 14], [4128, 13], [4344, 10], [4690, 13], [4966, 15]];
+export const LANES: [number, number][] = [[R0, 19], [2896, 9], [3018, 8], [3440, 12], [3594, 8], [3902, 14], [4128, 13], [4344, 10], [4690, 13], [4966, 15]];
 const fr = f; const N_ = PROF_N;
 /** rgba of the first: optical depth, share of fine dust (forward scattering), reflectance, hue; of the second: bank height, bank slope, kerb, corridor */
 export function ringProfile() {
@@ -115,7 +118,7 @@ uniform float uIgn;   /* ignite 0..1: life of the whole hub */
 float dFall(vec3 p){ vec3 v=uEye.xyz-p; return min(EYE_D2/dot(v,v),3.4); }
 vec3 dSunT(vec3 p){ vec3 v=uEye.xyz-p; float D2=dot(v,v); v/=sqrt(D2); float s=dot(p,v); vec3 q=p-v*s; float a=(length(q)-RP)/50.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(t,vec3(1.0),smoothstep(-90.0,90.0,s))*min(EYE_D2/D2,3.4); }
 /* the cold counterweight: blue that the giant's own air throws back at everything around it */
-vec3 dBlue(vec3 p, vec3 n){ float r=length(p); return vec3(0.0085,0.0205,0.0480)*(0.30+0.70*max(dot(n,-p/r)*0.5+0.5,0.0))*min(l_sq(3200.0/r),2.0)*uIgn; }
+vec3 dBlue(vec3 p, vec3 n){ float r=length(p); return vec3(0.0130,0.0370,0.0940)*(0.30+0.70*max(dot(n,-p/r)*0.5+0.5,0.0))*min(l_sq(3200.0/r),2.0)*uIgn; }
 /* what the giant's air leaves of the light of something far behind it */
 vec3 dAir(vec3 ro, vec3 rd){ float s=-dot(ro,rd); if(s<=0.0) return vec3(1.0); float b=length(ro+rd*s)-RP; return exp(-vec3(0.62,1.45,3.4)*exp(-clamp(b,-8.0,900.0)/36.0)-vec3(1.4)*exp(-clamp(b,-8.0,900.0)/13.0)); }
 /* bending of a direction seen from ro by the Eye's mass, first order */

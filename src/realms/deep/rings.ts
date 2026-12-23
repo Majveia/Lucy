@@ -14,8 +14,8 @@ const KEEP = `vec2(${LOOK0.x.toFixed(1)},${(LOOK0.z + 7).toFixed(1)})`;
  */
 // cell size m, radius of the disc in cells, high-poly radius in cells, smallest and largest piece as a share of the cell, chance
 export const LEVELS = [
-  { c: 0.6, n: 36, hi: 0, a: 0.035, b: 0.17, p: 0.95, th: 0.9 }, { c: 2.4, n: 34, hi: 6, a: 0.035, b: 0.17, p: 0.85, th: 0.7 }, { c: 9.6, n: 36, hi: 6, a: 0.030, b: 0.16, p: 0.55, th: 0.5 },
-  { c: 38.4, n: 36, hi: 5, a: 0.035, b: 0.18, p: 0.36, th: 0.35 }, { c: 153.6, n: 26, hi: 4, a: 0.03, b: 0.14, p: 0.24, th: 0.2 }, { c: 614.4, n: 16, hi: 2, a: 0.025, b: 0.075, p: 0.16, th: 0.1 },
+  { c: 0.6, n: 36, hi: 0, a: 0.035, b: 0.17, p: 0.95, th: 0.9 }, { c: 2.4, n: 30, hi: 5, a: 0.035, b: 0.17, p: 0.85, th: 0.7 }, { c: 9.6, n: 32, hi: 5, a: 0.030, b: 0.15, p: 0.75, th: 0.5 },
+  { c: 38.4, n: 34, hi: 4, a: 0.035, b: 0.17, p: 0.62, th: 0.35 }, { c: 153.6, n: 26, hi: 3, a: 0.03, b: 0.13, p: 0.50, th: 0.2 }, { c: 614.4, n: 16, hi: 2, a: 0.022, b: 0.068, p: 0.42, th: 0.1 },
 ];
 // ------------------------------------------------------------------ the integer hash of glsl.ts, on the CPU
 const u32 = (x: number) => x >>> 0; const flb = new Float32Array(1), ulb = new Uint32Array(flb.buffer); void flb; void ulb;
@@ -56,15 +56,15 @@ export class Rings {
     this.prof = ringProfile(); const half = new Uint16Array(PROF_N * 4); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(this.prof[i]); const t = new THREE.DataTexture(half, PROF_N, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
     const bk = bankData(), hb = new Uint16Array(bk.length); for (let i = 0; i < hb.length; i++) hb[i] = THREE.DataUtils.toHalfFloat(bk[i]); const tb = new THREE.DataTexture(hb, BANK_N, 1, THREE.RGBAFormat, THREE.HalfFloatType); tb.magFilter = THREE.LinearFilter; tb.minFilter = THREE.LinearMipmapLinearFilter; tb.generateMipmaps = true; tb.wrapS = tb.wrapT = THREE.ClampToEdgeWrapping; tb.needsUpdate = true; D.tBank = { value: tb };
     const rt = (n: number) => new THREE.WebGLRenderTarget(n, n, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }); const q = ctx.quality.level; this.rtA = rt(q >= 2 ? 1024 : 512); this.rtB = rt(q >= 2 ? 1024 : 512);
-    this.U = { tProf: { value: t }, tFieldA: { value: this.rtA.texture }, tFieldB: { value: this.rtB.texture }, uWinA: { value: new THREE.Vector4(0, 0, 560, 0) }, uWinB: { value: new THREE.Vector4(0, 0, 5200, 0) }, uProps: { value: PROPS.map(([r, a, s]) => new THREE.Vector4(r, a, s, 0)) } };
+    this.U = { tProf: { value: t }, tFieldA: { value: this.rtA.texture }, tFieldB: { value: this.rtB.texture }, uWinA: { value: new THREE.Vector4(0, 0, 560, 0) }, uWinB: { value: new THREE.Vector4(0, 0, 5200, 0) }, uWhA: { value: new THREE.Vector4(0, -1e5, 0, 1) }, uWhB: { value: new THREE.Vector4(0, -1e5, 0, 0) }, uProps: { value: PROPS.map(([r, a, s]) => new THREE.Vector4(r, a, s, 0)) } };
   }
   build(scene: THREE.Scene, fx: THREE.Scene) {
     const { ctx, D } = this, UU = ctx.U, q = ctx.quality.level; const all = { ...D, ...this.U, ...sunShadowUniforms(this.sun) };
     // ---------------------------------------------------------------- the sheet: a fan around the lens, drawn from far to near
     { const NR = [120, 150, 180, 200, 230][q], NA = [144, 176, 208, 240, 288][q]; const v = new Float32Array((NR + 1) * (NA + 1) * 3); let k = 0; for (let i = 0; i <= NR; i++) for (let j = 0; j <= NA; j++) { v[k++] = i === NR ? 0 : 0.7 * Math.exp((1 - i / NR) * Math.log(15500 / 0.7)); v[k++] = (j / NA) * TAU; v[k++] = 0; } const ix = new Uint32Array(NR * NA * 6); k = 0; for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; ix[k++] = a; ix[k++] = b; ix[k++] = a + 1; ix[k++] = a + 1; ix[k++] = b; ix[k++] = b + 1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(v, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1));
       const frag = DEEP_GLSL + RING_GLSL + FIELD_GLSL + SUN_SHADOW_GLSL + /* glsl */ `
-        varying vec3 vP; varying float vSw; uniform sampler2D tProf; uniform vec4 uProps[${PROPS.length}];
-        float glint(vec2 p, vec3 V, float cell){ vec2 q=p/cell, c=floor(q); vec3 h=l_hash32(c); vec2 f=q-c-0.2-0.6*h.xy; float d=dot(f,f); float a=fract(h.z+dot(V,h*2.0-1.0)*5.0+uTime*0.02); return exp(-d*46.0)*smoothstep(0.90,1.0,a)*step(h.y,0.7); }
+        varying vec3 vP; varying float vSw; uniform sampler2D tProf; uniform vec4 uWhA, uWhB, uProps[${PROPS.length}];
+        float glint(vec2 p, vec3 V, float cell){ vec2 q=p/cell, c=floor(q); vec3 h=l_hash32(c); vec2 f=q-c-0.2-0.6*h.xy; float d=dot(f,f); float a=fract(h.z+dot(V,h*2.0-1.0)*5.0+uTime*0.02); return exp(-d*70.0)*smoothstep(0.86,1.0,a)*(0.35+h.y); }
         void main(){
           vec2 p=vP.xz; float r=length(p), th=atan(p.y,p.x); vec2 dpx=dFdx(p), dpy=dFdy(p); vec2 dr=vec2(dot(p,dpx),dot(p,dpy))/max(r,1.0); float x=(r-RIN)/(ROUT-RIN); if(x<=0.0||x>=1.0) discard;
           vec3 V=uCam-vP; float dist=length(V); V/=max(dist,1e-3); float fr=length(dr), fs=max(length(fwidth(p)),1e-4); float S=ringS(r,th);
@@ -75,36 +75,42 @@ export class Rings {
           #endif
           vec3 hN=ringH(p,1.0-smoothstep(1.5,9.0,fr)); if(abs(vP.y-hN.x)>5.0+0.035*dist+30.0*step(700.0,dist)) discard;
           vec4 pf=textureGrad(tProf,vec2(x,0.5),vec2(dr.x/(ROUT-RIN),0.0),vec2(dr.y/(ROUT-RIN),0.0)); vec4 bk=textureGrad(tBank,vec2(x,0.5),vec2(dr.x/(ROUT-RIN),0.0),vec2(dr.y/(ROUT-RIN),0.0)); float tau=pf.r, dust=pf.g, alb=pf.b, hue=pf.a;
+          /* where a whale comes up through the ice it opens a pool with a bright rim */
+          float rim=0.0; { vec3 a=vP-uWhA.xyz, b=uWhB.xyz-uWhA.xyz; float t=clamp(dot(a,b)/max(dot(b,b),1.0),0.0,1.0); float d=length(a-b*t), R=uWhA.w*(1.15-0.9*l_sq(t-0.35)); if(d<R*3.0){ float n=l_n2(p*0.021,0.0).r-0.5; d+=n*R*0.55; tau*=smoothstep(R*0.92,R*1.12,d); rim=exp(-l_sq((d-R*1.12)/(R*0.10))); alb=mix(alb,1.0,rim*0.6); tau+=rim*1.2; } }
           /* what the Eye has taken is gone, and it goes in threads */
-          float tear=th+0.16*(sin(r*0.041)+sin(r*0.113+2.0)*0.6+sin(r*0.29)*0.3)*smoothstep(-0.9,-1.25,th); tau*=ringLeft(r,tear);
+          float tear=th+0.16*(sin(r*0.041)+sin(r*0.113+2.0)*0.6+sin(r*0.29)*0.3)*smoothstep(-0.9,-1.25,th); tau*=ringLeft(r,tear); if(S>0.0) tau*=mix(1.0,smoothstep(0.0,0.5,uIgn*1.9-(th-(${TORN.a2.toFixed(2)}))/${(TORN.a0 - TORN.a2).toFixed(2)}-0.02),min(S*6.0,1.0)); /* nothing flows before the Eye opens; then the stream is drawn from its far end */
           /* propellers: small moons that drag an S through the ice */
           for(int i=0;i<${PROPS.length};i++){ vec4 q=uProps[i]; float a=th-q.y; a-=L_TAU*floor(a/L_TAU+0.5); float s=a*q.x/(q.z*300.0), d=(r-q.x)/(q.z*22.0); if(abs(s)>2.6||abs(d)>5.0) continue; float sg=sign(s), e=exp(-abs(s)*1.4)*smoothstep(0.0,0.08,abs(s)); float c=d*sg-0.9-0.45*sqrt(abs(s)); float gap=exp(-c*c*2.2)*e, w=exp(-l_sq(c-1.35)*3.0)*e+0.6*exp(-l_sq(c+1.3)*4.0)*e; tau*=1.0-0.93*gap; tau+=w*0.9*step(0.02,pf.r); }
-          /* clumps: wakes of self gravity, sheared by the orbit. Every octave is filtered by the pixel that looks at it and the
-             radius it reads is bent by a slow noise in the plane, so no two terms can weave a cloth */
-          float u=th/L_TAU; vec2 du=vec2(p.x*dpx.y-p.y*dpx.x,p.x*dpy.y-p.y*dpy.x)/(r*r*L_TAU); vec4 wa=l_n2(p*0.00083,log2(fs*0.21)), wb=l_n2(p.yx*0.0047+0.31,log2(fs*1.2)); float rw=r+(wa.r-0.5)*46.0+(wb.g-0.5)*9.0; float ps=rw*0.0040;
-          float f1=1.0-smoothstep(3.5,11.0,fr), f2=1.0-smoothstep(0.9,2.9,fr), f3=1.0-smoothstep(0.20,0.65,fr); f1*=1.0-smoothstep(20.0,60.0,fs); f2*=1.0-smoothstep(7.0,22.0,fs); f3*=1.0-smoothstep(1.4,4.5,fs);
-          vec4 c1=f1>0.0?textureGrad(tNoise2,vec2(u*57.0+ps*0.5,rw/90.0),vec2(du.x*57.0,dr.x/90.0),vec2(du.y*57.0,dr.y/90.0)):vec4(0.5), c2=f2>0.0?textureGrad(tNoise2,vec2(u*331.0+ps*2.6,rw/23.0),vec2(du.x*331.0,dr.x/23.0),vec2(du.y*331.0,dr.y/23.0)):vec4(0.5), c3=f3>0.0?textureGrad(tNoise2,vec2(u*1601.0+ps*9.0,rw/5.1),vec2(du.x*1601.0,dr.x/5.1),vec2(du.y*1601.0,dr.y/5.1)):vec4(0.5);
-          float am=0.45+1.1*wa.b; float k1=(c1.r-0.5)*f1*am, k2=(c2.r-0.5)*f2*am, k3=(c3.r-0.5)*f3; float calm=bk.a; float cl=k1*1.1+k2*1.5+k3*1.2; tau*=max(1.0+1.5*cl*(1.0-0.6*calm),0.04); alb*=clamp(1.0+(1.0*(k2+k3)+0.45*k1)*(1.0-0.5*calm)+0.22*(wa.g-0.5),0.15,1.8);
+          /* Grooves. A ring is a record: from afar everything varies with the radius and nothing with the angle. The grooves are
+             read at the scale of the pixel that looks at them and handed from octave to octave; only within a few hundred metres
+             do the clumps appear, sheared by the orbit, then crust, then grains */
+          float u=th/L_TAU; vec2 du=vec2(p.x*dpx.y-p.y*dpx.x,p.x*dpy.y-p.y*dpy.x)/(r*r*L_TAU); vec4 wa=l_n2(p*0.00083,log2(fs*0.21));
+          float gl=log2(max(fr*11.0,0.05)), g0=floor(gl), gf=gl-g0; float pA=exp2(g0); vec4 ga=l_n2(vec2(u*2.0+g0*0.37,r/pA),0.0), gb=l_n2(vec2(u*2.0+(g0+1.0)*0.37,r/pA*0.5),0.0), gc=l_n2(vec2(u*2.0+(g0+3.0)*0.37,r/pA*0.125),0.0);
+          float stk=(mix(ga.r,gb.r,gf)-0.5)*1.1+(gc.g-0.5)*0.9; float fm=sqrt(max(min(length(dpx),length(dpy)),1e-5)*fs); float hl=log2(max(fm,0.0008)*14.0), h0=floor(hl), hf=hl-h0; vec4 ha=l_n2(p*exp2(-h0)+0.37*h0,0.0), hb=l_n2(p*exp2(-h0-1.0)+0.37*(h0+1.0),0.0); float dstg=mix(ha.r,hb.r,hf)-0.5, grn=stk*0.9+dstg*0.7;
+          float f2=(1.0-smoothstep(0.5,1.8,fr))*(1.0-smoothstep(3.0,10.0,fs)), f3=(1.0-smoothstep(0.20,0.65,fr))*(1.0-smoothstep(1.4,4.5,fs));
+          vec4 c1=wa, c2=f2>0.0?textureGrad(tNoise2,vec2(u*151.0+r*0.010,r/13.0),vec2(du.x*151.0,dr.x/13.0),vec2(du.y*151.0,dr.y/13.0)):vec4(0.5), c3=f3>0.0?textureGrad(tNoise2,vec2(u*900.0+r*0.036,r/3.7),vec2(du.x*900.0,dr.x/3.7),vec2(du.y*900.0,dr.y/3.7)):vec4(0.5);
+          float calm=bk.a, k1=0.0, k2=(c2.r-0.5)*f2, k3=(c3.r-0.5)*f3; tau*=max(1.0+1.2*(k2+k3)*(1.0-0.6*calm)+1.0*stk,0.05); alb*=clamp(1.0+(0.9*k2+1.3*k3)*(1.0-0.5*calm),0.15,1.8)*clamp(1.0+2.1*stk+0.9*dstg,0.10,2.6);
           vec4 fd=field(p); tau*=1.0-0.94*fd.y; if(tau<0.0015) discard;
-          vec3 N0=ringN(p,hN), N=N0; float near=1.0-smoothstep(14.0,110.0,dist);
+          vec2 er=p/r, es=vec2(-er.y,er.x); vec3 N0=ringN(p,hN), N=N0; float near=1.0-smoothstep(14.0,110.0,dist);
           /* combed powder: grooves that follow the orbit, finer on the calm lanes; ripples, crust and grain up to the lens */
-          float gr=sin(r*L_TAU/0.42+1.2*sin(u*L_TAU*900.0+k2*4.0))*(1.0-smoothstep(0.05,0.16,fr))*calm; float g2=sin(rw*L_TAU/3.1+2.0*k1+k2*5.0)*(1.0-smoothstep(0.35,1.2,fr));
-          vec2 er=p/r, es=vec2(-er.y,er.x); vec4 m1=l_n2(p*0.61,log2(fs*156.0)), m2=l_n2(p.yx*2.9+0.17,log2(fs*742.0)); float rid=(0.5-abs(c3.b-0.5)*2.0)*f3, crust=smoothstep(0.42,0.60,m1.b+0.35*(m2.r-0.5));
-          float nr=k3*0.62+rid*0.24+k2*0.30+gr*0.13+g2*0.075, na=(c3.g-0.5)*0.20*f3+(c2.g-0.5)*0.07*f2; vec2 mic=((m1.rg-0.5)*0.46+(m2.rg-0.5)*0.46)*near*(1.0-0.45*calm); N=normalize(N+vec3(er.x*nr+es.x*na+mic.x,0.0,er.y*nr+es.y*na+mic.y));
+          float gr=sin(r*L_TAU/0.42+1.2*sin(u*L_TAU*900.0+k2*4.0))*(1.0-smoothstep(0.05,0.16,fr))*calm; float g2=sin(r*L_TAU/3.1+k2*5.0)*(1.0-smoothstep(0.35,1.2,fr));
+          vec4 m1=l_n2(p*0.61,log2(fs*156.0)), m2=l_n2(p.yx*2.9+0.17,log2(fs*742.0)); float rid=(0.5-abs(c3.b-0.5)*2.0)*f3, crust=smoothstep(0.42,0.60,m1.b+0.35*(m2.r-0.5));
+          N=normalize(N+vec3(er.x,0.0,er.y)*(mix(ga.g,gb.g,gf)-0.5)*0.42+vec3(ha.g-0.5,0.0,ha.b-0.5)*0.24); float nr=k3*0.62+rid*0.24+k2*0.30+gr*0.13+g2*0.075, na=(c3.g-0.5)*0.20*f3+(c2.g-0.5)*0.07*f2; vec2 mic=((m1.rg-0.5)*0.46+(m2.rg-0.5)*0.46)*near*(1.0-0.45*calm); N=normalize(N+vec3(er.x*nr+es.x*na+mic.x,0.0,er.y*nr+es.y*na+mic.y));
           alb*=mix(1.0,(0.42+0.62*crust)*(0.55+0.90*m2.b),near);
           vec3 rd=-V, Ld=LDIR(vP); float side=dot(N0,V)>=0.0?1.0:-1.0; vec3 Nv=N*side; float mv=max(abs(dot(N0,V)),0.02), ms=dot(N,Ld); float m0=max(abs(ms),0.004); float same=smoothstep(-0.015,0.015,ms*side);
           m0=mix(m0,max(m0,0.02),0.8); float refl=m0/(m0+mv)*(1.0-exp(-tau*(1.0/mv+1.0/m0))); float df=m0-mv; float tra=abs(df)<0.004?tau/m0*exp(-tau/m0):m0/df*(exp(-tau/m0)-exp(-tau/mv));
           float c=dot(Ld,rd); float pd=mix(l_hg(c,0.30),l_hg(c,0.78),0.50)*12.566; float pr=0.62+0.55*l_sq(max(-c,0.0))+0.35*max(c,0.0); float ph=mix(pr,pd,clamp(dust*0.92,0.0,1.0));
-          float sh=vSw*(1.0-0.94*fd.x); if(dist<150.0) sh*=l_sunShadow(vP+N*0.15); vec3 sun=uSunCol*dSunT(vP)*sh*uIgn;
-          vec3 tint=mix(vec3(1.0,0.90,0.78),vec3(0.82,0.93,1.08),hue);
-          vec3 L=sun*tint*alb*(ph*0.24*max(mix(tra,refl,same),0.0)*(1.0+0.45*gr)+0.16*alb*max(ms*side,0.0)*(1.0-exp(-tau*2.0)));
-          /* the kerb of every ringlet is a wall of ice that stands in the light */ L+=sun*alb*bk.z*smoothstep(0.02,0.4,tau)*0.10*(0.4+1.4*c2.g);
+          float sh=vSw*(1.0-0.94*fd.x); if(dist<150.0) sh*=l_sunShadow(vP+N*0.15); /* the board floats: a soft contact ties the long shadow to its feet */ { vec2 a=uPlayer.xz, dv=-normalize(Ld.xz); float hv=max(uPlayer.y-vP.y,0.0); vec2 w=p-a; float t=clamp(dot(w,dv),0.0,max(hv,0.7)*length(Ld.xz)/max(Ld.y,0.1)); sh*=1.0-0.88*exp(-dot(w-dv*t,w-dv*t)/(0.16+0.05*hv))*exp(-hv*0.35); }
+          vec3 sun=uSunCol*dSunT(vP)*sh*uIgn;
+          vec3 tint=mix(vec3(1.0,0.80,0.56),vec3(0.60,0.80,1.22),smoothstep(0.30,0.85,hue+0.25*(wa.g-0.5)));
+          vec3 L=sun*tint*alb*(ph*0.105*max(mix(tra,refl,same),0.0)*(1.0+0.45*gr)+0.070*alb*max(ms*side,0.0)*(1.0-exp(-tau*2.0)));
+          /* the kerb of every ringlet is a wall of ice that stands in the light */ L+=sun*rim*0.10*(0.5+1.6*dstg+k2*2.0); L+=sun*alb*bk.z*smoothstep(0.02,0.4,tau)*0.11*(0.3+1.5*c2.g)*(1.0+1.6*grn);
           /* the cold counterweight, thrown back by the air of the giant */
-          float al=1.0-exp(-tau*2.6/mv); L+=al*alb*dBlue(vP,Nv)*(0.8+0.9*(m2.r-0.5)*near)*vec3(1.0,1.0,1.05);
+          float al=1.0-exp(-tau*2.6/mv); al=mix(al,1.0,near*smoothstep(0.04,0.30,tau)*(1.0-fd.y)); L+=al*(0.35+0.65*alb)*dBlue(vP,normalize(mix(Nv,N,0.6)))*(0.8+0.9*(m2.r-0.5)*near+0.8*grn)*0.85;
           /* crystals that catch the light for a moment, at every scale the eye can still resolve */
-          float gs=clamp(fs*3.0,0.028,6.0); float lv=log2(gs/0.028)*0.5, l0=floor(lv), lf=lv-l0; float g0=glint(p,V,0.045*pow(4.0,l0)), g1=glint(p,V,0.045*pow(4.0,l0+1.0)); float gg=mix(g0,g1,lf)*(1.0-smoothstep(500.0,2200.0,dist)); L+=sun*gg*al*(0.7+4.0*pow(max(c,0.0),4.0))*0.8;
+          float gs=clamp(fm*3.4,0.014,6.0); float lv=log2(gs/0.014)*0.5, l0=floor(lv), lf=lv-l0; float gA=glint(p,V,0.030*pow(4.0,l0)), gB=glint(p,V,0.030*pow(4.0,l0+1.0)); float gg=mix(gA,gB,lf)*(1.0-smoothstep(2200.0,6000.0,dist)); L+=sun*gg*al*(0.5+4.2*pow(max(c,0.0),4.0))*0.95;
           /* matter on its way into the disc begins to burn */
-          float heat=S*smoothstep(-0.55,-1.35,th); if(heat>0.0){ float w=0.35+1.5*smoothstep(0.35,0.75,c1.g*0.6+c2.r*0.4); L+=mix(vec3(1.0,0.24,0.04),vec3(1.0,0.62,0.28),heat)*heat*heat*w*al*(1.1+0.7*bk.z)*uIgn*1.5; }
+          float heat=S*smoothstep(-0.55,-1.35,th); if(heat>0.0){ float w=0.35+1.5*smoothstep(0.35,0.75,0.5+0.9*stk); L+=mix(vec3(1.0,0.24,0.04),vec3(1.0,0.62,0.28),heat)*heat*heat*w*al*(1.1+0.7*bk.z)*uIgn*1.5; }
           /* the furrow: walls of lit powder, sparks that cool */
           vec3 gold=mix(vec3(1.0,0.62,0.26),vec3(0.55,0.75,1.0),smoothstep(0.0,0.6,fd.w)); L+=gold*fd.z*(0.30+1.9*smoothstep(0.35,0.75,c3.g)*crust+6.0*gg)*uIgn;
           L+=al*alb*(l_riderGlow(vP,Nv)*0.55+vec3(0.55,0.72,1.0)*l_pulse(vP,90.0,7.0)*(0.25+1.3*smoothstep(0.4,0.8,c3.r+0.4*k2)));
@@ -118,35 +124,35 @@ export class Rings {
         const m2 = fxMaterial(UU, { name: 'deep.stream', blend: 'premul', defines: { STREAM: '' }, uniforms: all, vertex: DEEP_GLSL + RING_GLSL + `varying vec3 vP; varying float vSw; void main(){ float r=clamp(position.x,${(TORN.r0 + 0.5).toFixed(1)},${(TORN.r1 - 0.5).toFixed(1)}); vec2 p=r*vec2(cos(position.y),sin(position.y)); vec3 h=ringH(p,0.0); vP=vec3(p.x,h.x,p.y); ${shade} vSw=mix(vSw,1.0,ringS(r,position.y)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0); }`, fragment: frag }); m2.depthWrite = true; const o = new THREE.Mesh(g2, m2); o.frustumCulled = false; o.renderOrder = -49; o.name = 'stream'; fx.add(o); } }
 
     // ---------------------------------------------------------------- pieces
-    const dt = [7, 9, 11, 13, 16][q]; const lo = [chunk(11, 1, 7, 2, [1.1, 0.7, 1.35]), chunk(12, 2, 8, 3, [1.25, 0.72, 0.95])], hi = [chunk(21, dt, 9, 5, [1.0, 0.74, 1.35]), chunk(22, dt, 7, 7, [1.45, 0.62, 0.86]), chunk(29, dt, 10, 4, [0.8, 1.15, 0.95]), chunk(35, dt, 6, 8, [1.2, 0.85, 1.05])], mid = [chunk(41, 4, 8, 4, [1.0, 0.72, 1.4]), chunk(42, 4, 7, 5, [1.35, 0.66, 0.9]), chunk(43, 4, 9, 3, [0.85, 1.1, 0.9])];
+    const dt = [5, 6, 8, 10, 14][q]; const lo = [chunk(11, 1, 7, 2, [1.1, 0.7, 1.35]), chunk(12, 1, 8, 3, [1.25, 0.72, 0.95])], hi = [chunk(21, dt, 9, 5, [1.0, 0.74, 1.35]), chunk(22, dt, 7, 7, [1.45, 0.62, 0.86]), chunk(29, dt, 10, 4, [0.8, 1.15, 0.95]), chunk(35, dt, 6, 8, [1.2, 0.85, 1.05])], mid = [chunk(41, 3, 8, 4, [1.0, 0.72, 1.4]), chunk(42, 3, 7, 5, [1.35, 0.66, 0.9]), chunk(43, 3, 9, 3, [0.85, 1.1, 0.9])];
     const vert = DEEP_GLSL + RING_GLSL + PIECE_GLSL + FIELD_GLSL + /* glsl */ `
       attribute vec2 aO; varying vec3 vW, vN, vL; varying vec4 vI; varying vec3 vB;
       void main(){ vec3 h2; vec4 pf; vec2 id=uBase+aO; vec4 q=piece(id,h2,pf); float s=q.w; if(s<=0.0){ gl_Position=vec4(2.0,2.0,2.0,1.0); vW=vN=vL=vB=vec3(0.0); vI=vec4(0.0); return; }
         vec3 hh=ringH(q.xz,1.0); vec3 h3=r_h(vec3(id,uLv.z*7.0+6.0)); vec3 up=ringN(q.xz,hh); float fl=(h3.y*h3.y*h3.y); vec3 c=vec3(q.x,hh.x,q.z)+up*(s*(h2.y-0.62)*0.9+uLs.z*fl*(h3.z<0.5?-1.0:1.0)*step(uLv.z,2.5));
         /* the wake throws the small ones aside */
         float gl=0.0; if(uLv.z<2.5){ vec4 fd=field(q.xz); float e=1.2; vec2 gd=vec2(field(q.xz+vec2(e,0.0)).y-field(q.xz-vec2(e,0.0)).y,field(q.xz+vec2(0.0,e)).y-field(q.xz-vec2(0.0,e)).y); float k=fd.y; c.xz-=gd*1.5; c.y+=k*(0.4+2.2*h3.x)*(1.0-0.5*k); gl=max(k*0.8,fd.z); }
-        float d=distance(c,uCam); s*=1.0-smoothstep(0.66,0.98,d/(uLv.x*uLv.y)); 
+        float d=distance(c,uCam); s*=1.0-smoothstep(0.66,0.98,d/(uLv.x*uLv.y)); if(uLv.z<2.5) s=min(s,0.042*max(d-0.8,0.0)); 
         vec3 st=mix(vec3(0.72),vec3(1.28),h3.zxy); mat3 R=r_rot(vec3(h2.yz,h3.x),uTime*0.05*(h3.y-0.5)*4.0/(1.0+uLv.z)); vec3 lp=position*st; vec3 w=c+R*(lp*s); vN=R*normalize(normal/st); vL=lp; vW=w; vI=vec4(h2.x,s,pf.a,gl); vB=h3;
         gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); }`;
     const frag = DEEP_GLSL + FIELD_GLSL + SUN_SHADOW_GLSL + /* glsl */ `
       varying vec3 vW, vN, vL; varying vec4 vI; varying vec3 vB; uniform samplerCube tSkyC;
-      void main(){ vec3 V=normalize(uCam-vW), Ng=normalize(vN), N=Ng, Ld=LDIR(vW); if(dot(N,V)<0.0) N=normalize(N+V*(-dot(N,V)+0.02)); float dist=distance(uCam,vW), px=dist*0.0011; float s=max(vI.y,0.01); vec3 rd=-V;
+      void main(){ vec3 V=normalize(uCam-vW), Ng=normalize(cross(dFdx(vW),dFdy(vW))), Ld=LDIR(vW); if(dot(Ng,vN)<0.0) Ng=-Ng; vec3 N=normalize(mix(Ng,normalize(vN),0.12)); if(dot(N,V)<0.0) N=normalize(N+V*(-dot(N,V)+0.02)); float dist=distance(uCam,vW), px=dist*0.0011; float s=max(vI.y,0.01); vec3 rd=-V;
         /* broken ice: clean conchoidal faces, crushed white along the edges, dust in the hollows */
         float far=1.0-smoothstep(0.03,0.16,px/s); vec4 n1=l_n3(vL*0.31+vB), n2=l_n3(vL*1.15+vB.zxy); vec4 n3=vec4(0.5); if(s>0.10&&far>0.0) n3=l_n3(vL*s*0.9+vB*3.0); float shell=length(vL-(vB*2.6-1.3)); vec3 rip=normalize(vL-(vB*2.6-1.3)+1e-4)*sin(shell*34.0+n1.r*9.0)*smoothstep(0.52,0.75,n2.g);
         N=normalize(N+((n2.gba-0.5)*0.34+(n3.gba-0.5)*0.55*smoothstep(0.1,1.2,s)+rip*0.07)*far);
-        float edge=smoothstep(0.10,0.55,1.0-abs(dot(Ng,normalize(vL+1e-4)))); float frost=smoothstep(0.50,0.74,n2.r*0.52+n3.r*0.36+0.20*edge+0.10*N.y); float crack=(1.0-smoothstep(0.0,0.030+0.05*(1.0-far),abs(n1.r-0.5+0.10*(n2.r-0.5))))*far;
+        float edge=smoothstep(0.12,0.50,1.0-abs(dot(Ng,normalize(vN+1e-4))))+smoothstep(0.30,0.75,1.0-abs(dot(Ng,normalize(vL+1e-4))))*0.5; float frost=smoothstep(0.50,0.74,n2.r*0.52+n3.r*0.36+0.20*edge+0.10*N.y);
         float nv=max(dot(N,V),0.02), nl=dot(N,Ld), c=dot(rd,Ld); vec4 fd=field(vW.xz); float lift=smoothstep(0.0,1.0,(vL.y*0.5+0.5)); float sh=1.0-0.94*fd.x*(1.0-lift*0.6); if(dist<150.0) sh*=l_sunShadow(vW+N*(0.05+0.02*s)); vec3 sun=uSunCol*dSunT(vW)*sh*uIgn;
         vec3 tint=mix(vec3(1.0,0.92,0.82),vec3(0.80,0.92,1.06),clamp(vI.z+0.5*(vB.x-0.5),0.0,1.0)); vec3 alb=tint*mix(0.10,0.72,frost)*(0.65+0.45*vB.y); float rough=mix(0.13,0.60,frost);
-        /* light that has been inside: honey where the ice is thin, nothing where it is thick */
-        float thick=(0.10+0.90*nv*nv)*min(s*1.6,7.0); vec3 tr=exp(-thick*vec3(0.62,0.50,0.46)-vec3(0.0,0.05,0.10)); float fw=0.05+0.9*pow(max(c*0.5+0.5,0.0),6.0)+1.6*pow(max(c,0.0),12.0); vec3 sss=tr*(0.10+0.90*pow(1.0-nv,2.5))*fw*(1.0-0.6*frost)*clamp(0.6-nl*0.7,0.05,1.2);
+        /* light that has been inside: a facet shows the disc behind the stone, bent and dimmed, or it shows nothing */
+        float thick=(0.12+0.88*nv)*clamp(s*1.9,1.1,8.0); vec3 tr=exp(-thick*vec3(0.50,0.46,0.42)); vec3 T=refract(rd,N,0.763); float an=acos(clamp(dot(T,Ld),-1.0,1.0)); float see=0.75*exp(-l_sq((an-0.15)/0.10))+0.10*exp(-an*2.3); vec3 sss=tr*(see*(1.0-0.75*frost)+(0.012+0.30*pow(1.0-nv,3.0))*exp(-(1.0-c)*1.3)*(0.5+0.8*frost));
         vec3 H=normalize(V+Ld); float a2=l_sq(l_sq(rough)); float nh=max(dot(N,H),0.0); float D=a2/(3.1416*l_sq(nh*nh*(a2-1.0)+1.0)); float F=0.03+0.97*pow(1.0-max(dot(V,H),0.0),5.0); float sp=min(D*F*0.25/max(nv*0.5+0.5*max(nl,0.0),0.08),24.0)*max(nl,0.0);
-        vec3 L=sun*(alb*max(nl,0.0)*0.318*1.5+sss*0.62+sp+(crack*0.10+edge*frost*0.05)*tr*fw);
-        vec3 R=reflect(rd,N); float Fr=0.03+0.97*pow(1.0-nv,5.0); L+=textureLod(tSkyC,R,1.0+rough*6.0).rgb*Fr*1.4*uIgn; float dk=dot(R,Ld); L+=uSunCol*dFall(vW)*sh*Fr*0.10*exp(-l_sq((acos(clamp(dk,-1.0,1.0))-0.13)/0.11))*(1.0-rough)*uIgn;
+        vec3 L=sun*(alb*max(nl,0.0)*0.318*1.5+sss+sp);
+        vec3 R=reflect(rd,N); float Fr=0.03+0.97*pow(1.0-nv,5.0); L+=textureLod(tSkyC,R,1.0+rough*6.0).rgb*Fr*1.4*uIgn; float dk=dot(R,Ld); L+=uSunCol*dFall(vW)*sh*Fr*0.30*exp(-l_sq((acos(clamp(dk,-1.0,1.0))-0.13)/0.11))*(1.0-rough)*uIgn;
         /* the only other light there is: blue air of the giant, and what the lit road throws up */
-        vec3 amb=dBlue(vW,N)*(alb+0.10*tr*vec3(0.25,0.75,1.3))*1.6+alb*sun*vec3(0.95,1.0,1.05)*0.045*(0.5-0.5*N.y)+dBlue(vW,N)*Fr*1.5; L+=l_riderGlow(vW,N)*alb*0.8+vec3(0.5,0.7,1.0)*l_pulse(vW,90.0,7.0)*(0.20+1.6*crack+0.9*l_sq(1.0-nv)); L+=mix(vec3(1.0,0.62,0.26),vec3(0.55,0.75,1.0),smoothstep(0.0,0.6,fd.w))*vI.w*tr*0.35*uIgn;
+        vec3 amb=dBlue(vW,N)*(alb*1.3+0.16*vec3(0.25,0.75,1.3)*(0.4+0.6*nv))+alb*sun*vec3(0.95,1.0,1.05)*0.045*(0.5-0.5*N.y)+dBlue(vW,N)*Fr*1.5; L+=l_riderGlow(vW,N)*alb*0.8+vec3(0.5,0.7,1.0)*l_pulse(vW,90.0,7.0)*(0.20+0.9*l_sq(1.0-nv)); L+=mix(vec3(1.0,0.62,0.26),vec3(0.55,0.75,1.0),smoothstep(0.0,0.6,fd.w))*vI.w*tr*0.35*uIgn;
         lucyOut(L+amb,clamp(l_luma(amb)/max(l_luma(L+amb),1e-4),0.0,1.0),N,alb,rough,0.0); }`;
     for (let l = 0; l < LEVELS.length; l++) {
-      const L = LEVELS[l], n = Math.round(L.n * (q >= 3 ? 1 : q === 2 ? 0.86 : 0.7)); const near: number[] = [], far: number[] = []; const cells: [number, number, number][] = []; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const d = Math.hypot(i, j); if (d <= n) cells.push([d, i, j]); } cells.sort((a, b) => a[0] - b[0]); const nr: number[][] = [[], [], [], []], md: number[][] = [[], [], []]; cells.forEach(([d, i, j], k) => (d <= L.hi ? nr[(k * 7 + (k >> 3)) % 4] : d <= L.hi * 2.4 ? md[(k * 5 + (k >> 2)) % 3] : far).push(i, j)); void near;
+      const L = LEVELS[l], n = Math.round(L.n * (q >= 3 ? 1 : q === 2 ? 0.86 : 0.7)); const near: number[] = [], far: number[] = []; const cells: [number, number, number][] = []; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const d = Math.hypot(i, j); if (d <= n) cells.push([d, i, j]); } cells.sort((a, b) => a[0] - b[0]); const nr: number[][] = [[], [], [], []], md: number[][] = [[], [], []]; cells.forEach(([d, i, j], k) => (l && d <= L.hi ? nr[(k * 7 + (k >> 3)) % 4] : d <= (l ? L.hi * 2.4 : 11) ? md[(k * 5 + (k >> 2)) % 3] : far).push(i, j)); void near;
       const uni = { ...all, tSkyC: D.tSkyC, uLv: { value: new THREE.Vector4(L.c, n, l, L.p) }, uLs: { value: new THREE.Vector4(L.a, L.b, L.th, 0) }, uBase: { value: new THREE.Vector2() } }; const mat = gbufferMaterial(UU, { name: 'deep.ice', vertex: vert, fragment: frag, uniforms: uni });
       const add = (g0: THREE.BufferGeometry, o: number[]) => { if (!o.length) return; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', g0.attributes.position); g.setAttribute('normal', g0.attributes.normal); if (g0.index) g.setIndex(g0.index); g.setAttribute('aO', new THREE.InstancedBufferAttribute(new Float32Array(o), 2)); g.instanceCount = o.length / 2; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.name = 'ice' + l; m.renderOrder = 5 - l; m.userData.uni = uni; scene.add(m); this.pieces.push({ m, l }); };
       add(l === 0 ? lo[0] : lo[1], far); nr.forEach((o, k) => add(hi[k], o)); md.forEach((o, k) => add(mid[k], o));
@@ -162,7 +168,7 @@ export class Rings {
     // ---------------------------------------------------------------- glitter that hangs over the ice
     { const N = Math.round(5200 * ctx.quality.density), R = rng(5); const a = new Float32Array(N * 3), b = new Float32Array(N * 3); for (let i = 0; i < N; i++) { a[i * 3] = R(); a[i * 3 + 1] = R(); a[i * 3 + 2] = R(); b[i * 3] = R(); b[i * 3 + 1] = R(); b[i * 3 + 2] = R(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('aR', new THREE.BufferAttribute(b, 3));
       const m = fxMaterial(UU, { name: 'deep.glitter', uniforms: all, vertex: DEEP_GLSL + RING_GLSL + /* glsl */ `attribute vec3 aR; uniform sampler2D tProf; varying vec4 vC;
-        void main(){ const float B=88.0; vec2 q=(position.xy-uCam.xz/B-floor(position.xy-uCam.xz/B)-0.5)*B; vec2 p=uCam.xz+q; vec3 h=ringH(p,1.0); float r=length(p); float tau=textureLod(tProf,vec2((r-RIN)/(ROUT-RIN),0.5),2.0).r*ringLeft(r,atan(p.y,p.x)); float y=pow(position.z,3.0)*11.0-0.3; y+=sin(uTime*(0.2+0.3*aR.x)+aR.y*40.0)*0.25; vec3 w=vec3(p.x,h.x+y*(aR.z<0.2?-1.0:1.0),p.y);
+        void main(){ const float B=88.0; vec2 q=(position.xy-uCam.xz/B-floor(position.xy-uCam.xz/B)-0.5)*B; vec2 p=uCam.xz+q; vec3 h=ringH(p,1.0); float r=length(p); float tau=textureLod(tProf,vec2((r-RIN)/(ROUT-RIN),0.5),2.0).r*ringLeft(r,atan(p.y,p.x)); float y=pow(position.z,3.0)*2.6-0.2; y+=sin(uTime*(0.2+0.3*aR.x)+aR.y*40.0)*0.25; vec3 w=vec3(p.x,h.x+y*(aR.z<0.2?-1.0:1.0),p.y);
           vec3 d=w-uCam; float l=length(d); float px=uRes.y*projectionMatrix[1][1]*0.5; float s=mix(0.004,0.022,aR.x*aR.x)/max(l,0.3)*px; float e=min(s*s,9.0); float c=dot(d/max(l,1e-3),LDIR(w)); float tw=pow(0.5+0.5*sin(uTime*(1.0+5.0*aR.y)+aR.z*90.0),6.0); vec3 L=uSunCol*dSunT(w)*(0.10+2.6*pow(max(c*0.5+0.5,0.0),9.0))*(0.25+4.0*tw)*uIgn+l_riderGlow(w,vec3(0.0,1.0,0.0))*3.0+vec3(0.5,0.7,1.0)*l_pulse(w,90.0,7.0)*3.0; float k=smoothstep(0.02,0.5,tau)*(1.0-smoothstep(26.0,43.0,l))*smoothstep(0.5,1.6,l); vC=vec4(L*e*k*0.55,1.0); gl_PointSize=clamp(s*2.2,3.0,12.0); gl_Position=k*e<0.002?vec4(2.0,2.0,2.0,1.0):projectionMatrix*viewMatrix*vec4(w,1.0); }`, fragment: 'varying vec4 vC; void main(){ vec2 q=gl_PointCoord*2.0-1.0; float d=dot(q,q); gl_FragColor=vec4(vC.rgb*exp(-d*3.6)*(1.0-smoothstep(0.7,1.0,d)),0.0); }' }); this.dust = new THREE.Points(g, m); this.dust.frustumCulled = false; this.dust.renderOrder = 5; fx.add(this.dust); }
   }
   /** optical depth and dust share under a point */

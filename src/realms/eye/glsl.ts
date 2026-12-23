@@ -5,7 +5,7 @@ export const SHAFT_GLSL = /* glsl */ `
 vec3 eShafts(vec3 ro, vec3 rd, float D){ if(rd.z>-0.05) return vec3(0.0); vec3 sum=vec3(0.0); float i0=floor((EZN-ro.z)/ERIB)-1.0; for(int s=0;s<2;s++){ float sx=s==0?1.0:-1.0; /* a = z + 0.55*(wall-|x|) : along the nave; b = y + 0.95*(wall-|x|) : height at the window */ float da=rd.z-0.55*sx*rd.x, a0=ro.z+0.55*(EWALL-sx*ro.x); float db=rd.y-0.95*sx*rd.x, b0=ro.y+0.95*(EWALL-sx*ro.x); if(abs(db)<1e-4) db=1e-4; float t0=(20.0-b0)/db, t1=(60.0-b0)/db; float lo=max(min(t0,t1),0.0), hi=min(max(t0,t1),D); float tx=(sx*EWALL-ro.x)/(abs(rd.x)<1e-4?1e-4:rd.x), t2=(-sx*17.0-ro.x)/(abs(rd.x)<1e-4?1e-4:rd.x); lo=max(lo,min(tx,t2)); hi=min(hi,max(tx,t2)); if(hi<=lo) continue; for(int i=0;i<11;i++){ float id=i0+float(i); float zc=EZN-(id+0.5)*ERIB; float u0=(zc+10.5-a0)/da, u1=(zc-10.5-a0)/da; float a=max(lo,min(u0,u1)), b=min(hi,max(u0,u1)); if(b<=a) continue; float m=0.5*(a+b); vec3 p=ro+rd*m; float dw=(EWALL-sx*p.x); vec4 w=eLead(eBar(zc))+eWoven(eBar(zc))*eOne(id); float k=w.x+0.45*w.z+0.25*w.w; if(k<0.02) continue; float edge=min(b-a,14.0); sum+=eCol(w)*k*edge*exp(-dw*0.030-m*uAhead.w*1.15)*eLit(p.z); } } return sum; }
 `;
 /** half width between the piers, the wall behind them, the springing, the crown, the height the rider falls along */
-export const W = 22, WALL = 27, SPRING = 40, APEX = 76, AXIS = 13, CHAPEL = 0.82, REACH = 620;
+export const W = 22, WALL = 27, SPRING = 40, APEX = 76, AXIS = 13, CHAPEL = 0.82, REACH = 420;
 
 /** where we are, what colour leads, what the polished stone sees */
 export const EYE_GLSL = /* glsl */ `
@@ -21,6 +21,8 @@ uniform vec4 uAhead;    // light at the end: radiance rgb, w haze per metre
 uniform vec4 uPaneP[3]; // centre of the nearest light-drawings, w = how much of them is written
 uniform vec4 uNave;     // x master light, y front of the arriving light (z), z woven brightness, w kick
 uniform float uT;       // seconds since the fall began
+uniform vec4 uHeart;    // the light at the heart of the passage, the only key there is: xyz where it hangs, w its power
+uniform vec4 uHeartC;   // its colour, w how large it is (m)
 uniform vec4 uRide;     // x where she is (z), y how many bays ahead of her are awake, z light of the thread, w light of the people
 const vec3 GOLD=vec3(1.0,0.56,0.17), VIOLET=vec3(0.36,0.075,1.0), SAPPHIRE=vec3(0.018,0.25,1.0), EMERALD=vec3(0.16,0.82,0.14), AMBER=vec3(1.0,0.34,0.045);
 float eBar(float z){ return (EZN-z)/EBAR; }
@@ -36,13 +38,21 @@ float eIn(float z){ return smoothstep(${f(SQ[0])},${f(SQ[1])},EZN-z); }
 float eSq(float z){ return mix(1.0,${f(SQ[2])},eIn(z)); }
 vec3 eNarrow(vec3 p){ return vec3((p.xy-vec2(0.0,13.0))*eSq(p.z)+vec2(0.0,13.0),p.z); }
 vec3 eEye(vec3 p){ return vec3((uCam.xy-vec2(0.0,13.0))/eSq(p.z)+vec2(0.0,13.0),uCam.z); }
-/* a rib wakes when she is uRide.y bays before it: always on the beat, with a flare that settles. Behind her it dies */
-float eWake(float z){ float a=uRide.y-(uRide.x-z)/ERIB; if(a<=0.0) return 0.0; return smoothstep(0.0,0.30,a)*(1.0+0.75*exp(-a*2.4))*(1.0-smoothstep(0.6,3.2,(z-uRide.x)/ERIB)); }
+/* the light falls off gently: a chamber beside it is flooded, the one around her is only grazed */
+float eFall(float r2){ return 3400.0/(r2+3400.0); }
+/* the heart passes a rib and wakes who stands there; as it moves on they keep a quarter of it */
+float eWake(float z){ float a=uRide.y-(uRide.x-z)/ERIB; if(a<=-0.6) return 0.0; return smoothstep(-0.6,0.25,a)*(0.22+0.95*exp(-max(a-0.2,0.0)*0.95))*(1.0-smoothstep(0.6,3.2,(z-uRide.x)/ERIB)); }
 float eLive(float z){ float u=(EZN-z)/ERIB, i=floor(u), f=u-i; return mix(eWake(EZN-i*ERIB),eWake(EZN-(i+1.0)*ERIB),smoothstep(0.0,1.0,f)); }
-/* what is lit at all: the chambers around her. Further on there is only a breath of it */
-float eLit(float z){ return uNave.x*(0.010+0.990*eLive(z))*mix(1.0,0.07,eIn(z)); }
+/* what has a glow of its own keeps a quarter */
+float eLit(float z){ return uNave.x*(0.10+0.42*eLive(z))*mix(1.0,0.10,eIn(z)); }
+/* inside of a rib, for light that wants to get through: negative where it passes */
+float eOpen(vec2 q, vec4 w){ float x=abs(q.x), d=0.0; if(w.x>0.003) d+=w.x*(q.y<ESPR?x-18.9:length(vec2(x+18.45,q.y-ESPR))-38.2); if(w.y>0.003){ float sx=q.x>0.0?31.0:26.5; d+=w.y*(length(vec2(x/sx,(q.y-24.0)/(q.x>0.0?37.0:33.0)))-1.0)*28.0; } if(w.z>0.003) d+=w.z*(length(vec2(x/18.2,max(q.y-22.0,0.0)/54.0))-1.0)*17.0; if(w.w>0.003) d+=w.w*(length(q-vec2(0.0,28.0))-30.6); return d; }
+/* does the heart see this place? Three ribs ahead of it can stand in the way; near a rib the edge is sharp, further back it softens. own: how far a rib must not shade itself */
+float eShadow(vec3 p, float own){ float dz=p.z-uHeart.z; if(dz<2.0) return 1.0; float b=eBar(p.z), wv=eWoven(b); vec4 lw=eLead(b); float i0=floor((EZN-p.z)/ERIB+own)+1.0, sh=1.0; for(int k=0;k<3;k++){ float id=i0+float(k), zr=EZN-id*ERIB; float t=(p.z-zr)/dz; if(t>=0.96) break; float pen=0.30+uHeartC.w*t/(1.0-t); float d=eOpen(mix(p.xy,uHeart.xy,t),lw+wv*eOne(id)); sh*=smoothstep(pen,-pen,d+pen*0.25); } return mix(sh,1.0,eIn(p.z)); }
+/* light that has come through water, a leaf, a pane: strongest when we look towards the heart */
+float eThrough(vec3 p){ vec3 d=uHeart.xyz-p; float r2=dot(d,d); vec3 rd=normalize(p-eEye(p)); float c=max(dot(rd,d*inversesqrt(r2+1e-3)),0.0); return uHeart.w*eFall(r2)*(0.42+2.6*c*c*c*c*c)*mix(1.0,0.25,eIn(p.z)); }
 /* at the end of what is drawn there is nothing but dark */
-float eDeep(float z){ return smoothstep(EREACH*0.84,EREACH*0.42,uCam.z-z); }
+float eDeep(float z){ return smoothstep(EREACH*0.96,EREACH*0.70,uCam.z-z)*mix(1.0,smoothstep(150.0,20.0,uHeart.z-z),step(z,uHeart.z)*(1.0-eIn(z))); }
 /* which beat bay, and the window in it: soft lancet on the wall, for reflections and bounce */
 float eWin(float z, float y, float s){ float zc=abs(fract((EZN-z)/ERIB)-0.5); return smoothstep(0.30+s,0.30-s,zc)*smoothstep(14.0-24.0*s,20.0+24.0*s,y)*smoothstep(66.0+30.0*s,54.0-30.0*s,y+zc*44.0); }
 `;
@@ -52,24 +62,23 @@ vec3 eE1=vec3(0.0), eD1=vec3(0.0); vec4 eE2=vec4(0.0); /* light of the people (s
 /* what shines through or from within answers to who is near: 1 beside one of them, almost nothing where nobody is */
 float eNear(){ return 0.07+clamp(l_max3(eE1)*0.62+eE2.w*0.55,0.0,1.5); }
 float eRake=1.0; /* how open this surface is to the light at the far end: walls and vaults stand behind the ribs */
-vec3 eEnv(vec3 p, vec3 r, float rough){
-  float s=max(-r.z,0.0), e=mix(900.0,14.0,sqrt(clamp(rough,0.0,1.0))); vec3 c=uAhead.rgb*(pow(s,e)*mix(5.0,0.8,sqrt(rough))+pow(s,10.0)*0.03);
-  float sx=r.x>=0.0?1.0:-1.0; float t=(sx*EWALL-p.x)/(sx*max(abs(r.x),0.02)); vec3 h=p+r*t; float soft=0.05+rough*0.45; if(h.y>0.0&&h.y<EAPX&&t<900.0){ float id=floor((EZN-h.z)/ERIB); c+=eSong(eBar(h.z),id)*eWin(h.z,h.y,soft)*0.22*exp(-t/130.0); }
-  for(int i=0;i<3;i++){ vec3 q=uPaneP[i].xyz; float a=uPaneP[i].w; if(a<=0.001) continue; float tp=(q.z-p.z)/(r.z<0.0?min(r.z,-1e-3):max(r.z,1e-3)); if(tp<=0.0) continue; vec2 d=abs((p+r*tp).xy-q.xy)-vec2(9.0,20.0); float k=length(max(d,0.0)); c+=GOLD*a*0.75*exp(-k*k/(24.0+rough*900.0)); }
-  return c*eLit(p.z+r.z*min(t,300.0)); }
-/* radiance of a surface. alb: base colour, metal 0/1, ao: baked openness. amb = indirect share for the engine's occlusion */
+float eSelf=0.0; /* ribs: 0.10, so that they do not shade themselves */
+vec3 eEnv(vec3 p, vec3 r, float rough, float I){ vec3 d=normalize(uHeart.xyz-p); float s=max(dot(r,d),0.0), e=mix(700.0,9.0,sqrt(clamp(rough,0.0,1.0))); vec3 c=uHeartC.rgb*I*(pow(s,e)*mix(7.0,0.9,sqrt(rough))+pow(s,6.0)*0.14); vec3 sg=eSong(eBar(p.z+r.z*60.0),floor((EZN-p.z)/ERIB)); c+=sg*I*(0.10*pow(s,2.0)+0.018);
+  for(int i=0;i<3;i++){ vec3 q=uPaneP[i].xyz; float a=uPaneP[i].w; if(a<=0.001) continue; float tp=(q.z-p.z)/(r.z<0.0?min(r.z,-1e-3):max(r.z,1e-3)); if(tp<=0.0) continue; vec2 dd=abs((p+r*tp).xy-q.xy)-vec2(9.0,20.0); float k=length(max(dd,0.0)); c+=GOLD*a*0.30*exp(-k*k/(24.0+rough*900.0)); }
+  return c; }
+/* radiance of a surface: the heart, what the air of the chamber gives back of it, and next to nothing else. alb: base colour, metal 0/1, ao: baked openness. amb = indirect share for the engine's occlusion */
 vec3 eShade(vec3 p, vec3 n, vec3 v, vec3 alb, float rough, float metal, float ao, out float amb){
-  float b=eBar(p.z), nv=max(dot(n,v),1e-3); float lit=eLit(p.z); vec3 f0=mix(vec3(0.045),alb,metal), dif=alb*(1.0-metal);
-  /* the windows of this bay, left and right, falling off with the distance to the wall */
-  float hy=smoothstep(-10.0,34.0,p.y)*smoothstep(100.0,50.0,p.y); float dl=(p.x+EWALL), dr=(EWALL-p.x); float id=floor((EZN-p.z)/ERIB); vec3 sg=eSong(b,id);
-  vec3 win=sg*(max(0.12+0.88*-n.x,0.0)/(1.0+dl*dl*0.0007)+max(0.12+0.88*n.x,0.0)/(1.0+dr*dr*0.0007)); win+=sg*0.55*max(-n.y,0.0)*smoothstep(10.0,46.0,p.y); vec3 wd=dif*win*0.13*max(hy,0.35*smoothstep(30.0,60.0,p.y))*ao*lit;
-  vec3 ind=l_envBRDF(f0,rough,nv)*eEnv(p,reflect(-v,n),rough)*ao; vec3 c=wd+ind; { float dl2=length(eD1); vec3 l=eD1/max(dl2,1e-3); float wrap=mix(0.42,max(dot(n,l)*0.90+0.10,0.0),dl2); vec3 k=dif*eE1*wrap*0.85+l_brdf(n,v,l,vec3(0.0),max(rough,0.20),metal)*0.0; vec3 h=normalize(l+v); float nh=max(dot(n,h),0.0), a2=max(rough,0.16); a2*=a2; a2*=a2; float D=a2/(L_PI*l_sq(nh*nh*(a2-1.0)+1.0)); vec3 fr=f0+(1.0-f0)*pow(1.0-max(dot(v,h),0.0),5.0); k+=eE1*fr*min(D,9.0)*0.25*max(dot(n,l),0.0)*dl2; vec3 t=eE2.xyz; float nt=max(dot(n,t)*0.86+0.14,0.0); vec3 ht=normalize(t+v); float nh2=max(dot(n,ht),0.0); float a3=max(rough,0.24); a3*=a3; a3*=a3; float D2=a3/(L_PI*l_sq(nh2*nh2*(a3-1.0)+1.0)); vec3 ft=f0+(1.0-f0)*pow(1.0-max(dot(v,ht),0.0),5.0); k+=vec3(1.0,0.60,0.24)*eE2.w*(dif*nt+ft*min(D2,7.0)*0.25*max(dot(n,t),0.0)); c+=k*ao*uNave.x*mix(1.0,0.35,eIn(p.z)); wd+=k*ao*0.35; }
-  /* the light ahead rakes along everything */
-  vec3 L=normalize(vec3(-p.x*0.0016,(15.0-p.y)*0.0016,-1.0)); { vec3 k=l_brdf(n,v,L,alb,max(rough,0.16),metal)*uAhead.rgb*0.9*eRake*uNave.x*mix(0.16,0.5,eIn(p.z))*mix(0.35,1.0,ao); c+=k/(1.0+l_max3(k)*0.30); }
-  for(int i=0;i<3;i++){ float a=uPaneP[i].w; if(a<=0.001) continue; vec3 d=uPaneP[i].xyz-p; float r2=dot(d,d); vec3 l=d/sqrt(r2+1e-3); float back=smoothstep(-2.0,10.0,p.z-uPaneP[i].z); c+=l_brdf(n,v,l,alb,max(rough,0.22),metal)*GOLD*a*back*ao*820.0/(r2+620.0)*lit; }
+  float b=eBar(p.z), nv=max(dot(n,v),1e-3); vec3 f0=mix(vec3(0.045),alb,metal), dif=alb*(1.0-metal); vec3 sg=eSong(b,floor((EZN-p.z)/ERIB));
+  vec3 d=uHeart.xyz-p; float r2=dot(d,d); vec3 l=d*inversesqrt(r2+1e-3); float I=uHeart.w*eFall(r2)*uNave.x*mix(1.0,0.45,eIn(p.z)); float sh=eShadow(p,eSelf); float nl=dot(n,l);
+  vec3 key=l_brdf(n,v,l,alb,max(rough,0.15),metal)*uHeartC.rgb*I*7.5*sh*mix(0.45,1.0,ao); key/=1.0+l_max3(key)*0.10;
+  /* the air: it takes on the colour of the song and lays it on whatever is turned towards the light */
+  vec3 air=dif*mix(sg*1.6,uHeartC.rgb,0.22)*I*(0.16+0.84*max(nl*0.5+0.5,0.0))*(0.22+0.78*sh)*0.55*ao; vec3 env=l_envBRDF(f0,rough,nv)*eEnv(p,reflect(-v,n),rough,I)*ao*(0.25+0.75*sh); vec3 c=key+air+env;
+  /* the people keep a little light of their own, the thread too */
+  { float dl2=length(eD1); vec3 q=eD1/max(dl2,1e-3); float wrap=mix(0.42,max(dot(n,q)*0.90+0.10,0.0),dl2); vec3 t=eE2.xyz; vec3 k=dif*eE1*wrap*0.30+vec3(1.0,0.60,0.24)*eE2.w*0.42*(dif*max(dot(n,t)*0.86+0.14,0.0)+f0*0.3*pow(max(dot(n,normalize(t+v)),0.0),24.0)); c+=k*ao*uNave.x; }
+  for(int i=0;i<3;i++){ float a=uPaneP[i].w; if(a<=0.001) continue; vec3 q=uPaneP[i].xyz-p; float q2=dot(q,q); vec3 m=q/sqrt(q2+1e-3); float back=smoothstep(-2.0,10.0,p.z-uPaneP[i].z); c+=l_brdf(n,v,m,alb,max(rough,0.22),metal)*GOLD*a*back*ao*330.0/(q2+420.0)*uNave.x; }
   /* the rider's own small light, sheen included */
-  vec3 g=l_riderGlow(p,n); c+=g*(dif+f0*0.35)/L_PI; c+=(dif*0.6+f0*0.5)*sg*l_pulse(p,90.0,2.2)*2.0;
-  amb=clamp(l_luma(ind+wd)/max(l_luma(c),1e-4),0.0,1.0); return max(c,0.0)*eDeep(p.z); }
+  vec3 rg=l_riderGlow(p,n); c+=rg*(dif+f0*0.35)/L_PI*0.6; c+=(dif*0.6+f0*0.5)*sg*l_pulse(p,90.0,2.2)*1.4;
+  amb=clamp(l_luma(air+env)/max(l_luma(c),1e-4),0.0,1.0); return max(c,0.0)*eDeep(p.z); }
 `;
 
 /** the skeleton everything hangs on: one cross-section per song, blended by weights w = (nave, sea, garden, dunes) */

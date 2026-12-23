@@ -54,7 +54,7 @@ export function finish(mat: THREE.Material, o: { lights?: string; vel?: string; 
   const before = mat.onBeforeCompile, k0 = mat.customProgramCacheKey;
   mat.onBeforeCompile = function (s: any, r: any) {
     before.call(mat, s, r);
-    const soft = (THREE.ShaderChunk as any).lights_pars_begin.replace('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', '( lightDistance * lightDistance + 0.25 ) / pow2( lightDistance * lightDistance + 1.9 )');
+    const soft = (THREE.ShaderChunk as any).lights_pars_begin.replace('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', 'mix( 0.5, 1.0, smoothstep( 1.5, 4.0, lightDistance ) ) * ( lightDistance * lightDistance + 0.25 ) / pow2( lightDistance * lightDistance + 1.9 )');
     s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', soft);
     if (o.lights) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${o.lights}`);
     if (o.vel) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${o.vel}`);

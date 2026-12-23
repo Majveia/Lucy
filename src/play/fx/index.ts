@@ -30,11 +30,13 @@ export class Fx {
   private vel = { value: V() }; private fw = { value: V() }; private up = { value: V().set(0, 1, 0) };
   private landP = Array.from({ length: BURST }, () => new THREE.Vector4(0, 0, 0, -100)); private landN = Array.from({ length: BURST }, () => new THREE.Vector4(0, 1, 0, 0)); private landV = Array.from({ length: BURST }, () => new THREE.Vector4()); private landI = 0; private landC = Array.from({ length: BURST }, () => V());
   private rite: { at: number; id: RealmId } | null = null; private flow = 0; private s = 0;
-  constructor(private ctx: Ctx) { shareSong(ctx.U); }
+  /** 0..1, set by a realm through `ctx.fx.quiet`: 1 = the air stays empty (no speed lines, no vapour, no wind), for stillness and for black. Every world begins with 0. */
+  quiet = 0;
+  constructor(private ctx: Ctx) { shareSong(ctx.U); (ctx as any).fx = this; }
   private get now() { return this.ctx.U.uTime.value; }
 
   attach(r: Realm) {
-    this.detach(); this.realm = r; this.wire(); const { ctx } = this, U = ctx.U, lv = ctx.quality.level, dn = ctx.quality.density; shareSong(U, r.id);
+    this.detach(); this.realm = r; this.quiet = 0; this.wire(); const { ctx } = this, U = ctx.U, lv = ctx.quality.level, dn = ctx.quality.density; shareSong(U, r.id);
     const put = (g: THREE.BufferGeometry, m: THREE.Material, order: number, name: string) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; o.name = name; o.visible = false; r.fx.add(o); this.objs.push(o); return o; };
     const tLin = depthUniform(ctx), tPrev = frameUniform(ctx); const tri = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); return g; };
 
@@ -132,8 +134,8 @@ export class Fx {
   update(dt: number) {
     if (!this.realm || !this.objs.length) return; const { ctx } = this, P = ctx.player, now = this.now, S = this.surge.value; const k = dt > 0 ? damp(dt, 0.16) : 0;
     this.up.value.copy(P.up); this.vel.value.copy(P.vel); a0.copy(P.vel); if (a0.lengthSq() > 9) this.fw.value.copy(a0.normalize()); else this.fw.value.copy(P.fwd);
-    const cruise = this.realm.physics.cruise || 30; this.s += (P.surge * clamp(P.speed / (cruise * 1.15)) - this.s) * k; this.flow += (clamp((P.flow - 0.82) / 0.12) * clamp(P.speed / 14) - this.flow) * (dt > 0 ? damp(dt, 0.6) : 0); S.x = this.s; S.z = P.speed; S.w = this.flow;
-    this.mSong.visible = now < this.songEnd; this.mFig.visible = now < this.figEnd; this.mStreak.visible = this.s > 0.03; this.mCone.visible = now - S.y < 1.1; const lt = Math.min(now - this.landP[0].w, now - this.landP[1].w); this.mLand.visible = lt >= 0 && lt < 1.5; this.mBurst.visible = lt >= 0 && lt < 2; this.mWind.visible = this.flow > 0.02 && P.visible;
+    const cruise = this.realm.physics.cruise || 30; this.s += (P.surge * clamp(P.speed / (cruise * 1.15)) - this.s) * k; this.flow += (clamp((P.flow - 0.82) / 0.12) * clamp(P.speed / 14) - this.flow) * (dt > 0 ? damp(dt, 0.6) : 0); const loud = 1 - clamp(this.quiet); S.x = this.s * loud; S.z = P.speed; S.w = this.flow * loud;
+    this.mSong.visible = now < this.songEnd; this.mFig.visible = now < this.figEnd; this.mStreak.visible = S.x > 0.03; this.mCone.visible = loud > 0.5 && now - S.y < 1.1; const lt = Math.min(now - this.landP[0].w, now - this.landP[1].w); this.mLand.visible = lt >= 0 && lt < 1.5; this.mBurst.visible = lt >= 0 && lt < 2; this.mWind.visible = S.w > 0.02 && P.visible;
     if (this.rite && now >= this.rite.at) { const r = this.realm, id = this.rite.id; this.rite = null; const h = r.heart?.position ?? P.pos; const cam = ctx.camera.position; a0.copy(cam).sub(h); const D = Math.max(12, a0.length()); a0.normalize(); const g = glowOf(id), m = Math.max(g.x, g.y, g.z); this.rose(F.Great, h.clone().addScaledVector(a0, D * 0.12), a0.clone(), lerp(6, D * 0.42, 0.9), [g.x / m, g.y / m, g.z / m], 6.5); /* and the song goes out from the heart */ const u = ctx.U.uPulse.value; let k = 0; for (let i = 1; i < 4; i++) if (u[i].w < u[k].w) k = i; u[k].set(h.x, h.y, h.z, now); a0.negate(); this.axes[k].set(a0.x, a0.y, a0.z, 1.6); this.songEnd = now + 2.7; }
   }
 }

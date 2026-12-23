@@ -32,7 +32,7 @@ export class Land {
   }
   async build() {
     const { ctx } = this, U = ctx.U, hi = ctx.quality.level >= 2; const step = hi ? 0.062 : 0.10;
-    const mud = gbufferMaterial(U, { name: 'mud', uniforms: { ...this.sky, ...this.wat, uPrints: { value: PRINTS } } as any, defines: { N_LAYERS: Math.min(4, this.layers), PRINTS: PRINTS.length }, vertex: /* glsl */ `varying vec3 vP,vN; void main(){ vP=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }`, fragment: NIGHT_GLSL + WAVES_GLSL + /* glsl */ `varying vec3 vP,vN; uniform vec4 uPrints[PRINTS];
+    const mud = gbufferMaterial(U, { name: 'mud', uniforms: { ...this.sky, ...this.wat, uPrints: { value: PRINTS } } as any, defines: { N_LAYERS: Math.min(4, this.layers), PRINTS: PRINTS.length, NIGHT_DERIV: 1 }, vertex: /* glsl */ `varying vec3 vP,vN; void main(){ vP=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }`, fragment: NIGHT_GLSL + WAVES_GLSL + /* glsl */ `varying vec3 vP,vN; uniform vec4 uPrints[PRINTS];
       float gFar;
       float relief(vec2 p){ vec4 a=l_n2(p*0.61,0.0), b=l_n2(p*2.3+0.31,0.0), c=l_n2(p*8.7+0.7,0.0); float r=(a.x-0.5)*0.050+(b.x-0.5)*0.020+(b.y-0.5)*0.007+(c.x-0.5)*0.0052*gFar; 
         /* drying skin: polygons that never quite closed */ return r; }

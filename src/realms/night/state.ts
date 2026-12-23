@@ -13,5 +13,13 @@ export interface NightState {
   /** x, z, time of impact on the clock, strength */ drops: [number, number, number, number][];
   /** height of the falling drop, <0 = none */ fall: number; fallAt: THREE.Vector3;
   /** 0..1 the door over the water */ gate: number;
+  /** the arch of the galaxy: tilt of its axis below the horizon and radius in degrees, longitude at the crown, thickness */ arch: { tilt: number; r: number; l0: number; k: number };
+  /** the dark centre on the horizon: radius in degrees, light of its ring, fire outside it, presence, mist inside it, height of its centre in degrees */ hole: { r: number; ring: number; fire: number; on: number; mist: number; alt: number };
+  /** a bead of light running along the ring: angle from the top (rad), strength */ bead: { a: number; i: number };
+  /** the sky turning about the centre: angle and length of the trails (rad), 0 points .. 1 trails */ turn: { a: number; trail: number; m: number };
+  /** gain of the stars and of the galaxy */ points: number; band: number; /** how much the water moves */ breeze: number;
+  /** her body turned about the vertical, her face turned further (degrees, positive = to her right), where the raised palm looks (0 = away from us, 90 = to her left) */ turned: number; look: number; palm: number;
+  /** a light one can touch */ gem: { p: THREE.Vector3; i: number };
+  /** the falling drop as a world of its own: centre, radius in metres (0 = none), how far it is stretched */ bead3: { p: THREE.Vector3; r: number; s: number };
 }
-export const freshState = (): NightState => ({ clock: 40, adapt: 1, ignite: 1, head: 0.35, hand: 0, dawn: 0, mist: 1, glass: 0.2, wander: { az: 15.5, alt: 37.5, i: 1 }, meteor: -1, drops: [], fall: -1, fallAt: new THREE.Vector3(), gate: 1 });
+export const freshState = (): NightState => ({ clock: 40, adapt: 1, ignite: 1, head: 0.35, hand: 0, dawn: 0, mist: 1, glass: 0.2, wander: { az: 15.5, alt: 37.5, i: 1 }, meteor: -1, drops: [], fall: -1, fallAt: new THREE.Vector3(), gate: 1, arch: { tilt: 16, r: 49, l0: 24.15, k: 1 }, hole: { r: 12, ring: 0, fire: 0, on: 0, mist: 1, alt: 0 }, bead: { a: 0, i: 0 }, turn: { a: 0, trail: 0, m: 0 }, points: 1, band: 1, breeze: 1, turned: 0, look: 0, palm: 8, gem: { p: new THREE.Vector3(), i: 0 }, bead3: { p: new THREE.Vector3(), r: 0, s: 0 } });

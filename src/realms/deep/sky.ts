@@ -39,12 +39,6 @@ vec3 skyFar(vec3 d){
   c+=vec3(0.10,0.16,0.42)*0.0042*smoothstep(0.42,0.85,a0.r)*smoothstep(0.35,0.8,a1.r);
   return max(c-0.0011,0.0); }`;
 
-/** The sun is nearer than the Eye, so nothing bends it: one additive card with a disc, a corona and restrained spikes. */
-export function sunCard(ctx: Ctx, D: Record<string, { value: any }>) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-  const m = fxMaterial(ctx.U, { name: 'deep.sun', uniforms: D, vertex: DEEP_GLSL + `varying vec2 vQ; varying vec3 vT; void main(){ vQ=position.xy; vec3 f=uSunDir, r=normalize(cross(f,vec3(0.0,1.0,0.0))), u=cross(r,f); vT=dSunT(uCam)*vec3(1.0,0.92,0.80); vec4 p=projectionMatrix*viewMatrix*vec4(uCam+(f+(r*position.x+u*position.y)*0.16)*1000.0,1.0); p.z=LUCY_FAR_Z*p.w; gl_Position=p; }`, fragment: DEEP_GLSL + `varying vec2 vQ; varying vec3 vT; void main(){ float a=length(vQ)*0.16; float px=1.6/uRes.y; float s=1.0-smoothstep(0.0030-px,0.0030+px,a); float an=atan(vQ.y,vQ.x); float ray=0.6+0.4*l_n2(vec2(an*0.6,0.3),1.0).r; float sp=pow(abs(cos(an*3.0+0.5)),220.0)*exp(-a*30.0)*0.9; float e=1.0-smoothstep(0.6,1.0,length(vQ)); gl_FragColor=vec4(vT*(s*900.0+(0.55*exp(-a*150.0)*6.0+0.10*exp(-a*34.0)*ray+sp)*e)*uIgn,0.0); }` });
-  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -58; o.name = 'sun'; return o;
-}
 export class DeepSky {
   readonly cube: THREE.WebGLCubeRenderTarget; readonly U: Record<string, { value: any }>; readonly dome: THREE.Mesh; stars!: THREE.Points; galaxies!: THREE.Mesh; private lum = new Float32Array(0); private lw = 256; private lh = 128;
   constructor(private ctx: Ctx, private D: Record<string, { value: any }>) {
@@ -70,7 +64,7 @@ return c; }`, { ...D, ...this.U });
     while (i < N && guard++ < N * 60) {
       let boost = 1; if (R() < 0.035) { const k = clusters[Math.floor(R() * 9)]; d.copy(k.d); d.x += R.gauss() * k.s; d.y += R.gauss() * k.s; d.z += R.gauss() * k.s; d.normalize(); boost = 1.7; }
       else { R.dir(d); const u = Math.floor(((Math.atan2(d.z, d.x) / TAU + 0.5) % 1) * this.lw), v = Math.min(this.lh - 1, Math.floor((d.y * 0.5 + 0.5) * this.lh)); const L = this.lum[v * this.lw + u]; if (R() > 0.075 + Math.min(1, L * 13)) continue; }
-      d.toArray(P, i * 3); const m = R(); let F = 0.055 * Math.pow(1 - m * 0.99985, -0.78) * boost; F = Math.min(F, 46);
+      d.toArray(P, i * 3); const m = R(); let F = 0.055 * Math.pow(1 - m * 0.99985, -0.78) * boost; F = Math.min(F, 15);
       const k = R(); const T = k < 0.22 ? lerp(2900, 4400, R()) : k < 0.72 ? lerp(5200, 8200, R()) : lerp(9000, 24000, R() * R()); kelvin(T, c); C[i * 4] = c.r; C[i * 4 + 1] = c.g; C[i * 4 + 2] = c.b; C[i * 4 + 3] = F; i++;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aC', new THREE.BufferAttribute(C, 4));

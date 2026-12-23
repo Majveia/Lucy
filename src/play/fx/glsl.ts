@@ -32,7 +32,8 @@ float t_song(vec3 p, out vec3 dir, out float since){ float g=0.0; dir=vec3(0.0);
 `;
 
 /** how bright the picture is right beside a place on the screen: gold light always stands a little above it */
-export const BESIDE = /* glsl */ `uniform sampler2D tPrev; float beside(vec4 q, float px){ vec2 u=q.xy/max(q.w,1e-3)*0.5+0.5, d=vec2(0.0,px)/uRes; float a=l_luma(textureLod(tPrev,clamp(u+d,0.0,1.0),0.0).rgb), b=l_luma(textureLod(tPrev,clamp(u-d,0.0,1.0),0.0).rgb); return clamp(min(a,b)*1.9,1.0,5.0); }
+export const BESIDE = /* glsl */ `uniform sampler2D tPrev; float t_lum(vec4 q, float px){ vec2 u=q.xy/max(q.w,1e-3)*0.5+0.5, d=vec2(0.0,px)/uRes; float a=l_luma(textureLod(tPrev,clamp(u+d,0.0,1.0),0.0).rgb), b=l_luma(textureLod(tPrev,clamp(u-d,0.0,1.0),0.0).rgb); return min(a,b); }
+float beside(vec4 q, float px){ return clamp(t_lum(q,px)*1.9,1.0,5.0); }
 /* a line of light by night, of gold leaf by day: x is its strength, bs what beside() says. rgb is premultiplied, a covers */
 vec4 leaf(vec3 c, float x, float bs){ float day=smoothstep(1.15,2.3,bs); vec3 n=c*x; float cn=min(1.0,l_max3(n)*0.75)*0.92, cd=min(1.0,x*0.85); vec3 g=c/max(l_max3(c),1e-3); g*=g*0.35+0.65; return vec4(mix(n,g*(bs*0.62)*cd,day),mix(cn,cd,day)); }`;
 
@@ -43,22 +44,25 @@ uniform highp sampler2D tS;     /* per stone: (time taken | -1 | -100 long ago, 
 uniform vec3 uUp,uFw,uHalo;     /* the rider's frame */
 vec4 t_state(float i){ int k=int(i+0.5); return texelFetch(tS,ivec2(k&255,(k>>8)*2),0); }
 vec3 t_from(float i){ int k=int(i+0.5); return texelFetch(tS,ivec2(k&255,(k>>8)*2+1),0).xyz; }
-/* p on the rest curve, T its tangent, s metres along it, f 0..1 between two stones that are span apart */
-vec3 t_string(vec3 p, vec3 T, float s, float path, float f, float span, out float glow){
-  float sag=4.0*f*(1.0-f); vec3 o=vec3(0.0); glow=0.0; float wl=length(uWind.xyz); vec3 wd=uWind.xyz/(1.0+wl*0.35);
+/* p on the rest curve (its weight is already in it), T its tangent, s metres along it, x 0..1 between two knots of the web */
+vec3 t_string(vec3 p, vec3 T, float s, float path, float x, out float glow){
+  float sag=4.0*x*(1.0-x); vec3 o=vec3(0.0); glow=0.0; float wl=length(uWind.xyz); vec3 wd=uWind.xyz/(1.0+wl*0.35);
   vec2 n=textureLod(tNoise2,vec2(s*0.0021-uTime*0.011,path*0.37+uTime*0.007),0.0).rg-0.5;
-  o+=wd*(0.08+0.40*n.x)*(0.4+0.6*sag); o.y+=0.55*n.y+0.05*sin(uTime*1.3+s*0.21)-min(span*0.030,0.45)*sag;
-  vec3 to=uPlayer+vec3(0.0,0.9,0.0)-p; float d=length(to); o+=to/max(d,0.3)*(0.80*smoothstep(15.0,3.5,d)*smoothstep(0.1,2.2,d));
+  o+=wd*(0.05+0.42*n.x)*(0.25+0.75*sag); o.y+=(0.42*n.y+0.05*sin(uTime*1.1+s*0.17))*(0.3+0.7*sag);
+  vec3 to=uPlayer+vec3(0.0,0.9,0.0)-p; float d=length(to); o+=to/max(d,0.3)*(0.38*smoothstep(16.0,4.0,d)*smoothstep(0.1,2.6,d));
   vec3 side=cross(T,vec3(0.02,1.0,0.03)); side/=max(length(side),1e-3);
-  for(int i=0;i<6;i++){ vec4 q=uPl[i]; float a=uTime-q.y; if(q.z<=0.0||a<0.0||a>3.2||abs(q.w-path)>0.5) continue; float x=abs(s-q.x)-64.0*a, e=exp(-x*x*0.020)*exp(-a*1.45), near=exp(-abs(s-q.x)*0.15)*exp(-a*3.4); vec3 dir=mix(vec3(0.0,1.0,0.0),side,0.40+0.35*sin(q.y*7.0)); o+=dir*q.z*(e*sin(x*1.10)+near*sin(a*50.0))*(0.22+0.78*sag); glow+=q.z*(e*1.7+near*1.2); }
-  vec3 sd; float since; float g=t_song(p,sd,since); o+=sd*0.26*sin(since*23.0)*(0.3+0.7*sag); glow+=g*1.5; return p+o; }
-/* guide lights run along the path in the direction of travel: sharp in front, a short tail behind */
-float t_guide(float s, float path, float tail){ const float G=150.0; float q=fract((uTime*84.0-s)/G+path*0.37)*G; return exp(-q/tail); }
+  for(int i=0;i<6;i++){ vec4 q=uPl[i]; float a=uTime-q.y; if(q.z<=0.0||a<0.0||a>3.2||abs(q.w-path)>0.5) continue; float x=abs(s-q.x)-64.0*a, e=exp(-x*x*0.020)*exp(-a*1.45), near=exp(-abs(s-q.x)*0.15)*exp(-a*3.4); vec3 dir=mix(vec3(0.0,1.0,0.0),side,0.40+0.35*sin(q.y*7.0)); o+=dir*q.z*(e*sin(x*1.10)+near*sin(a*50.0))*(0.30+0.70*sag); glow+=q.z*(e*1.7+near*1.2); }
+  vec3 sd; float since; float g=t_song(p,sd,since); o+=sd*0.26*sin(since*23.0)*(0.35+0.65*sag); glow+=g*1.5; return p+o; }
+/* where a stone is. On a chain or on silk it hangs below its knot and swings; elsewhere it lies on the string. axis = its long axis */
+uniform float uHang;
+vec3 t_stone(vec3 p, vec4 tan, vec4 dat, float size, out vec3 axis, out float glow){ vec3 k=t_string(p,tan.xyz,dat.x,dat.y,tan.w,glow); axis=tan.xyz; if(uHang>0.0){ float a=uTime*1.25+dat.w*43.0; axis=normalize(vec3(0.08*sin(a)+0.14*glow*sin(uTime*9.0+dat.w*9.0),1.0,0.08*cos(a*0.83))); k-=axis*(0.10+uHang*size); } else k.y+=0.06*sin(uTime*1.1+dat.w*50.0); return k; }
+/* a breath of light that wanders along the string in the direction of travel: clear in front, a long tail behind */
+float t_guide(float s, float path){ const float G=130.0; float q=fract((uTime*34.0-s)/G+path*0.37)*G; return exp(-q/8.0)*smoothstep(0.0,1.5,q); }
 /* a gathered stone hesitates, snaps to the rider, swirls once around him and pours into the halo */
 vec3 t_orbit(vec3 rel, float a, float chain){ float u=clamp(a/0.68,0.0,1.0); vec3 r=normalize(cross(uFw,uUp)); float hx=dot(rel,r), hf=dot(rel,uFw); float a0=atan(hx,hf+1e-3), w=hx>=0.0?1.0:-1.0; float ang=a0+w*u*u*(3.0-2.0*u)*6.9;
   float R=mix(1.35+0.022*min(chain,40.0),0.24,smoothstep(0.30,0.98,u)); vec3 orb=uPlayer+(uFw*cos(ang)+r*sin(ang))*R+uUp*mix(0.55,1.62,smoothstep(0.05,0.9,u)); orb=mix(orb,uHalo,smoothstep(0.72,1.0,u)); float k=smoothstep(0.06,0.34,u); return mix(uPlayer+rel*(1.0+0.10*sin(min(u/0.10,1.0)*3.1416)),orb,k); }
 /* the longer the chain, the hotter the light */
-vec3 t_heat(float chain, vec3 base){ float k=clamp(chain/36.0,0.0,1.0); return mix(base/max(l_max3(base),1e-3),l_kelvin(mix(3200.0,15000.0,k*k)),0.35+0.5*k); }
+vec3 t_heat(float chain, vec3 base){ float k=clamp(chain/36.0,0.0,1.0); /* from gold to white gold, never blue */ return mix(base/max(l_max3(base),1e-3),l_kelvin(mix(2700.0,5200.0,k*k)),0.25+0.45*k); }
 `;
 
 /** The realm's prefiltered light (a cube with mips), read inside hand written materials. */
