@@ -16,7 +16,7 @@ float fBump(float x, float w){ x=x/w; return exp(-x*x); }
 /* one value per person */
 float fP(float a, float b, float c){ return gWho<0.5?a:gWho<1.5?b:c; }
 /* the lids: around the ball, as angles a (sideways) and b (up). x lower edge, y upper edge */
-vec2 fLids(float a){ float k=clamp(1.0-fSq(a/0.76),0.0,1.0); float lo=-0.045-0.225*k; float up=lo+gOpen*(0.20+0.44*pow(k,0.62))*step(0.0001,k); return vec2(lo,up); }
+vec2 fLids(float a){ float k=clamp(1.0-fSq(a/0.76),0.0,1.0); float lo=-0.045-0.225*k; float up=lo+gOpen*(0.14+0.50*pow(k,0.50))*step(0.0001,k); return vec2(lo,up); }
 vec3 fEye(){ return vec3(fP(0.139,0.137,0.144),fP(0.482,0.500,0.448),fP(0.264,0.262,0.262)); }
 float fEyeR(){ return fP(0.104,0.095,0.112); }
 /* d: distance to the skin. m: 0 skin, 1 cloth, 2 hair */
@@ -34,8 +34,8 @@ float fHead(vec3 p, bool cloth){
   /* muzzle */
   d=fMin(d,fEll(p,vec3(0.0,0.185,0.262),vec3(0.128,0.115,0.130)),0.09);
   /* brow, then the sockets sink */
-  d=fMin(d,fCap(q,vec3(0.035,0.585,0.352),vec3(0.205,0.600,0.262),fP(0.038,0.050,0.036),0.030),0.075); d=fMin(d,fBall(p,vec3(0.0,0.592,0.330),0.052),0.06);
-  vec3 E=fEye(); float R=fEyeR(); d=fMax(d,-fEll(q,vec3(E.x-0.004,E.y+0.012,0.405),vec3(0.088,fP(0.056,0.052,0.060),0.070)),0.075);
+  d=fMin(d,fCap(q,vec3(0.035,fP(0.602,0.585,0.590),fP(0.336,0.352,0.332)),vec3(0.205,fP(0.612,0.600,0.600),0.252),fP(0.028,0.050,0.026),fP(0.024,0.030,0.022)),0.085); d=fMin(d,fBall(p,vec3(0.0,0.592,0.330),0.052),0.06);
+  vec3 E=fEye(); float R=fEyeR(); d=fMax(d,-fEll(q,vec3(E.x-0.004,E.y+0.012,0.405),vec3(0.088,fP(0.052,0.052,0.056),fP(0.056,0.070,0.054))),0.085);
   d=fMax(d,-fBall(q,vec3(0.062,E.y-0.004,0.415),0.040),0.05); /* inner corner */
   /* nose */
   float nl=fP(0.0,0.004,0.022), nz=fP(0.0,0.010,-0.030); d=fMin(d,fCap(p,vec3(0.0,0.560,0.352),vec3(0.0,0.345+nl,0.452+nz),0.026,fP(0.040,0.044,0.036)),0.055);
