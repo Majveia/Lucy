@@ -27,7 +27,7 @@ uniform vec4 uKb; /* ribs, star over the club, vault of glass, club */
 uniform vec4 uClock; /* beat phase, bar phase, kick, beats */
 vec2 n_rot2(vec2 q,float a){ float c=cos(a),s=sin(a); return vec2(c*q.x-s*q.y,s*q.x+c*q.y); }
 vec2 n_spin(vec2 q){ float r=length(q)*N_RR; float a=r<${g1(ROSER[0])}?0.0:(r<${g1(ROSER[1])}?uRoseRot.x:(r<${g1(ROSER[2])}?uRoseRot.y:(r<${g1(ROSER[3])}?uRoseRot.z:uRoseRot.w))); return n_rot2(q,-a); }
-vec3 n_rose(vec2 q,float lod){ q=n_spin(q); vec3 c=textureLod(tRose,vec2(q.x,-q.y)*0.5+0.5,lod).rgb; return c*c; }
+vec3 n_rose(vec2 q,float lod){ q=n_spin(q); vec3 c=textureLod(tRose,vec2(q.x,-q.y)*0.5+0.5,lod).rgb; c*=c; return mix(c,l_luma(c)*vec3(1.72,1.0,0.44),0.55*smoothstep(3.6,7.0,lod)); }
 vec3 n_tile(vec3 t,float lod){ vec3 c=textureLod(tGlass,vec3(t.x,1.0-t.y,t.z),lod).rgb; return c*c; }
 /* which window is at (y,z) of a long wall: tile uv and layer. kind 0 clerestory, 1 aisle */
 bool n_win(float y,float z,float s,float kind,out vec3 t){ float f,k; t=vec3(0.0); if(z>N_ZX0&&z<N_ZW){ f=(N_ZW-z)/N_BAY; k=floor(f); } else if(z<N_ZX1&&z>N_ZC){ f=(N_ZX1-z)/N_BAY; k=floor(f)+13.0; } else return false;
@@ -37,12 +37,13 @@ bool n_win(float y,float z,float s,float kind,out vec3 t){ float f,k; t=vec3(0.0
 bool n_lan(vec2 q,out vec3 t){ float i=floor(q.x/${g1(LAN.step)}+0.5); float u=(q.x-i*${g1(LAN.step)})/${g1(LAN.a)}; float v=(q.y-${g1(LAN.sill)})/${g1(LAN.spring + LAN.rise - LAN.sill)}; float j=i+2.0; t=vec3((u*0.5+0.5)*0.5+(mod(j,2.0)>0.5?0.5:0.0),v,${g1(TILES)}+floor(j*0.5+0.01)); return abs(i)<2.5&&abs(u)<1.0&&v>0.0&&v<1.0; }
 /* the picture in the east wall at q (metres in its plane), blurred by b: the rose with its turning rings, the five lancets at its feet */
 vec3 n_east(vec2 q,float b){ vec2 r=(q-vec2(0.0,N_RY))/N_RR; float l=dot(r,r); if(l<1.0) return n_rose(r,log2(max(1.0,b/0.0117)))*smoothstep(1.0,0.965,l); vec3 t; if(q.y<26.0&&n_lan(q,t)) return n_tile(t,log2(max(1.0,b/0.013))); return vec3(0.0); }
-/* two wheels of twelve petals that turn against each other around an open pupil */
-float n_iris(vec2 r,float e){ float l=length(r), a=atan(r.y,r.x)*0.1591549; float in_=step(l,0.50); float f=abs(fract(a*12.0+(in_>0.5?uStar.w:-uStar.w*0.75))-0.5)*2.0; float op=in_>0.5?0.52:0.40; float m=1.0-smoothstep(op-e,op+e,f); float ring=smoothstep(0.215-e*0.2,0.235+e*0.2,l)*(1.0-smoothstep(0.480-e*0.2,0.495+e*0.2,l))+smoothstep(0.525-e*0.2,0.540+e*0.2,l); return max(m*min(ring,1.0),1.0-smoothstep(0.165-e*0.3,0.185+e*0.3,l)); }
+/* two wheels of twelve petals that turn against each other around an open pupil. rgb: the jewel a petal is cut from, a: how open */
+vec4 n_iris(vec2 r,float e){ float l=length(r), a=atan(r.y,r.x)*0.1591549; bool in_=l<0.51; float t=a*12.0+(in_?uStar.w:-uStar.w*0.75), id=floor(t), f=abs(fract(t)-0.5)*2.0, op=in_?0.40:0.31; float m=1.0-smoothstep(op-e,op+e,f); float ring=smoothstep(0.215-e*0.2,0.235+e*0.2,l)*(1.0-smoothstep(0.480-e*0.2,0.495+e*0.2,l))+smoothstep(0.525-e*0.2,0.540+e*0.2,l); float eye=1.0-smoothstep(0.165-e*0.3,0.185+e*0.3,l);
+  float h=in_?mod(id,2.0):mod(id,3.0); vec3 c=in_?(h<0.5?vec3(1.0,0.52,0.13):vec3(1.0,0.07,0.09)):(h<0.5?vec3(0.05,0.20,1.0):(h<1.5?vec3(1.0,0.06,0.10):vec3(0.24,0.10,1.0))); return vec4(mix(c,vec3(1.0,0.62,0.24),eye),max(m*min(ring,1.0),eye)); }
 /* the beat leaves the rose and runs down the nave */
-float n_pulse(float z){ return mix(1.0,0.20+1.35*exp(-fract(uClock.x-(z-N_ZG)*0.0016)*4.0),uKb.w); }
+float n_pulse(float z){ return mix(1.0,0.34+1.30*exp(-fract(uClock.x-(z-N_ZG)*0.0016)*4.0),uKb.w); }
 /* light of the star where it arrives. soft: blur in metres at the window */
-vec3 n_star(vec3 p,float soft){ float dz=p.z-N_ZG, D=N_ZG-uStar.z; if(dz<0.0||uKey.x<0.001) return vec3(0.0); float k=D/(D+dz); vec2 q=uStar.xy+(p.xy-uStar.xy)*k; if(q.y>50.7||q.y<7.4||abs(q.x)>12.1) return vec3(0.0); vec3 c=n_east(q,dz*0.0009*k+soft); if(uKey.w>0.002){ vec2 r=(q-vec2(0.0,N_RY))/N_RR; c=mix(c,c*(r.y<-1.0?0.35:n_iris(r,0.035+soft*0.16)*1.35),uKey.w); } return c*uKey.rgb*k*n_pulse(p.z); }
+vec3 n_star(vec3 p,float soft){ float dz=p.z-N_ZG, D=N_ZG-uStar.z; if(dz<0.0||uKey.x<0.001) return vec3(0.0); float k=D/(D+dz); vec2 q=uStar.xy+(p.xy-uStar.xy)*k; if(q.y>50.7||q.y<7.4||abs(q.x)>12.1) return vec3(0.0); vec3 c=n_east(q,dz*0.0009*k+soft); if(uKey.w>0.002){ vec2 r=(q-vec2(0.0,N_RY))/N_RR; if(r.y<-1.0) c*=1.0-0.65*uKey.w; else { vec4 ir=n_iris(r,0.035+soft*0.14); c=mix(c,mix(c,ir.rgb*(0.05+1.5*l_luma(c)),0.80)*ir.a*1.5,uKey.w); } } return c*uKey.rgb*k*n_pulse(p.z); }
 /* a wall that the light only grazes still shows it: stone is rough, and this is a painting */
 float n_rake(float nl){ return nl*1.15/(nl+0.15); }
 /* the same light without the iris and out of focus: what the haze and the far wall of the window spread over the stone */
@@ -67,11 +68,11 @@ vec3 n_refl(vec3 p,vec3 R,float rough){ float al=max(rough*rough,0.004), s=R.x>=
 export const LM_LIB = /* glsl */ `
 uniform highp sampler2DArray tLm, tLd; uniform float uLmK[5]; uniform vec2 uLmSize;
 vec3 n_dec(vec3 c){ return c*c*c; }
-/* irradiance E, luminance weighted direction D, mk = how much of the star is seen: at vespers, in the club */
-void n_lm(vec2 px,vec3 w,out vec3 E,out vec3 D,out vec2 mk){ vec2 uv=px/uLmSize; E=vec3(0.0); D=vec3(0.0); vec4 a=textureLod(tLm,vec3(uv,0.0),0.0); mk.x=a.a; vec3 c=n_dec(a.rgb)*uLmK[0]*(uKa.x+0.05*uKb.w); vec3 d=textureLod(tLd,vec3(uv,0.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c);
-  float k=n_cand(w.z); a=textureLod(tLm,vec3(uv,1.0),0.0); mk.y=a.a; if(k>0.001){ float fl=1.0+0.05*sin(uTime*7.3+w.z*0.7)*sin(uTime*3.1+w.x*0.4); c=n_dec(a.rgb)*uLmK[1]*k*fl; d=textureLod(tLd,vec3(uv,1.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
+/* irradiance E, luminance weighted direction D, vis = how much of the star is seen from here (baked for its place at vespers and for both ends of its swing) */
+void n_lm(vec2 px,vec3 w,out vec3 E,out vec3 D,out float vis){ vec2 uv=px/uLmSize; E=vec3(0.0); D=vec3(0.0); vec4 a=textureLod(tLm,vec3(uv,0.0),0.0); vis=a.a; vec3 c=n_dec(a.rgb)*uLmK[0]*(uKa.x+0.05*uKb.w); vec3 d=textureLod(tLd,vec3(uv,0.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c);
+  float k=n_cand(w.z); a=textureLod(tLm,vec3(uv,1.0),0.0); if(uKey.w>0.001) vis=mix(vis,mix(textureLod(tLm,vec3(uv,2.0),0.0).a,a.a,smoothstep(-5.0,5.0,uStar.x)),uKey.w); if(k>0.001){ float fl=1.0+0.05*sin(uTime*7.3+w.z*0.7)*sin(uTime*3.1+w.x*0.4); c=n_dec(a.rgb)*uLmK[1]*k*fl; d=textureLod(tLd,vec3(uv,1.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
   k=n_col(w.z); if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,2.0),0.0).rgb)*uLmK[2]*k*uColC; d=textureLod(tLd,vec3(uv,2.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
-  k=uKa.x+uKb.y*n_pulse(w.z)*0.42; if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,3.0),0.0).rgb)*uLmK[3]*k; d=textureLod(tLd,vec3(uv,3.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
+  k=uKa.x+uKb.y*n_pulse(w.z)*0.95; if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,3.0),0.0).rgb)*uLmK[3]*k; d=textureLod(tLd,vec3(uv,3.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
   k=uKa.x+uKb.y*n_pulse(w.z)*(0.8+2.2*clamp((w.z-N_ZE)/224.0,0.0,1.0)); if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,4.0),0.0).rgb)*uLmK[4]*k; d=textureLod(tLd,vec3(uv,4.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); } }
 `;
 
@@ -82,12 +83,12 @@ export const AIR_LIB = /* glsl */ `
 #else
 #define AIR_BL 0.05
 #endif
-vec4 n_air(vec3 ro,vec3 rd,float m,float jit,out float dist){ vec3 L=vec3(0.0); float T=1.0; vec3 pr=normalize(uStar.xyz-ro); float ct=dot(rd,pr); float pS=mix(l_hg(ct,0.48)*0.95+0.035,l_hg(ct,0.46)*0.75+0.040,uKb.w); float wd=0.0,ws=0.0; vec3 rl=uRiderLight.rgb*0.066; float day=uKa.x;
-  for(int i=0;i<AIR_N;i++){ float x=(float(i)+jit)/float(AIR_N); float t=m*x*(0.35+0.65*x); float dt=m*(0.35+1.3*x)/float(AIR_N); vec3 p=ro+rd*t; float ax=abs(p.x); if(p.y<0.0||p.y>66.0||ax>36.0) continue; float far_=smoothstep(-40.0,-195.0,p.z); float d=mix(0.0030*(0.46+0.50*far_),0.0036,uKb.w)*(1.0+0.8*exp(-p.y*0.22));
+vec4 n_air(vec3 ro,vec3 rd,float m,float jit,out float dist){ vec3 L=vec3(0.0); float T=1.0; vec3 pr=normalize(uStar.xyz-ro); float ct=dot(rd,pr); float pS=mix(l_hg(ct,0.48)*0.95+0.035,l_hg(ct,0.46)*0.75+0.040,uKb.w); float wd=0.0,ws=0.0; vec3 rl=uRiderLight.rgb*0.066; float day=uKa.x; /* the eye reads the window first and the light in front of it second */ if(rd.z<-1e-3){ vec2 eq=ro.xy+rd.xy*((N_ZG-ro.z)/rd.z); pS*=mix(mix(0.13,0.42,uKb.w),1.0,smoothstep(0.75,2.1,length((eq-vec2(0.0,32.0))/vec2(13.0,21.0)))); }
+  for(int i=0;i<AIR_N;i++){ float x=(float(i)+jit)/float(AIR_N); float t=m*x*(0.35+0.65*x); float dt=m*(0.35+1.3*x)/float(AIR_N); vec3 p=ro+rd*t; float ax=abs(p.x); if(p.y<0.0||p.y>66.0||ax>36.0) continue; float far_=smoothstep(-40.0,-195.0,p.z); float d=mix(0.0030*(0.36+0.36*far_),0.0036,uKb.w)*(1.0+0.8*exp(-p.y*0.22));
 #ifndef AIR_CHEAP
     d*=0.45+1.1*l_n3(p*vec3(0.021,0.028,0.021)+vec3(0.0,-uTime*0.0035,uTime*0.002)).r;
 #endif
-    vec3 s=vec3(0.0); if(ax<11.9){ vec3 a=n_star(p,AIR_BL); a=mix(a,l_luma(a)*vec3(1.7,1.0,0.42),0.45*day); s+=a*pS*smoothstep(11.9,10.9,ax); }
+    vec3 s=vec3(0.0); float lim=11.9; if(p.z<-126.5&&p.z>-152.5) lim=abs(uStar.x+(sign(p.x)*11.9-uStar.x)*(p.z-uStar.z)/(-152.5-uStar.z)); /* in the crossing the light widens past the last pier */ if(ax<lim){ vec3 a=n_star(p,AIR_BL); float pz=n_pulse(p.z); a*=smoothstep(0.004,mix(0.11,0.075,uKb.w),l_luma(a)/max(uKey.x*pz,1.0))*1.2*mix(1.0,(0.34+0.44*pz)/pz,uKb.w); /* the air breathes with the beat, the stone takes the blow */ a=mix(a,l_luma(a)*vec3(1.7,1.0,0.42),0.42*day); s+=a*pS*smoothstep(lim,lim-1.0,ax); }
     s+=vec3(0.030,0.022,0.088)*day*(0.25+0.75*far_)*(1.0-0.55*smoothstep(20.0,58.0,p.y));
     float zi=(N_ZW-p.z)/N_BAY; vec2 q=vec2(ax-11.4,(zi-floor(zi+0.5))*N_BAY); float r2=dot(q,q); float cg=n_cand(p.z); if(cg>0.01) s+=vec3(1.0,0.42,0.11)*cg*0.055*exp(-p.y*0.5)/(1.0+r2*0.35);
     vec3 rp=p-uPlayer-vec3(0.0,1.0,0.0); s+=rl/(1.0+dot(rp,rp)*1.4);
@@ -111,7 +112,7 @@ const arr = (w: number, h: number, n: number, mips: boolean) => { const t = new 
  * The glass keeps its full colour where it falls as a picture; the light between the pictures stays close to neutral.
  */
 const GRADE: { gain: number; pow: number; sat: number; tint: [number, number, number] }[] = [
-  { gain: 7.5, pow: 0.86, sat: 0.35, tint: [0.72, 0.74, 1.35] }, { gain: 5.6, pow: 0.74, sat: 0.9, tint: [1.5, 0.95, 0.5] }, { gain: 5, pow: 0.94, sat: 1, tint: [1, 1, 1] }, { gain: 13, pow: 0.86, sat: 0.55, tint: [1.35, 0.96, 0.62] }, { gain: 15, pow: 0.86, sat: 0.5, tint: [1.38, 0.98, 0.60] },
+  { gain: 7.5, pow: 0.86, sat: 0.35, tint: [0.72, 0.74, 1.35] }, { gain: 5.6, pow: 0.74, sat: 0.9, tint: [1.5, 0.95, 0.5] }, { gain: 1.1, pow: 0.94, sat: 1, tint: [1, 1, 1] }, { gain: 13, pow: 0.86, sat: 0.55, tint: [1.35, 0.96, 0.62] }, { gain: 15, pow: 0.86, sat: 0.5, tint: [1.38, 0.98, 0.60] },
 ];
 /** Decodes everything the light needs. Missing files fall back to neutral light so the building always stands. */
 export async function loadLight(ctx: Ctx, atlas: { w: number; h: number; key: number }): Promise<Tex> {
@@ -120,8 +121,8 @@ export async function loadLight(ctx: Ctx, atlas: { w: number; h: number; key: nu
   const copy = new Pass('uniform sampler2D a, b; uniform vec4 k; layout(location=0) out vec4 o; void main(){ o=vec4(texture(a,vUv).rgb, k.x<0.0 ? k.y : dot(texture(b,vUv).rgb,k.xyz)); }', { a: { value: null }, b: { value: null }, k: { value: new THREE.Vector4() } }, { name: 'nave-pack' });
   const flat = new Pass('uniform vec4 c; layout(location=0) out vec4 o; void main(){ o=c; }', { c: { value: new THREE.Vector4() } }, { name: 'nave-flat' });
   const dev = new Pass('uniform sampler2D a,b; uniform vec4 k; uniform vec2 g; uniform vec3 t; layout(location=0) out vec4 o; void main(){ vec3 e=texture(a,vUv).rgb; e*=e*e; float l=dot(e,vec3(0.2126,0.7152,0.0722)), q=pow(max(l,1e-7),g.x-1.0); e=mix(l*t,e,g.y)*q*0.5; o=vec4(pow(clamp(e,0.0,1.0),vec3(1.0/3.0)), k.x<0.0?k.y:dot(texture(b,vUv).rgb,k.xyz)); }', { a: { value: null }, b: { value: null }, k: { value: new THREE.Vector4() }, g: { value: new THREE.Vector2() }, t: { value: new THREE.Vector3() } }, { name: 'nave-develop' });
-  const names = [0, 1, 2, 3, 4]; const L = 11; const jobs = [bitmap(base + 'rose.webp'), bitmap(base + 'rose-lead.webp'), ...Array.from({ length: LAYERS }, (_, i) => bitmap(`${base}glass${i}.webp`)), ...(ok ? names.flatMap(i => [bitmap(`${base}lm${i}.webp`), bitmap(`${base}ld${i}.webp`)]) : []), ok ? bitmap(base + 'mask.webp') : Promise.resolve(null)]; void L;
-  const T = await Promise.all(jobs); const [roseT, roseL] = T; const gl = T.slice(2, 2 + LAYERS), lmT = ok ? T.slice(2 + LAYERS, -1) : [], mask = T[T.length - 1]; await ctx.breathe();
+  const names = [0, 1, 2, 3, 4]; const L = 11; const jobs = [bitmap(base + 'rose.webp'), bitmap(base + 'rose-lead.webp'), ...Array.from({ length: LAYERS }, (_, i) => bitmap(`${base}glass${i}.webp`)), ...(ok ? names.flatMap(i => [bitmap(`${base}lm${i}.webp`), bitmap(`${base}ld${i}.webp`)]) : []), ...[0, 1, 2].map(i => ok ? bitmap(`${base}mask${i}.webp`) : Promise.resolve(null))]; void L;
+  const T = await Promise.all(jobs); const [roseT, roseL] = T; const gl = T.slice(2, 2 + LAYERS), lmT = ok ? T.slice(2 + LAYERS, -3) : [], masks = T.slice(-3); await ctx.breathe();
   // rose
   const roseRT = makeRT(roseT ? (roseT.image as any).width : 4, roseT ? (roseT.image as any).height : 4, { type: THREE.UnsignedByteType, mips: true, name: 'nave-rose' }); roseRT.texture.anisotropy = 4;
   if (roseT) { copy.set('a', roseT); copy.set('b', roseL ?? roseT); (copy.u.k.value as THREE.Vector4).set(roseL ? 1 : -1, roseL ? 0 : 1, 0, 0); copy.render(r, roseRT); } else { (flat.u.c.value as THREE.Vector4).set(0.8, 0.5, 0.25, 1); flat.render(r, roseRT); } drop(roseT); drop(roseL); await ctx.breathe();
@@ -130,8 +131,8 @@ export async function loadLight(ctx: Ctx, atlas: { w: number; h: number; key: nu
   for (let i = 0; i < LAYERS; i++) { if (i === LAYERS - 1) glass.texture.generateMipmaps = true; const g = gl[i]; if (g) { split.set('a', g); split.render(r, glass, i); } else { const h = i / LAYERS; (flat.u.c.value as THREE.Vector4).set(0.35 + 0.4 * Math.abs(Math.sin(h * 9)), 0.2, 0.5 + 0.4 * Math.sin(h * 5), 1); flat.render(r, glass, i); } drop(g); await ctx.breathe(); }
   // light
   const w = ok ? atlas.w : 4, h = ok ? atlas.h : 4; const lm = arr(w, h, 5, false), ld = arr(ok ? man.dw : 4, ok ? man.dh : 4, 5, false); const k: number[] = ok ? [...man.k] : [4, 3, 5, 5, 4];
-  for (let i = 0; i < 5; i++) { if (ok && lmT[i * 2] && lmT[i * 2 + 1]) { const G = GRADE[i]; dev.set('a', lmT[i * 2]); dev.set('b', mask ?? lmT[i * 2]); const dk = dev.u.k.value as THREE.Vector4; if (mask && i < 2) dk.set(i === 0 ? 1 : 0, i === 0 ? 0 : 1, 0, 0); else dk.set(-1, 1, 0, 0); (dev.u.g.value as THREE.Vector2).set(G.pow, G.sat); (dev.u.t.value as THREE.Vector3).set(...G.tint); dev.render(r, lm, i); k[i] = 2 * G.gain * Math.pow(man.k[i], G.pow); const kk = copy.u.k.value as THREE.Vector4; copy.set('b', lmT[i * 2]); copy.set('a', lmT[i * 2 + 1]); kk.set(-1, 1, 0, 0); copy.render(r, ld, i); drop(lmT[i * 2]); drop(lmT[i * 2 + 1]); } else { (flat.u.c.value as THREE.Vector4).set(0.6, 0.6, 0.6, 1); flat.render(r, lm, i); (flat.u.c.value as THREE.Vector4).set(0.5, 0.65, 0.5, 1); flat.render(r, ld, i); } await ctx.breathe(); }
-  drop(mask); r.setRenderTarget(null); [copy, flat, split, dev].forEach(p => p.dispose()); return { rose: roseRT.texture, glass, lm, ld, k, w, h, ok, roseRT } as Tex & { roseRT: THREE.WebGLRenderTarget };
+  for (let i = 0; i < 5; i++) { if (ok && lmT[i * 2] && lmT[i * 2 + 1]) { const G = GRADE[i]; dev.set('a', lmT[i * 2]); dev.set('b', masks[i] ?? lmT[i * 2]); const dk = dev.u.k.value as THREE.Vector4; if (masks[i]) dk.set(1, 0, 0, 0); else dk.set(-1, 1, 0, 0); (dev.u.g.value as THREE.Vector2).set(G.pow, G.sat); (dev.u.t.value as THREE.Vector3).set(...G.tint); dev.render(r, lm, i); k[i] = 2 * G.gain * Math.pow(man.k[i], G.pow); const kk = copy.u.k.value as THREE.Vector4; copy.set('b', lmT[i * 2]); copy.set('a', lmT[i * 2 + 1]); kk.set(-1, 1, 0, 0); copy.render(r, ld, i); drop(lmT[i * 2]); drop(lmT[i * 2 + 1]); } else { (flat.u.c.value as THREE.Vector4).set(0.6, 0.6, 0.6, 1); flat.render(r, lm, i); (flat.u.c.value as THREE.Vector4).set(0.5, 0.65, 0.5, 1); flat.render(r, ld, i); } await ctx.breathe(); }
+  masks.forEach(drop); r.setRenderTarget(null); [copy, flat, split, dev].forEach(p => p.dispose()); return { rose: roseRT.texture, glass, lm, ld, k, w, h, ok, roseRT } as Tex & { roseRT: THREE.WebGLRenderTarget };
 }
 /** the same light on a grid of points in the air, for the rider: 6 x 6 x 56 probes, five sets, colour and mean direction each */
 export class Probes {

@@ -1,6 +1,6 @@
 /** Figures of light: a small procedural choreography. Weight drops on the beat, hips answer, arms arrive a little late. */
 export const JOINTS = 16, DANCERS = 13, LAGS = 7;
-const LAG = [0, 0.07, 0.16, 0.28, 0.44, 0.66, 0.95]; const PI = Math.PI;
+const LAG = [0, 0.08, 0.19, 0.34, 0.53, 0.78, 1.10]; const PI = Math.PI;
 // pelvis chest neck head | shL elL haL | shR elR haR | hipL knL foL | hipR knR foR
 type Arm = [number, number, number, number]; // raise, forward, elbow raise, elbow forward (radians)
 /** arm phrases: one pose per beat, eight beats, [left, right] */

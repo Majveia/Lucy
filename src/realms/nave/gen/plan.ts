@@ -43,8 +43,8 @@ export const ROSE = { y: 38.6, r: 12, z: ZE - 0.9 };
  * through the nave, along the left arcade and across the floor. Close enough for its rays to spread.
  */
 export const STAR_A: [number, number, number] = [20, 64, ZE - 0.9 - 140];
-/** the same star when the stone has woken: it has come near, and its light opens over the whole building */
-export const STAR_B: [number, number, number] = [0, 58, -286];
+/** the same star when the stone has woken: it has come near, and it swings from here to the mirrored place on the left, raking one arcade after the other */
+export const STAR_B: [number, number, number] = [12, 58, -286];
 
 /** two-centred arch: radius for half span a and rise h */
 export const archR = (a: number, h: number) => (h * h + a * a) / (2 * a);
