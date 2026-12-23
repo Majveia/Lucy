@@ -17,18 +17,18 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 |---|---|---|
 | engine, travel, other visitors | – | done |
 | narration (33 lines) | – | done |
-| The Deep | deep | critic round 1: 5.1 (critics/deep-1.md); round 2 running: black hole as the only light, ring as a ribbon of ringlets, nebula whale |
-| First Night, intro, story, epilogue | night-story | whole arc plays without errors; critic round 1 of the film: 4.0 (critics/film-1.md); next builder to resume: never leave the first watcher's eyeline |
-| rider | rider | landed; round 2 running: must read against black and noon, cloth, wake |
+| The Deep | deep | critic 5.1; round 2 nearly landed: black hole as key light, ringlets with grain, diving whale, cathedral door |
+| First Night, intro, story, epilogue | night-story | critic 4.0; round 2 nearly landed: the film never leaves the first watcher, the black hole opens above the lake, title inside its darkness |
+| rider | rider | round 2 nearly landed: silhouette, rim, cloth, wake; cloth trembling being fixed |
 | score and sound | audio | landed; to raise: mixer and limiter, codec delay in the bank, nobody has heard it yet |
-| controls, camera, interface | flow-ui | landed; to raise: player and camera rewrite, critic |
+| controls, camera, interface | flow-ui | critic 4.7 (critics/ui-1.md); round 2 to start: the halo becomes the interface, menu as a rose window |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | landed; critic round 1: 6.6 (critics/nave-1.md), round 2 running: the rose window as the only sun |
-| The Mirror Sea | sea | landed; critic round 1: 6.0 (critics/sea-1.md); next: something must really wake, the leviathan |
-| The Garden | garden | landed, 2.7 M triangles; critic round 1: 6.0 (critics/garden-1.md); next: the tree becomes the sun |
-| The Dust | dunes | landed; critic round 1: 5.2 (critics/dunes-1.md), round 2 running: one travelling ring of light |
-| Inside the Eye | eye | landed, 0-145 s and into the epilogue without errors; critic round 1: 5.3 (critics/eye-1.md), round 2 running: thread and people as the only light |
-| sparks, doors, tunnel, light effects | threads | landed; two critics call the light path a quest marker, redesign running; paths to the doors in the Deep |
+| The Nave | nave | round 2 preferred blind 3 of 3, 6.7 (critics/nave-2.md); round 3 begun: geometry changed in the working tree (NOT committed), needs a new bake |
+| The Mirror Sea | sea | critic 6.0; round 2 nearly landed: a leviathan rises through its own ribs and eclipses the moon |
+| The Garden | garden | critic 6.0 (critics/garden-1.md); round 2 begun: the tree becomes the sun |
+| The Dust | dunes | critic 5.2 (critics/dunes-1.md); round 2 begun: one travelling ring of light |
+| Inside the Eye | eye | round 2 preferred blind 6 of 8, 6.4 (critics/eye-2.md); round 3 begun: one light at the heart |
+| sparks, doors, tunnel, light effects | threads | round 2 nearly landed: light paths in the matter of each world, paths to the doors in the Deep, tunnel stretch inside the ring |
 
 ## After the waves
 Independent critics per world and for the whole journey, integration test of the full arc on desktop, touch and gamepad, performance, README (credits, controls, honest notes on techniques, ElevenLabs free-tier licence and attribution), production build, private artifact for the user (then declare `downloads`, `ui`, `room`), PR text.
