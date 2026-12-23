@@ -1,0 +1,14 @@
+# The opening film, independent critic, round 2 (seven blind pairs old against new: 7, 17, 28, 38, 49, 58, 64 s; 1280x720)
+Result of the blind test: the new version was preferred in 6 of 7 pairs (at 7, 17, 28, 38, 49, 58 s).
+Scores of the preferred images: 6.2, 7.2, 6.2, 6.4, 7.3, 7.7 ("a poster"), 4.4 (old); average 6.5 (round 1: 4.0), lowest craft 5.4, WOWED: no.
+
+1. **64 s:** the new frame is "a dim puff with orange confetti"; the old one was preferred, barely, although its boxes read as packing foam. This moment needs a real event: shards under 14 px, at most three over 30 px, tapered and irregular, emissive at the core and cooling to amber, streaked along velocity, all radiating from one origin, and a light with a centre.
+2. **28 s, head and hand:** the face is black vinyl, the brow (x310-400, y310-365) reads as goggles, a white strip sits on the lip (x470-505, y440-480), the fingers are ringed tubes, white specks pepper the wrist. Skin roughness about 0.65 with pore and wrinkle normals. A warm rim from the galaxy's side along brow, nose and lips. No strip, no specks. Each finger one tapered form with knuckle creases and a nail.
+3. **38 s, the black band** (full width, y250-345): a hole with stair-stepped edges. About 6 % luminance with a graded shore and reflection, both edges antialiased. The sphere 12 % smaller and higher, so that the lower reflection (y410-720) is not cut off; that reflection broken by ripples, at 60 % brightness.
+4. **49 s, the witness is lost** (x640, y340-400), black on black: "this is the whole point of the film". A 2 px warm rim on head, raised arm and shoulders, the figure 1.6 times larger. The dunes (y315-360) are smooth grey clay: 40 % darker, broken by grass. The gravel strip (x650-1280, y400-495) ends at x950.
+5. **7 s, dead black** outside the central cone. True black for no more than 1 s. Hills and water at 3-5 % with a moon-grazed ridge line; the star's reflection as a broken vertical streak, twice as strong.
+6. **17 s, a stock Milky Way:** uniform grain, symmetrical arch haze, cardboard hills. 40 % less fine speckle, 3 or 4 hard-edged dark dust lanes, stars in five magnitude steps, two receding layers of haze between the hills.
+
+**Protect:** 58 s: the eclipse ring, backlit fur silhouette, raised hand and restrained serif, "the only key art here". The sepia-and-true-black grade with a tiny lone witness on a mirror lake (17 and 49 s): "the discipline is real".
+
+**The one bold move:** make the ring the film's single motif and let nothing else compete. The first star is a point, it opens into the sphere, swells into the halo of 49 s and closes as the eclipse of 58 s, always at the same centre of the screen, with the hand always reaching toward it. One light, one creature, one circle, and breath visibly moving fur and water in every shot.
