@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadBytes } from '../../core/bytes';
 import type { Ctx } from '../../core/types';
 import { Pass, makeRT } from '../../core/pass';
 import { gbufferMaterial } from '../../core/scene-kit';
@@ -42,7 +43,7 @@ export class Giants {
   private hand: THREE.BufferGeometry | null = null; private palm: Giant | null = null; private seen = false;
   /** the open hand: a mesh cut by tools/eye/sculpt.mjs --hand */
   private static async cut() {
-    const b = await fetch((import.meta as any).env.BASE_URL + 'eye/hand.bin').then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null); if (!b || new DataView(b).getUint32(0, true) !== 0x48455945) return null; const h = new Uint32Array(b, 0, 3), box = new Float32Array(b, 12, 6), v = new Int16Array(b, 36, h[1] * 6), ix = new Uint16Array(b.slice(36 + h[1] * 12, 36 + h[1] * 12 + h[2] * 2)); const P = new Float32Array(h[1] * 3), N = new Float32Array(h[1] * 3);
+    const b = await loadBytes((import.meta as any).env.BASE_URL + 'eye/hand.bin').catch(() => null); if (!b || new DataView(b).getUint32(0, true) !== 0x48455945) return null; const h = new Uint32Array(b, 0, 3), box = new Float32Array(b, 12, 6), v = new Int16Array(b, 36, h[1] * 6), ix = new Uint16Array(b.slice(36 + h[1] * 12, 36 + h[1] * 12 + h[2] * 2)); const P = new Float32Array(h[1] * 3), N = new Float32Array(h[1] * 3);
     for (let i = 0; i < h[1]; i++) { for (let k = 0; k < 3; k++) P[i * 3 + k] = box[k] + (v[i * 6 + k] / 32767) * box[3 + k]; for (let k = 0; k < 3; k++) N[i * 3 + k] = v[i * 6 + 3 + k] / 32767; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aN', new THREE.BufferAttribute(N, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1)); return g;
   }
   private build(ctx: Ctx, E: Record<string, { value: any }>, tier: number) {
