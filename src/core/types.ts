@@ -161,6 +161,8 @@ export interface StoryAPI {
 
 /** Visual body of the player. */
 export interface RiderAPI {
+  /** length of the wake, 0 none .. 1 full; eased by the rider */
+  wake?: number;
   readonly object: THREE.Object3D; readonly fx: THREE.Object3D;
   init(): Promise<void>;
   /** the realm changed: adapt lights, reset cloth and trails */

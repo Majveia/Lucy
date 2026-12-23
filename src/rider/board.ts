@@ -14,7 +14,7 @@ export const TAIL = [new THREE.Vector3(-half(L) * 0.97, 0.014, L), new THREE.Vec
 
 /** A wing 1.92 m long and 26 mm thick: domed deck, twin channels below, sharp rails, swallow tail. */
 export function boardGeometry(level: number) {
-  const NS = level >= 2 ? 96 : 48, NT = level >= 2 ? 30 : 16; const pos: number[] = [], ix: number[] = [], info: number[] = [];
+  const NS = level >= 2 ? 78 : 48, NT = level >= 2 ? 22 : 16; const pos: number[] = [], ix: number[] = [], info: number[] = [];
   const surf = (s: number, t: number, top: boolean) => { const z = -L + (endZ(t) + L) * s, x = t * half(z), r = rocker(z), a = Math.abs(t); const ends = smooth(0, 0.16, s) * (1 - 0.55 * smooth(0.72, 1, s)); if (top) return [x, r + 0.0070 + 0.0050 * (1 - Math.pow(a, 2.4)) * ends, z]; const th = 0.0045 + 0.0205 * ends * (1 - Math.pow(a, 2.0)); const ch = 0.0070 * Math.exp(-(((Math.abs(x) - 0.092) / 0.030) ** 2)) * smooth(0.10, 0.30, s) * (1 - smooth(0.80, 0.98, s)); return [x, r + 0.0070 - Math.max(0.0042, th - ch), z]; };
   const outline: number[][] = []; for (let i = 0; i <= 160; i++) { const z = -L + 2 * L * (i / 160); outline.push([half(z), z]); } for (let i = 0; i <= 40; i++) { const t = 1 - i / 40, z = endZ(t); outline.push([t * half(z), z]); }
   const edge = (x: number, z: number) => { const ax = Math.abs(x); let m = 1e9; for (let i = 0; i < outline.length - 1; i++) { const a = outline[i], b = outline[i + 1], dx = b[0] - a[0], dz = b[1] - a[1]; const k = Math.min(1, Math.max(0, ((ax - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz + 1e-12))); const u = ax - a[0] - dx * k, w = z - a[1] - dz * k; m = Math.min(m, u * u + w * w); } return Math.sqrt(m); };

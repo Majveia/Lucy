@@ -25,7 +25,7 @@ const polar = (R: number, a: number, x = 0, z = 0) => [Math.sin(a) * R + Math.co
 
 /** Astrolabe and rose window: 0 calendar ring, 1 interlaced rose, 2 crown of processional crosses, 3 eccentric zodiac with its rule. */
 export function haloGeometry(level: number) {
-  const W = new Wires(), T = Math.PI * 2, N = level >= 2 ? 144 : 84, k5 = level >= 2 ? 6 : 4, k4 = level >= 2 ? 5 : 3;
+  const W = new Wires(), T = Math.PI * 2, N = level >= 2 ? 120 : 84, k5 = level >= 2 ? 5 : 4, k4 = level >= 2 ? 4 : 3;
   W.sweep(circle(0.300, N), true, band(0.0030, 0.0024, 0.0009), 0, 0.0030); W.rank = 2; W.sweep(circle(0.2885, N), true, round(0.0009, k4), 0, 0.0009);
   for (let i = 0; i < 120; i++) { const a = (i / 120) * T, big = i % 10 === 0, mid = i % 5 === 0; if (level < 2 && !mid) continue; W.sweep([polar(big ? 0.2800 : mid ? 0.2865 : 0.2900, a), polar(0.2965, a)], false, round(big ? 0.0014 : 0.0007, 4), 0, big ? 0.0014 : 0.0007); }
   W.rank = 1; W.sweep(circle(0.2710, N), true, round(0.0011, k5), 1, 0.0011); W.sweep(circle(0.2060, N), true, round(0.0012, k5), 1, 0.0012);
