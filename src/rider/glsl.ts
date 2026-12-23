@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 import type { SharedUniforms } from '../core/uniforms';
+import { BACK_GLSL, RIM_GLSL } from './back';
 
 /** Uniforms every part of the rider shares: the light that runs through the seams. */
 export function riderUniforms() {
   return {
     /** x steady glow, y beat wave, z position of the song's wavefront (m from the heart), w its strength */
     uSeam: { value: new THREE.Vector4(0.4, 0.3, 9, 0) },
-    /** emissive gold, already scaled to the brightness of the realm */
+    /** emissive gold; the shaders scale it to the brightness of the picture (r_glow) */
     uGoldE: { value: new THREE.Vector3(1, 0.55, 0.18) },
-    /** how bright the world is: 0 night .. 1 noon */
-    uDay: { value: 0 },
     /** brightness of the cosmos inside the cape */
     uCosmos: { value: 1 },
     /** x speed01, y surge, z |carve|, w flash after a pulse */
@@ -19,8 +18,15 @@ export function riderUniforms() {
 export type RiderUniforms = ReturnType<typeof riderUniforms>;
 
 export const RIDER_GLSL = /* glsl */ `
-uniform vec4 uSeam; uniform vec3 uGoldE; uniform float uDay; uniform float uCosmos; uniform vec4 uRide;
-const vec3 R_GOLD = vec3(1.00, 0.66, 0.27);
+#ifndef RIM_N
+#define RIM_N 8
+#endif
+${BACK_GLSL}${RIM_GLSL}
+uniform vec4 uSeam; uniform vec3 uGoldE; uniform float uCosmos; uniform vec4 uRide;
+const vec3 R_GOLD = vec3(1.00, 0.69, 0.32);
+/* what is drawn in light must stay a drawing: brighter at noon, and far away, where a hundred lines share a pixel, only the longest speak */
+float r_glow(){ return mix(1.0,1.7,r_noon()); }
+float r_far(float w){ return smoothstep(0.0035,0.0125,w); }
 /* antialiased line: d distance, hw half width, w pixel footprint (same unit). Energy is kept when thinner than a pixel */
 float r_ln(float d, float hw, float w){ float h=max(hw,w*0.5); return (1.0-smoothstep(h-w*0.5,h+w*0.5+1e-7,abs(d)))*min(1.0,hw/h); }
 float r_edge(float d, float w){ return clamp(0.5+d/max(w,1e-7),0.0,1.0); }
@@ -43,12 +49,12 @@ export const BUMP_GLSL = /* glsl */ `
 vec3 r_bump(vec3 N, vec3 vp, float h, float dir){ vec3 dx=dFdx(-vp), dy=dFdy(-vp); float hx=dFdx(h), hy=dFdy(h); vec3 r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1)*dir; vec3 g=sign(det)*(hx*r1+hy*r2); float lim=abs(det)*1.4; float gl=length(g); g*=min(1.0,lim/max(gl,1e-12)); return normalize(abs(det)*N-g); }
 `;
 
-/** Rider materials: softens the lamp he carries on his own skin, lets the shader set coat and sheen per pixel, writes true velocity. */
+/** Rider materials: the lamp he carries lights the world; on himself, a hand's breadth away, it would drown everything, so there it is even and low; lets the shader set coat and sheen per pixel, writes true velocity. */
 export function finish(mat: THREE.Material, o: { lights?: string; vel?: string; key: string }) {
   const before = mat.onBeforeCompile, k0 = mat.customProgramCacheKey;
   mat.onBeforeCompile = function (s: any, r: any) {
     before.call(mat, s, r);
-    const soft = (THREE.ShaderChunk as any).lights_pars_begin.replace('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', '1.0 / ( lightDistance * lightDistance + 0.34 )');
+    const soft = (THREE.ShaderChunk as any).lights_pars_begin.replace('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', '( lightDistance * lightDistance + 0.25 ) / pow2( lightDistance * lightDistance + 1.9 )');
     s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', soft);
     if (o.lights) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${o.lights}`);
     if (o.vel) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${o.vel}`);

@@ -12,12 +12,13 @@ ${RIDER_GLSL}
 ${BUMP_GLSL}
 uniform mat3 uHeadInv;
 varying vec3 vRest; varying vec3 vRestN; varying vec4 vFd; varying vec3 vMi; varying vec2 vUvm; flat varying float vMat; varying vec3 vPrevW;
-vec3 gAlb, gEmi, gShe; float gRou, gMet, gCC, gCCR, gSheR, gSpec, gH;
-/* gold leaf poured into a groove */
-void inlay(float c, float glow){ gAlb=mix(gAlb,R_GOLD*0.92,c); gRou=mix(gRou,0.24,c); gMet=mix(gMet,1.0,c); gCC*=1.0-0.7*c; gShe*=1.0-c; gEmi+=uGoldE*c*glow; }
+vec3 gAlb, gEmi, gShe; float gRou, gMet, gCC, gCCR, gSheR, gSpec, gH, gFar;
+/* gold leaf poured into a groove; from far away only the long lines of light stay, the ornament rests */
+void seam(float c, float glow){ gAlb=mix(gAlb,R_GOLD*0.92,c); gRou=mix(gRou,0.24,c); gMet=mix(gMet,1.0,c); gCC*=1.0-0.7*c; gShe*=1.0-c; gEmi+=uGoldE*vec3(1.0,1.10,1.28)*c*glow; }
+void inlay(float c, float glow){ glow*=mix(1.0,0.22,gFar); c*=mix(1.0,0.45,gFar); gAlb=mix(gAlb,R_GOLD*0.92,c); gRou=mix(gRou,0.24,c); gMet=mix(gMet,1.0,c); gCC*=1.0-0.7*c; gShe*=1.0-c; gEmi+=uGoldE*c*glow; }
 void riderMat(vec3 V){
   int m=int(vMat+0.5); float cur=(vMi.y-0.5)*2.0, fl=vMi.z*2.0; vec2 uv=vUvm; vec4 wF=max(fwidth(vFd),vec4(1e-6)); float wU=max(length(dFdx(uv)),length(dFdy(uv)))+1e-6; float wP=max(length(dFdx(vRest)),length(dFdy(vRest)))+1e-6;
-  float s0=vFd.x, s1=vFd.y, s2=vFd.z, e=vFd.w; float glow=r_seam(fl);
+  gFar=r_far(wP); float s0=vFd.x, s1=vFd.y, s2=vFd.z, e=vFd.w; float glow=r_seam(fl);
   vec4 nA=l_n3(vRest*2.3+0.17), nB=l_n3(vRest*9.0+0.53); vec3 an=abs(vRestN); an/=an.x+an.y+an.z+1e-4;
   gAlb=vec3(0.02); gEmi=vec3(0.0); gShe=vec3(0.0); gRou=0.6; gMet=0.0; gCC=0.0; gCCR=0.08; gSheR=0.5; gSpec=1.0; gH=0.0;
   if(m==1||m==2||m==6){ /* obsidian, dark ceramic, hands */
@@ -30,22 +31,22 @@ void riderMat(vec3 V){
     float se=0.0;
     if(m==6){ float tip=e-0.0072-0.0035*(nB.g-0.4); float dip=r_edge(-tip,wF.w); ck*=0.8*(1.0-dip); se=r_ln(s0,0.00055,wF.x)*(1.0-dip)*smoothstep(0.0,0.02,uv.y-0.012); gAlb=mix(gAlb,R_GOLD*0.9,dip); gMet=mix(gMet,1.0,dip); gRou=mix(gRou,0.27+0.1*nB.r,dip); gCC*=1.0-dip; gEmi+=uGoldE*dip*(0.05+0.22*glow); }
     else { se=r_ln(s0,0.0010,wF.x); float trim=r_ln(e-0.0060,0.00055,wF.w); inlay(trim*0.9,0.10+0.25*glow); gH-=0.0004*r_ln(e-0.0060,0.0012,wF.w); }
-    inlay(ck,0.10+0.95*glow); gH+=0.00025*ck; inlay(se,0.30+1.9*glow);
+    inlay(ck,0.10+0.95*glow); gH+=0.00025*ck; seam(se,0.30+1.9*glow);
   }
   else if(m==3||m==10){ /* mantle, lining */
     if(m==3){ float fz=nB.r*0.6+l_n3(vRest*31.0).r*0.4; gAlb=vec3(0.0135,0.0122,0.0128)*(0.7+0.6*fz); gRou=0.92; gShe=vec3(0.115,0.105,0.108)*(0.6+0.8*fz); gSheR=0.42; vec2 q=vec2(uv.x,e)*520.0; gH=0.00022*r_twill(q,wU*520.0)+0.00010*fz; }
     else { gAlb=vec3(0.010,0.009,0.021); gRou=0.44; gShe=vec3(0.05,0.045,0.12); gSheR=0.3; vec2 c=floor(uv*26.0); vec3 h=l_hash32(c); vec2 q=(fract(uv*26.0)-0.25-0.5*h.xy)/26.0; float st=r_ln(length(q),0.0011*step(0.45,h.z),wU); inlay(st*0.85,0.12+0.3*glow); }
     vec2 hg=r_harag(vec2(uv.x,e),max(wU,wF.w),m==3?1.0:0.62); float cv=hg.x*step(0.0015,e); float stitch=0.82+0.18*cos((uv.x*0.7+e)*L_TAU/0.0011)*(1.0-smoothstep(0.0003,0.0008,wU));
     inlay(cv,0.035+0.10*glow); gAlb*=mix(1.0,stitch,cv); gRou=mix(gRou,0.40,cv); gH+=0.0011*hg.y*cv;
-    if(m==3){ float r1=r_ln(s0,0.0012,wF.x), r2=r_ln(abs(s0)-0.0052,0.0006,wF.x)*(0.55+0.45*step(0.35,fract(e*150.0))); float in1=step(0.041,e); inlay(max(r1,r2*0.6)*in1,(0.12+1.35*glow*r1)*in1); gH-=0.0007*r_ln(s0,0.0026,wF.x)*in1; }
+    if(m==3){ float r1=r_ln(s0,0.0012,wF.x), r2=r_ln(abs(s0)-0.0052,0.0006,wF.x)*(0.55+0.45*step(0.35,fract(e*150.0))); float in1=step(0.041,e); seam(max(r1,r2*0.6*(1.0-gFar))*in1,(0.12+1.35*glow*r1)*in1); gH-=0.0007*r_ln(s0,0.0026,wF.x)*in1; }
   }
   else if(m==0){ /* knitted under-suit */
     float k=430.0; float h=r_weave(vRest.xy*k,wP*k)*an.z+r_weave(vRest.zy*k,wP*k)*an.x+r_weave(vRest.xz*k,wP*k)*an.y; gH=0.00020*h; gAlb=vec3(0.019,0.018,0.022)*(0.85+0.5*h); gRou=0.62; gShe=vec3(0.045,0.043,0.055); gSheR=0.45;
-    float rib=r_ln(abs(s0)-0.0045,0.0007,wF.x)+r_ln(s1,0.0010,wF.y); gH-=0.0004*min(rib,1.0); gAlb*=1.0-0.4*min(rib,1.0); inlay(r_ln(s0,0.0011,wF.x),0.22+1.7*glow);
+    float rib=r_ln(abs(s0)-0.0045,0.0007,wF.x)+r_ln(s1,0.0010,wF.y); gH-=0.0004*min(rib,1.0); gAlb*=1.0-0.4*min(rib,1.0); seam(r_ln(s0,0.0011,wF.x),0.22+1.7*glow);
   }
   else if(m==4){ /* trousers */
     vec2 q=vec2(uv.x,uv.y)*560.0; float t=r_twill(q,wU*560.0); float slub=l_n3(vec3(uv.x*7.0,uv.y*1.2,0.3)).r; gH=0.00018*t; gAlb=mix(vec3(0.026,0.025,0.030),vec3(0.040,0.038,0.043),slub)*(0.85+0.4*t); gRou=0.86; gShe=vec3(0.075,0.072,0.085); gSheR=0.5;
-    float st=r_ln(abs(s0)-0.0060,0.0005,wF.x)*step(0.3,fract(uv.y*170.0)); gAlb=mix(gAlb,vec3(0.10,0.085,0.06),st*0.8); gH-=0.0008*r_ln(s0,0.0030,wF.x); inlay(r_ln(s0,0.0011,wF.x),0.16+1.5*glow);
+    float st=r_ln(abs(s0)-0.0060,0.0005,wF.x)*step(0.3,fract(uv.y*170.0)); gAlb=mix(gAlb,vec3(0.10,0.085,0.06),st*0.8); gH-=0.0008*r_ln(s0,0.0030,wF.x); seam(r_ln(s0,0.0011,wF.x),0.16+1.5*glow);
   }
   else if(m==5||m==11){ /* linen wraps, sash */
     vec2 q=uv*vec2(620.0,620.0); float t=r_weave(q,wU*620.0); float sl=l_n3(vec3(uv.x*4.0,uv.y*38.0,0.2)).r, dirt=smoothstep(0.35,0.75,nA.r*0.7+nB.b*0.45); vec3 li=mix(vec3(0.60,0.545,0.455),vec3(0.47,0.405,0.315),dirt*0.8); gAlb=li*(0.80+0.28*t+0.22*sl); gAlb*=mix(0.62,1.0,smoothstep(-0.25,0.10,cur+0.1)); gRou=0.88; gShe=vec3(0.10,0.095,0.08); gSheR=0.6; gH=0.00026*t+0.0002*sl;
@@ -81,7 +82,8 @@ export function bodyMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<st
     albedo: /* glsl */ `riderMat(normalize(uCam-vWPos)); diffuseColor.rgb=gAlb;`,
     roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;',
     normal: 'normal=r_bump(normal,vViewPosition,gH,1.0);',
-    emissive: 'totalEmissiveRadiance=gEmi;',
+    emissive: 'totalEmissiveRadiance=gEmi*r_glow();',
+    output: /* glsl */ `{ float zz; vec2 was=r_was(vPrevW,zz); vec3 nV=normalize(normal); float fr=pow(1.0-saturate(dot(nV,normalize(vViewPosition))),3.5); outgoingLight+=r_around(nV,was,1.5+4.5*gRou)*((0.05+0.95*fr)*(0.75*gCC+0.8*gMet*R_GOLD)+gShe*1.6*fr)*(0.35+0.65*vMi.x); outgoingLight+=gAlb*(1.0-gMet)*r_back(vec2(0.5,0.6),4.5)*0.85*uRim.w*vMi.x; vec4 rim=r_rim(vPrevW,1.0-saturate(nV.z)); outgoingLight=mix(outgoingLight,outgoingLight*0.45+rim.rgb*(gMet>0.5?R_GOLD*1.15:mix(vec3(0.92),vec3(1.06,1.02,0.95),saturate(gAlb.r*2.0))),rim.w); }`,
     indirect: /* glsl */ `{ float ao=vMi.x; float nv=saturate(dot(normal,normalize(vViewPosition))); float so=saturate(pow(nv+ao,exp2(-16.0*gRou-1.0))-1.0+ao); irradiance*=ao; radiance*=so;
       #ifdef USE_CLEARCOAT
         clearcoatRadiance*=saturate(ao*1.35);

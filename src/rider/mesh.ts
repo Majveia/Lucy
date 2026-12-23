@@ -27,6 +27,7 @@ export async function loadRider(url: string): Promise<RiderMesh> {
     for (let k = 0; k < 3; k++) pos[i * 3 + k] = lo[k] + (qp[i * 4 + k] / 65535) * ex[k];
     let x = qn[i * 2] / 32767, y = qn[i * 2 + 1] / 32767; const z = 1 - Math.abs(x) - Math.abs(y); const t = Math.max(-z, 0); x += x >= 0 ? -t : t; y += y >= 0 ? -t : t; const l = 32767 / (Math.hypot(x, y, z) || 1); nrm[i * 4] = x * l; nrm[i * 4 + 1] = y * l; nrm[i * 4 + 2] = z * l;
   }
+  mendFingers(n, pos, bi, bw, mi, bind);
   const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(index as Uint16Array, 1));
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true));
   geo.setAttribute('aFd', new THREE.BufferAttribute(fd, 4, true)); geo.setAttribute('aUvm', new THREE.BufferAttribute(uv, 2, true));
@@ -48,4 +49,9 @@ export async function loadRider(url: string): Promise<RiderMesh> {
     return out;
   };
   return { geo, bind, parent, tris: nt, pins };
+}
+
+/** The first export gave every fingertip below one metre to the pelvis (fixed in kit.h, kept here for meshes baked before): hand it to the nearest finger. */
+function mendFingers(n: number, pos: Float32Array, bi: Uint8Array, bw: Uint8Array, mi: Uint8Array, bind: THREE.Vector3[]) {
+  for (let i = 0; i < n; i++) { if (mi[i * 4 + 3] !== MAT.HAND) continue; let lost = 0; for (let k = 0; k < 4; k++) if (bi[i * 4 + k] < 6) lost += bw[i * 4 + k]; if (lost < 3) continue; const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], o = x < 0 ? 16 : 0; let best = 1e9, b = 15; for (const j of [13, 15, 17, 19, 21]) { const p = bind[j + o], q = bind[j - 1 + o]; /* distance to the last phalanx, continued beyond its joint */ const dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, l = Math.hypot(dx, dy, dz) || 1; const t = Math.min(0.05, Math.max(0, ((x - p.x) * dx + (y - p.y) * dy + (z - p.z) * dz) / l)); const d = Math.hypot(x - p.x - (dx / l) * t, y - p.y - (dy / l) * t, z - p.z - (dz / l) * t); if (d < best) { best = d; b = j + o; } } bi.set([b, 0, 0, 0], i * 4); bw.set([255, 0, 0, 0], i * 4); }
 }

@@ -2,33 +2,47 @@ import * as THREE from 'three';
 import type { Ctx } from '../core/types';
 import { fxMaterial } from '../core/scene-kit';
 import { clamp, rng } from '../core/math';
+import { BACK_GLSL } from './back';
 import type { RiderUniforms } from './glsl';
 
-/** Ribbons of light torn from the tail: two silk strands that face the camera and a veil between them. */
+/**
+ * The wake: on black, silk threads of light torn from the two tips of the tail; by day only air that is still turning, with dust in it.
+ * It opens within two metres, thins out towards the lens instead of running through it, and ends in sparks.
+ */
 export class Trail {
   readonly mesh: THREE.Mesh; private N: number; private d: Float32Array; private tex: THREE.DataTexture; private head = 0; private count = 0; private acc = 0; private dist = 0; private last = new THREE.Vector3(); private u;
   constructor(ctx: Ctx, R: RiderUniforms, spark: { value: THREE.Color }) {
-    const N = (this.N = ctx.quality.level >= 3 ? 176 : ctx.quality.level >= 1 ? 128 : 80); this.d = new Float32Array(N * 3 * 4); this.tex = new THREE.DataTexture(this.d, N, 3, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.u = { tTr: { value: this.tex }, uTr: { value: new THREE.Vector4(0, 0, N, 3.0) }, uSpark: spark };
+    const N = (this.N = ctx.quality.level >= 3 ? 176 : ctx.quality.level >= 1 ? 128 : 80); this.d = new Float32Array(N * 3 * 4); this.tex = new THREE.DataTexture(this.d, N, 3, THREE.RGBAFormat, THREE.FloatType); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter;
+    /** uTr: head, samples, capacity, seconds it lives. uWk: length 0..1, seconds of the stub that always stays, distance of the rider from the lens */
+    this.u = { tTr: { value: this.tex }, uTr: { value: new THREE.Vector4(0, 0, N, 3.0) }, uWk: { value: new THREE.Vector4(1, 0.05, 6, 0) }, uSpark: spark };
     const a: number[] = [], ix: number[] = []; for (let k = 0; k < 3; k++) { const C = k === 2 ? 1 : 2, o = a.length / 3; for (let i = 0; i < N; i++) for (let c = 0; c <= C; c++) a.push(i, (c / C) * 2 - 1, k); for (let i = 0; i < N - 1; i++) for (let c = 0; c < C; c++) { const p = o + i * (C + 1) + c, q = p + C + 1; ix.push(p, q, p + 1, p + 1, q, q + 1); } }
     const g = new THREE.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
-    const m = fxMaterial(ctx.U, { name: 'riderTrail', blend: 'add', uniforms: { ...R, ...this.u } as any,
-      vertex: /* glsl */ `uniform highp sampler2D tTr; uniform vec4 uTr; varying vec4 vT; varying vec2 vS; varying float vFade;
+    const m = fxMaterial(ctx.U, { name: 'riderTrail', blend: 'premul', uniforms: { ...R, ...this.u } as any,
+      vertex: /* glsl */ `${BACK_GLSL} uniform highp sampler2D tTr; uniform vec4 uTr, uWk; varying vec4 vT; varying vec4 vS; varying vec4 vB; varying float vG;
         ivec2 at(float i, int r){ int n=int(uTr.z); int k=int(uTr.x)-int(i); return ivec2(((k%n)+n)%n,r); }
         void smp(float i, out vec3 L, out vec3 R, out vec3 U, out float t, out float en, out float ds){ i=clamp(i,0.0,max(uTr.y-1.0,0.0)); vec4 a=texelFetch(tTr,at(i,0),0), b=texelFetch(tTr,at(i,1),0), c=texelFetch(tTr,at(i,2),0); L=a.xyz; t=a.w; R=b.xyz; en=b.w; U=c.xyz; ds=c.w; }
         vec3 smoke(vec3 p, float a){ float k=pow(a,1.35); return (l_curl(p*0.021+vec3(0.0,-uTime*0.012,0.0))*1.25+l_curl(p*0.083)*0.42)*k*0.62+vec3(0.0,0.16*a,0.0); }
-        void main(){ float i=position.x; vec3 L,R,U,L1,R1,U1,L2,R2,U2; float t,en,ds,q; smp(i,L,R,U,t,en,ds); smp(i-1.0,L1,R1,U1,q,q,q); smp(i+1.0,L2,R2,U2,q,q,q); float age=max(uTime-t,0.0), life=age/uTr.w; int k=int(position.z+0.5);
-          vec3 A=k==0?L:R, A1=k==0?L1:R1, A2=k==0?L2:R2; vec3 P; float W=1.0;
-          if(k<2){ P=A+smoke(A+float(k)*17.0,age); vec3 T=A1-A2; T/=max(length(T),1e-4); vec3 v=uCam-P; vec3 s=cross(T,v); s/=max(length(s),1e-4); W=0.026+(0.055+0.34*en)*pow(age,0.62); P+=s*W*position.y; }
-          else { float f=position.y*0.5+0.5; P=mix(L,R,f)+smoke(mix(L,R,f)+9.0,age)*0.8; vec3 sp=R-L; P+=sp*(f-0.5)*(0.25+1.7*en)*age; }
-          float cam=distance(P,uCam); vFade=smoothstep(1.3,5.2,cam)*step(i,uTr.y-1.5); vT=vec4(age,life,en,ds); vS=vec2(position.y,float(k)); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.0); }`,
-      fragment: /* glsl */ `uniform vec3 uSpark; uniform vec3 uGoldE; uniform vec4 uRide; varying vec4 vT; varying vec2 vS; varying float vFade;
-        void main(){ float a=vT.x, l=vT.y, en=vT.z, m=vT.w, s=vS.x; if(l>=1.0||vFade<=0.0) discard; float I=0.0; float n=l_n2(vec2(m*0.013,s*0.11+a*0.05),0.0).r;
-          if(vS.y<1.5){ float sp=smoothstep(0.02,0.55,a); for(int k=0;k<4;k++){ float f=float(k); float c=sp*(0.62*sin(m*(0.16+0.07*f)+f*2.1+vS.y*3.0+a*(0.8+0.5*f))+0.30*(l_n2(vec2(m*0.021+f*0.37,a*0.10+f*0.21),0.0).r-0.5)*2.0); float w=mix(0.30,0.055+0.05*f,sp)*(1.0+0.7*a); I+=exp(-l_sq((s-c)/w))*(0.62-0.11*f); } I+=0.16*exp(-s*s*2.6); I*=1.0-smoothstep(0.72,1.0,abs(s)); }
-          else { float r=l_n2(vec2(m*0.018,s*0.22+0.4),0.0).g; I=0.085*smoothstep(0.25,0.75,n)*(0.4+0.9*r)*(1.0-s*s)*(0.4+1.6*en); }
-          float env=(exp(-a*8.0)*1.25+exp(-a*1.55)*0.62)*(1.0-smoothstep(0.55,1.0,l)); vec3 g=uGoldE*0.95; float gl=length(uGoldE); vec3 c=mix(g,uSpark*gl*0.85,smoothstep(0.10,1.25,a)); c=mix(c,vec3(1.0,0.86,0.66)*gl*1.1,exp(-a*13.0)*0.55); float pw=(0.12+0.88*smoothstep(0.03,0.6,uRide.x))*(0.65+0.75*en+0.35*uBeat.x*exp(-a*3.0)); gl_FragColor=vec4(c*I*env*pw*vFade,0.0); }` });
+        void main(){ if(uTr.y<2.5){ gl_Position=vec4(2.0,2.0,2.0,1.0); vT=vec4(0.0); vS=vec4(0.0); vB=vec4(0.0); vG=0.0; return; } float i=min(position.x,uTr.y-1.0);
+          vec3 L,R,U,L1,R1,U1,L2,R2,U2; float t,en,ds,q,d0; smp(0.0,L1,R1,U1,q,q,d0); smp(i,L,R,U,t,en,ds); smp(i-1.0,L1,R1,U1,q,q,q); smp(i+1.0,L2,R2,U2,q,q,q);
+          float age=max(uTime-t,0.0), T=max(uTr.w*uWk.x,uWk.y), life=age/T; float op=1.0-exp(-max(d0-ds,0.0)/1.05); int k=int(position.z+0.5); vec3 P, sp=R-L;
+          float cam=distance(k==0?L:R,uCam), near=smoothstep(0.52,0.88,cam/max(uWk.z,1.0)), fade=near*(1.0-smoothstep(0.30,1.0,life))*step(position.x,uTr.y-1.5); float px=2.0*uCamNF.z*cam/uRes.y, thin=1.0;
+          if(k<2){ float fk=float(k), bh=max(d0-ds,0.0); vec3 A1=mix(L1,R1,0.5), A2=mix(L2,R2,0.5); vec3 T3=A1-A2; T3/=max(length(T3),1e-4);
+            /* two threads leave the two tips, wind around each other like the interlace on his hem, and come apart */
+            float th=fk*L_PI+(bh*2.35+uTime*5.2)*op+0.6*op*sin(uTime*1.9-bh*0.8), ra=0.5*(1.0-0.38*op)+0.55*en*op+0.16*age; P=mix(L,R,0.5)-sp*cos(th)*ra+U*(sin(th)*0.115*op*(1.0+2.0*en+age)); P+=smoke(P+fk*17.0,age); vec3 v=uCam-P; vec3 s=cross(T3,v); s/=max(length(s),1e-4); float W=(0.005+op*(0.065+0.26*en)+0.14*op*pow(age,0.7))*mix(0.30,1.0,fade), W1=max(W,px*0.75); thin=W/W1; P+=s*W1*position.y*step(0.004,fade); }
+          else { float f=fade>0.004?position.y*0.5+0.5:0.5; P=mix(L,R,f)+smoke(mix(L,R,f)+9.0,age)*0.8+sp*(f-0.5)*(0.25+1.7*en)*age; }
+          vT=vec4(age,op,en,t); vG=d0-ds; vS=vec4(position.y,float(k),fade,thin); vB=vec4(r_back(vec2(0.5,0.42),4.5),r_noon()); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.0); }`,
+      fragment: /* glsl */ `uniform vec3 uSpark; uniform vec3 uGoldE; uniform vec4 uRide; varying vec4 vT; varying vec4 vS; varying vec4 vB; varying float vG;
+        void main(){ float a=vT.x, op=vT.y, en=vT.z, tb=vT.w, s=vS.x; if(vS.z<0.004) discard; float I=0.0, D=0.0, e2=1.0-s*s;
+          if(vS.y<1.5){ for(int k=0;k<4;k++){ float f=float(k); float fl=l_n2(vec2(tb*0.55+f*0.37,0.21+f*0.17+vS.y*0.4),0.0).r; float c=op*(0.60*sin(vG*(1.7+0.8*f)-uTime*(4.1+1.7*f)+f*2.1+vS.y*3.0)+0.40*(fl*2.0-1.0)); float w=mix(0.60,0.080+0.045*f,op); I+=exp(-l_sq((s-c)/w))*(0.9-0.17*f)*smoothstep(0.30,0.62,fl+0.34*(1.0-op)); } I*=e2*(0.45+0.9*smoothstep(0.25,0.7,l_n2(vec2(vG*0.21-uTime*0.9,0.7+vS.y*0.3),0.0).r)); float n=l_n2(vec2(tb*0.9+vS.y*0.3,s*0.22+0.5),0.0).r, n2=l_n2(vec2(tb*2.7,s*0.6+vS.y*0.5),0.0).g; D=smoothstep(0.30,0.78,n*0.7+n2*0.4)*op*e2*e2; }
+          else { float n=l_n2(vec2(tb*0.8,s*0.22+0.4),0.0).g; I=0.11*smoothstep(0.35,0.80,n)*e2*op; D=0.55*smoothstep(0.32,0.80,n)*e2*op; }
+          float pw=smoothstep(0.02,0.5,uRide.x)*(0.60+0.55*en+0.25*uBeat.x*exp(-a*3.0)), env=mix(1.0,0.50,op)*exp(-a*1.5)*vS.z*vS.w; float gl=length(uGoldE); vec3 c=mix(mix(vec3(1.0,0.86,0.66)*gl*0.85,uGoldE,smoothstep(0.0,0.35,op)),uSpark*gl*0.8,smoothstep(0.25,1.2,op*0.55+a));
+          float al=saturate(D*vS.z*pw*exp(-a*0.9)*0.42)*vB.w; vec3 dust=vB.rgb*1.22+uSunCol*0.012; gl_FragColor=vec4(c*I*env*pw*0.62*(1.0-0.94*vB.w)+dust*al,al); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.name = 'riderTrail';
   }
-  clear() { this.count = 0; this.acc = 1; }
+  /** forget where he was: nothing may hang in the air after an arrival, not even in a picture taken with the clock standing still */
+  clear() { this.count = 0; this.acc = 1; this.u.uTr.value.y = 0; }
+  /** wake 0..1, speed, distance to the lens */
+  shape(wake: number, speed: number, lens: number) { const w = this.u.uWk.value; w.x = wake; w.y = 0.9 / Math.max(speed, 1.5); w.z = lens; }
   update(dt: number, time: number, L: THREE.Vector3, R: THREE.Vector3, up: THREE.Vector3, energy: number) {
     if (dt <= 0) return; const N = this.N; this.acc += dt; const step = this.last.distanceTo(L); if (this.count > 1 && step > 60) this.clear();
     if (this.count === 0 || this.acc > 1 / 52) { if (this.count > 0) this.dist += this.last.distanceTo(L); this.head = (this.head + 1) % N; this.count = Math.min(N, this.count + 1); this.acc = 0; this.last.copy(L); if (this.count === 1) { this.put(time, L, R, up, energy); this.head = (this.head + 1) % N; this.count = 2; } }
@@ -37,16 +51,16 @@ export class Trail {
   private put(time: number, L: THREE.Vector3, R: THREE.Vector3, up: THREE.Vector3, e: number) { const d = this.d, N = this.N; let o = this.head * 4; d[o] = L.x; d[o + 1] = L.y; d[o + 2] = L.z; d[o + 3] = time; o += N * 4; d[o] = R.x; d[o + 1] = R.y; d[o + 2] = R.z; d[o + 3] = e; o += N * 4; d[o] = up.x; d[o + 1] = up.y; d[o + 2] = up.z; d[o + 3] = this.dist + this.last.distanceTo(L); }
 }
 
-/** Fine sparks in a GPU ring buffer: the CPU only writes births. */
+/** Fine sparks in a GPU ring buffer: the CPU only writes births. By day the same motes are dust in the sun. */
 export class Embers {
   readonly mesh: THREE.Mesh; private n: number; private i = 0; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private r = rng(77); private first = -1; private num = 0;
   constructor(ctx: Ctx, R: RiderUniforms, spark: { value: THREE.Color }) {
     const n = (this.n = Math.round(560 * ctx.quality.density)); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); g.instanceCount = n; this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(-100), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aA', this.a); g.setAttribute('aB', this.b); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const m = fxMaterial(ctx.U, { name: 'riderEmbers', blend: 'add', uniforms: { ...R, uSpark: spark } as any,
-      vertex: /* glsl */ `attribute vec4 aA; attribute vec4 aB; varying vec3 vE;
-        void main(){ float age=uTime-aA.w, life=0.28+0.95*aB.w*aB.w; if(age<0.0||age>life){ gl_Position=vec4(2.0,2.0,2.0,1.0); vE=vec3(0.0); return; } float k=2.1, x=exp(-k*age); vec3 v=aB.xyz, p=aA.xyz+v*(1.0-x)/k+vec3(0.0,-3.2,0.0)*0.5*age*age; p+=l_curl(aA.xyz*0.13+vec3(0.0,age*0.35,aB.w))*0.9*age*age; vec3 vn=v*x+vec3(0.0,-3.2*age,0.0)-uPlayerVel; float sp=length(vn); vec3 T=vn/max(sp,1e-3); vec3 e=uCam-p; float d=length(e); vec3 s=cross(T,e/max(d,1e-3)); s/=max(length(s),1e-3); float px=2.0*uCamNF.z*d/uRes.y; float w=max(0.0032*(0.5+aB.w),px*0.55); float len=clamp(sp*0.011,0.012,0.42)*(0.4+0.6*(1.0-age/life));
-          p+=s*position.x*w-T*position.y*len; float f=1.0-age/life; vE=vec3(position.x,position.y,f*f*min(1.0,0.0040/w+0.25)*smoothstep(0.5,2.5,d)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`,
-      fragment: /* glsl */ `uniform vec3 uSpark; uniform vec3 uGoldE; varying vec3 vE; void main(){ float i=exp(-vE.x*vE.x*3.0)*(1.0-vE.y)*vE.z; if(i<0.002) discard; float gl=length(uGoldE); vec3 c=mix(uGoldE*vec3(1.0,0.75,0.5),vec3(1.0,0.86,0.62)*gl,smoothstep(0.25,0.95,vE.z)); c=mix(c,uSpark*gl,0.25); gl_FragColor=vec4(c*i*2.6,0.0); }` });
+      vertex: /* glsl */ `${BACK_GLSL} attribute vec4 aA; attribute vec4 aB; varying vec4 vE;
+        void main(){ float age=uTime-aA.w, life=0.28+0.95*aB.w*aB.w; if(age<0.0||age>life){ gl_Position=vec4(2.0,2.0,2.0,1.0); vE=vec4(0.0); return; } float k=2.1, x=exp(-k*age); vec3 v=aB.xyz, p=aA.xyz+v*(1.0-x)/k+vec3(0.0,-3.2,0.0)*0.5*age*age; p+=l_curl(aA.xyz*0.13+vec3(0.0,age*0.35,aB.w))*0.9*age*age; vec3 vn=v*x+vec3(0.0,-3.2*age,0.0)-uPlayerVel; float sp=length(vn); vec3 T=vn/max(sp,1e-3); vec3 e=uCam-p; float d=length(e); vec3 s=cross(T,e/max(d,1e-3)); s/=max(length(s),1e-3); float px=2.0*uCamNF.z*d/uRes.y; float w=max(0.0032*(0.5+aB.w),px*0.55); float len=clamp(sp*0.008,0.012,0.26)*(0.4+0.6*(1.0-age/life));
+          p+=s*position.x*w-T*position.y*len; float f=1.0-age/life; vE=vec4(position.x,position.y,f*f*min(1.0,0.0040/w+0.25)*smoothstep(0.8,3.2,d),mix(1.0,0.7,r_noon())); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); }`,
+      fragment: /* glsl */ `uniform vec3 uSpark; uniform vec3 uGoldE; varying vec4 vE; void main(){ float i=exp(-vE.x*vE.x*3.0)*(1.0-vE.y)*vE.z; if(i<0.002) discard; float gl=length(uGoldE); vec3 c=mix(uGoldE*vec3(1.0,0.80,0.6),vec3(1.0,0.86,0.62)*gl,smoothstep(0.25,0.95,vE.z)); c=mix(c,uSpark*gl,0.25); gl_FragColor=vec4(c*i*2.4*vE.w,0.0); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'riderEmbers';
   }
   clear() { (this.a.array as Float32Array).fill(-100); this.a.needsUpdate = true; this.a.clearUpdateRanges(); }
@@ -55,16 +69,20 @@ export class Embers {
   flush() { if (this.num <= 0) return; for (const at of [this.a, this.b]) { at.clearUpdateRanges(); if (this.num < this.n && this.first + this.num <= this.n) at.addUpdateRange(this.first * 4, this.num * 4); at.needsUpdate = true; } this.first = -1; this.num = 0; }
 }
 
-/** Shadow and glow under the board, projected onto whatever is really there. */
+/** What ties the board to the ground: its soft shadow by day, and the light of its two channels falling on whatever really lies there, with that surface's own colour and shape. */
 export class Contact {
   readonly mesh: THREE.Mesh; private u; private n = new THREE.Vector3(0, 1, 0); private x = new THREE.Vector3(); private z = new THREE.Vector3(); private m = new THREE.Matrix4(); private flash = 0;
-  constructor(private ctx: Ctx, R: RiderUniforms) {
-    const lin = { get value() { return ctx.pipeline.lin?.texture ?? null; }, set value(_v) {} }; this.u = { tLinC: lin, uInvC: { value: new THREE.Matrix4() }, uCt: { value: new THREE.Vector4() } };
+  constructor(private ctx: Ctx, R: RiderUniforms, board: { value: THREE.Matrix4 }) {
+    const get = (f: () => THREE.Texture | null | undefined) => ({ get value() { return f() ?? null; }, set value(_v: any) {} }), P = () => ctx.pipeline; this.u = { tLinC: get(() => P().lin?.texture), tNVC: get(() => P().gbuf?.textures[1]), tAlbC: get(() => P().gbuf?.textures[2]), uBoardM: board, uInvC: { value: new THREE.Matrix4() }, uCt: { value: new THREE.Vector4() } };
     const mat = fxMaterial(ctx.U, { name: 'riderContact', blend: 'premul', side: THREE.BackSide, depthTest: false, uniforms: { ...R, ...this.u } as any, vertex: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragment: /* glsl */ `uniform highp sampler2D tLinC; uniform mat4 uInvC; uniform vec4 uCt; uniform vec3 uGoldE; uniform vec4 uRide; uniform float uDay;
-        void main(){ vec2 uv=gl_FragCoord.xy/uRes; float z=texelFetch(tLinC,ivec2(gl_FragCoord.xy),0).r; vec3 w=(uInvView*vec4(l_viewFromLin(uv,z,uProjInv),1.0)).xyz; vec3 p=(uInvC*vec4(w,1.0)).xyz; if(abs(p.y)>0.5||abs(p.x)>1.5||abs(p.z)>1.9) discard; float h=uCt.x; float so=0.10+0.42*h; vec2 q=vec2(max(abs(p.x)-0.10,0.0)/so,max(abs(p.z)-0.62,0.0)/(so*1.25)); float sh=exp(-dot(q,q))*uCt.y; float side=1.0-smoothstep(0.16,0.42,abs(p.y));
-          vec2 g=vec2(p.x/(0.16+0.55*h),p.z/(0.70+0.40*h)); float gl=exp(-dot(g,g)); float ch=exp(-l_sq((abs(p.x)-0.092)/(0.05+0.20*h)))*exp(-l_sq(p.z/(0.62+0.2*h))); float r=length(p.xz); float ring=exp(-l_sq((r-uCt.w*2.2)/(0.05+0.18*uCt.w)))*uCt.z; vec3 c=uGoldE*((gl*0.10+ch*0.10)*(0.35+0.65*uRide.x+0.8*uRide.y+0.4*uBeat.x)*(1.0-0.55*uDay)+ring*0.55)*uCt.y*side; gl_FragColor=vec4(c,sh*0.55*side*(0.25+0.75*uDay)); }` });
-    mat.blendSrcAlpha = THREE.ZeroFactor; this.mesh = new THREE.Mesh(new THREE.BoxGeometry(3, 1, 3.8), mat); this.mesh.matrixAutoUpdate = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.name = 'riderContact';
+      fragment: /* glsl */ `${BACK_GLSL} uniform highp sampler2D tLinC, tNVC; uniform sampler2D tAlbC; uniform mat4 uInvC, uBoardM; uniform vec4 uCt; uniform vec3 uGoldE; uniform vec4 uRide;
+        void main(){ ivec2 px=ivec2(gl_FragCoord.xy); float z=texelFetch(tLinC,px,0).r; if(z>1e8) discard; vec3 w=(uInvView*vec4(l_viewFromLin(gl_FragCoord.xy/uRes,z,uProjInv),1.0)).xyz; vec3 p=(uInvC*vec4(w,1.0)).xyz; if(abs(p.y)>0.6||abs(p.x)>2.2||abs(p.z)>2.8) discard; float no=r_noon();
+          float h=uCt.x, so=0.10+0.42*h; vec2 q=vec2(max(abs(p.x)-0.10,0.0)/so,max(abs(p.z)-0.62,0.0)/(so*1.25)); float side=1.0-smoothstep(0.22,0.55,p.y), sh=exp(-dot(q,q))*uCt.y*(1.0-smoothstep(0.16,0.42,abs(p.y)));
+          /* six small lamps under the blade, three on each side */
+          vec3 N=l_octDec(texelFetch(tNVC,px,0).xy), al=texelFetch(tAlbC,px,0).rgb; al=max(al*al,vec3(0.02)); vec3 dn=-normalize((uBoardM*vec4(0.0,1.0,0.0,0.0)).xyz); float E=0.0; for(int i=0;i<6;i++){ vec3 o=(uBoardM*vec4(i<3?-0.092:0.092,-0.02,(float(i%3)-1.0)*0.50,1.0)).xyz-w; float r2=dot(o,o)+0.015; vec3 l=o/sqrt(r2); E+=(0.25+0.75*max(dot(N,l),0.0))*max(dot(-l,dn),0.0)/r2; }
+          E*=smoothstep(2.2,1.3,abs(p.x))*smoothstep(2.8,1.8,abs(p.z))*side*uCt.y; float r=length(p.xz), ring=exp(-l_sq((r-uCt.w*2.2)/(0.05+0.18*uCt.w)))*uCt.z*side;
+          vec3 c=uGoldE*vec3(1.0,1.06,1.18)*(al*E*(0.34+0.30*uRide.x+0.45*uRide.y+0.12*uBeat.x+0.8*uRide.w)*mix(1.0,0.8,no)*0.40+(0.10+al)*ring*0.8); gl_FragColor=vec4(c,sh*0.60*(0.22+0.78*no)); }` });
+    this.mesh = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.2, 5.6), mat); this.mesh.matrixAutoUpdate = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.name = 'riderContact';
   }
   land(k: number) { this.flash = Math.max(this.flash, 0.0001); this.u.uCt.value.z = clamp(k); this.u.uCt.value.w = 0; }
   update(dt: number, body: THREE.Vector3, quat: THREE.Quaternion) {

@@ -38,12 +38,13 @@ export const WIN = { lu: 0.25, la: 0.2324, ls: 0.463, lr: 0.201, rv: 0.768, rr: 
 export const LAN = { n: 5, a: 1.55, step: 3.75, sill: 7.6, spring: 20.2, rise: 3.4 };
 /** the rose: the Eye */
 export const ROSE = { y: 38.6, r: 12, z: ZE - 0.9 };
-/** key light: a small golden sun standing exactly behind the rose as seen from the entrance */
-export const SUN_A_ELEV = 0.170; // rad
-export const sunA: [number, number, number] = [0, Math.sin(SUN_A_ELEV), -Math.cos(SUN_A_ELEV)];
-/** cold star, high on the right and ahead: its shafts fall through the south windows to the left, towards the viewer */
-const nb = (x: number, y: number, z: number): [number, number, number] => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
-export const sunB = nb(0.50, 0.92, -0.40);
+/**
+ * The only light there is: a golden star behind the rose. It stands a little to the right, so that its shaft falls aslant
+ * through the nave, along the left arcade and across the floor. Close enough for its rays to spread.
+ */
+export const STAR_A: [number, number, number] = [20, 64, ZE - 0.9 - 140];
+/** the same star when the stone has woken: it has come near, and its light opens over the whole building */
+export const STAR_B: [number, number, number] = [0, 58, -286];
 
 /** two-centred arch: radius for half span a and rise h */
 export const archR = (a: number, h: number) => (h * h + a * a) / (2 * a);
@@ -60,13 +61,14 @@ export const bayZ: number[] = (() => { const o: number[] = []; for (let k = 0; k
 export const crossZ = [ZX0, ZX1];
 
 /** materials */
-export const MAT = { basalt: 0, obsidian: 1, gold: 2, floor: 3, glass: 4, lead: 5, pipe: 6, web: 7, tuff: 8, wax: 9, cloth: 10, dark: 11 } as const;
+export const MAT = { basalt: 0, obsidian: 1, gold: 2, floor: 3, glass: 4, lead: 5, pipe: 6, web: 7, tuff: 8, wax: 9, cloth: 10, dark: 11, fresco: 12 } as const;
 /** light sets, in shipping order */
-export const SETS = ['day', 'candle', 'column', 'rib', 'rose'] as const;
+export const SETS = ['window', 'candle', 'column', 'shaft', 'rose'] as const;
 
 /** halos of candles strung along the line of sight from the entrance to the rose */
 export const EYE0 = { y: 3.0, z: 6 };
-export const HALOS = [-34, -58, -82, -106, -140, -168].map((z, i) => ({ z, y: EYE0.y + (EYE0.z - z) * Math.tan(SUN_A_ELEV), r: 8.6, n: 60 + 6 * (i % 2) }));
+const HALO_ELEV = 0.17;
+export const HALOS = [-34, -58, -82, -106, -140, -168].map((z, i) => ({ z, y: EYE0.y + (EYE0.z - z) * Math.tan(HALO_ELEV), r: 8.6, n: 60 + 6 * (i % 2) }));
 /** fallen shells of vault: launch ramps. z = foot, the lip lies `l` further east */
 export const RAMPS = [{ x: -6.7, z: -44, w: 5.2, l: 13, h: 3.5 }, { x: 6.7, z: -78, w: 5.4, l: 14, h: 4.0 }, { x: -6.7, z: -108, w: 5.0, l: 12, h: 3.2 }];
 /** the surface one rides on, with its normal: the same curve the fallen pieces are built from. Returns 0 outside */
@@ -82,14 +84,14 @@ export const tileOf = (k: number, side: number) => (k * 5 + (side > 0 ? 0 : 7)) 
 /** hanging cloths of gold and copper tiles. Right side: x = plane, (z0,z1) edges, top and hem; q = 1: hangs across a transept arm */
 export interface ClothSpec { x: number; z: number; w: number; top: number; drop: number; q: 0 | 1; nu: number; nv: number; seed: number }
 export const CLOTHS: ClothSpec[] = [
-  { x: -9.35, z: bayZ[2], w: 8.6, top: 25.5, drop: 10.5, q: 0, nu: 54, nv: 46, seed: 1 }, { x: 9.35, z: bayZ[4], w: 8.6, top: 25.5, drop: 11.5, q: 0, nu: 54, nv: 50, seed: 2 },
-  { x: -9.35, z: bayZ[7], w: 8.6, top: 25.5, drop: 11.0, q: 0, nu: 54, nv: 48, seed: 3 }, { x: 9.35, z: bayZ[9], w: 8.6, top: 25.5, drop: 10.0, q: 0, nu: 54, nv: 44, seed: 4 },
+  { x: -10.15, z: bayZ[2], w: 8.6, top: 23.4, drop: 10.5, q: 0, nu: 54, nv: 46, seed: 1 }, { x: 10.15, z: bayZ[4], w: 8.6, top: 23.4, drop: 11.5, q: 0, nu: 54, nv: 50, seed: 2 },
+  { x: -10.15, z: bayZ[7], w: 8.6, top: 23.4, drop: 11.0, q: 0, nu: 54, nv: 48, seed: 3 }, { x: 10.15, z: bayZ[9], w: 8.6, top: 23.4, drop: 10.0, q: 0, nu: 54, nv: 44, seed: 4 },
   { x: -24.5, z: crossZ[0] - HW, w: 17, top: 33, drop: 21, q: 0, nu: 84, nv: 76, seed: 5 }, { x: 24.5, z: crossZ[0] - HW, w: 17, top: 33, drop: 20, q: 0, nu: 84, nv: 72, seed: 6 },
 ];
 /** resting shape of a cloth. u across, v down */
 export function clothPoint(c: ClothSpec, u: number, v: number): [number, number, number] {
   const s = c.x > 0 ? -1 : 1, k = c.seed * 1.7; const gather = 1 - 0.14 * v * (0.5 + 0.5 * Math.sin(k)); const a = (u - 0.5) * gather; const hem = 1 - 0.1 * Math.sin(u * 9 + k) * Math.sin(u * 4.1 + k * 2) - 0.12 * Math.pow(Math.abs(2 * u - 1), 3);
-  const sag = 0.035 * c.drop * 4 * u * (1 - u); const y = c.top - sag * (1 - v) * 0.8 - v * c.drop * hem;
+  const sag = 0.008 * c.drop * 4 * u * (1 - u); const y = c.top - sag * (1 - v) * 0.8 - v * c.drop * hem;
   const f = Math.sin(u * 19 + k + 2.2 * v + Math.sin(v * 5 + k) * 0.7) * 0.34 + Math.sin(u * 41 + k * 3 - 3 * v) * 0.1 + Math.sin(v * 13 + u * 6 + k) * 0.08; const d = 0.12 + (0.25 + 0.75 * v) * (0.36 + f) * (c.w > 12 ? 1.6 : 1);
   return [c.x + s * d, y, c.z + a * c.w];
 }

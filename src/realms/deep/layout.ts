@@ -12,7 +12,15 @@ export const RIN = 2540, ROUT = 5400;
 export const R0 = 3200, TH0 = Math.PI / 6;
 /** azimuth 0 = -Z (the way the rider looks at the spawn), + = right; degrees */
 export const dirOf = (az: number, el: number, o = new THREE.Vector3()) => { const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180; return o.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
-export const SUN = dirOf(-15.9, 9.4);
+/** the place where the rider wakes up, and everything seen from there: azimuth, elevation, distance */
+export const LOOK0 = new THREE.Vector3(R0 * Math.cos(TH0), 248, R0 * Math.sin(TH0));
+export const from = (az: number, el: number, dist: number) => dirOf(az, el).multiplyScalar(dist).add(LOOK0);
+export const EYE = from(-5, 13.5, 7600); export const RS = 250;
+/** disc frame of the Eye: columns side, axis, front. It leans towards the rider's first look and rolls a little */
+export const EYE_AXES = (() => { const to = LOOK0.clone().sub(EYE).normalize(), side = new THREE.Vector3(0, 1, 0).cross(to).normalize(), top = new THREE.Vector3().crossVectors(to, side); const inc = (12.5 * Math.PI) / 180, roll = (-9 * Math.PI) / 180; const y = top.clone().multiplyScalar(Math.cos(inc)).addScaledVector(to, Math.sin(inc)).applyAxisAngle(to, roll).normalize(); const x = side.addScaledVector(y, -side.dot(y)).normalize(); return { x, y, z: new THREE.Vector3().crossVectors(x, y) }; })();
+/** The stream: ringlets between two radii that the Eye has torn loose. Along the orbit (angle falls) they leave the
+ *  plane between a0 and a1, from a1 on they lie in the plane of the accretion disc, at a2 they have become part of it. */
+export const TORN = { r0: 3742, r1: 4520, a0: -0.16, a1: -1.0, a2: -1.52 };
 /** the great standing wave the rider wakes up on: centre x, z, height, spread across and along the first look */
 export const HILL = [R0 * Math.cos(TH0) - 40, R0 * Math.sin(TH0) + 100, 165, 640, 330];
 
@@ -25,6 +33,13 @@ export const TRAINS: [number, number, number, number, number, number][] = [[2790
 export interface H3 { h: number; r: number; s: number }
 /** height of the ring surface and its slope along the radius and along the arc */
 export function ringHeight(x: number, z: number, o: H3): H3 {
+  flat(x, z, o); const r = Math.hypot(x, z), er = 1 / Math.max(r, 1), u = (r - RIN) / (ROUT - RIN); if (u > 0 && u < 1) { const i = Math.min(BANK_N - 1, Math.floor(u * BANK_N)) * 4; o.h += BANK[i]; o.r += BANK[i + 1]; }
+  if (r > TORN.r0 && r < TORN.r1) { const th = Math.atan2(z, x), t = clamp((TORN.a0 - th) / (TORN.a0 - TORN.a1)); if (t > 0 && th > -2) { const S = t * t * (3 - 2 * t), dS = (-6 * t * (1 - t)) / (TORN.a0 - TORN.a1), n = EYE_AXES.y, hp = EYE.y - (n.x * (x - EYE.x) + n.z * (z - EYE.z)) / n.y; const gr = (-(n.x * x + n.z * z) * er) / n.y, gs = (-(-n.x * z + n.z * x) * er) / n.y; const d = hp - o.h; o.h += d * S; o.r += (gr - o.r) * S; o.s = o.s + (gs - o.s) * S + d * dS * er; } }
+  return o;
+}
+/** share of matter left on the torn ringlets */
+export const tornLeft = (r: number, th: number) => (r <= TORN.r0 || r >= TORN.r1 || th > -1.2 ? 1 : Math.max(1 - smooth(-1.2, TORN.a2, th), smooth(-2.3, -2.9, th)));
+function flat(x: number, z: number, o: H3): H3 {
   const r = Math.hypot(x, z), a = Math.atan2(z, x) - TH0, q = r - R0; let h = 0, dr = 0, ds = 0;
   for (const [A, m, k, p] of SWELLS) { const f = m * a - k * q + p, c = Math.cos(f), s = Math.sin(f); h += A * c; dr += A * k * s; ds -= A * m * s; }
   for (const [r0, A, m, L, l0, l1] of TRAINS) { const u = r - r0; if (u <= 0 || u >= L) continue; const e0 = smooth(0, 0.12 * L, u), e1 = 1 - smooth(0.3 * L, L, u), c2 = (1 / l1 - 1 / l0) / L; const f = TAU * (u / l0 + 0.5 * c2 * u * u) - m * a; const E = A * e0 * e1, c = Math.cos(f), s = Math.sin(f); h += E * c; dr -= E * s * TAU * (1 / l0 + c2 * u); ds += E * s * m; }
@@ -33,51 +48,48 @@ export function ringHeight(x: number, z: number, o: H3): H3 {
 }
 const f = (x: number) => { const s = String(+x.toFixed(6)); return /[.e]/.test(s) ? s : s + '.0'; };
 export const RING_GLSL = /* glsl */ `
+uniform sampler2D tBank; /* per ringlet: height of its bank, slope of its bank, kerb, corridor */
 /* height of the ring surface: x height, y slope along the radius, z slope along the arc */
-vec3 ringH(vec2 p, float fine){ float r=length(p), a=atan(p.y,p.x)-${f(TH0)}, q=r-${f(R0)}; vec3 h=vec3(0.0); float t,c,s;
+vec3 ringF(vec2 p, float fine){ float r=length(p), a=atan(p.y,p.x)-${f(TH0)}, q=r-${f(R0)}; vec3 h=vec3(0.0); float t,c,s;
 ${SWELLS.map(([A, m, k, p]) => `  t=${f(m)}*a-(${f(k)})*q+${f(p)}; c=cos(t); s=sin(t); h+=${f(A)}*vec3(c,(${f(k)})*s,-${f(m)}*s);`).join('\n')}
   if(fine>0.0){ float u,E;
 ${TRAINS.map(([r0, A, m, L, l0, l1]) => { const c2 = (1 / l1 - 1 / l0) / L; return `  u=r-${f(r0)}; if(u>0.0&&u<${f(L)}){ E=${f(A)}*fine*smoothstep(0.0,${f(0.12 * L)},u)*(1.0-smoothstep(${f(0.3 * L)},${f(L)},u)); t=${f(TAU)}*(u*${f(1 / l0)}+u*u*${(0.5 * c2).toExponential(5)})-${f(m)}*a; c=cos(t); s=sin(t); h+=E*vec3(c,-s*${f(TAU)}*(${f(1 / l0)}+${c2.toExponential(5)}*u),s*${f(m)}); }`; }).join('\n')}
   }
   h.z/=max(r,1.0); { vec2 q=(p-vec2(${f(HILL[0])},${f(HILL[1])}))/vec2(${f(HILL[3])},${f(HILL[4])}); float d=dot(q,q); if(d<14.0){ float g=${f(HILL[2])}*exp(-d); vec2 gr=-2.0*g*q/vec2(${f(HILL[3])},${f(HILL[4])}); vec2 e=p/max(r,1.0); h+=vec3(g,dot(gr,e),dot(gr,vec2(-e.y,e.x))); } } return h; }
+float ringS(float r, float th){ if(r<${f(TORN.r0)}||r>${f(TORN.r1)}||th<-2.0) return 0.0; float t=clamp((${f(TORN.a0)}-th)*${f(1 / (TORN.a0 - TORN.a1))},0.0,1.0); return t*t*(3.0-2.0*t); }
+float ringLeft(float r, float th){ if(r<=${f(TORN.r0)}||r>=${f(TORN.r1)}||th>-1.2) return 1.0; return max(smoothstep(${f(TORN.a2)},-1.2,th),1.0-smoothstep(-2.9,-2.3,th)); }
+vec3 ringH(vec2 p, float fine){ vec3 h=ringF(p,fine); float r=length(p); if(fine>0.0){ vec4 b=textureLod(tBank,vec2((r-RIN)/(ROUT-RIN),0.5),0.0); h.x+=b.x*fine; h.y+=b.y*fine; } float th=atan(p.y,p.x), S=ringS(r,th); if(S>0.0){ const vec3 n=vec3(${f(EYE_AXES.y.x)},${f(EYE_AXES.y.y)},${f(EYE_AXES.y.z)}), E=vec3(${f(EYE.x)},${f(EYE.y)},${f(EYE.z)}); float t=clamp((${f(TORN.a0)}-th)*${f(1 / (TORN.a0 - TORN.a1))},0.0,1.0), dS=-6.0*t*(1.0-t)*${f(1 / (TORN.a0 - TORN.a1))}; float hp=E.y-(n.x*(p.x-E.x)+n.z*(p.y-E.z))/n.y; vec2 e=p/r; float gr=-dot(n.xz,e)/n.y, gs=-dot(n.xz,vec2(-e.y,e.x))/n.y, d=hp-h.x; h=vec3(h.x+d*S,mix(h.y,gr,S),mix(h.z,gs,S)+d*dS/r); } return h; }
 vec3 ringN(vec2 p, vec3 h){ vec2 er=normalize(p); vec2 es=vec2(-er.y,er.x); vec2 g=er*h.y+es*h.z; return normalize(vec3(-g.x,1.0,-g.y)); }
 `;
 
 // ------------------------------------------------------------------ the ring as matter: a radial profile
-export const PROF_N = 4096;
-/** calm lanes of bright powder between the rubble: radius, half width. The first one is the road under the spawn. */
-export const LANES: [number, number][] = [[R0, 17], [2760, 9], [2985, 7], [3412, 10], [3655, 13], [3930, 8], [4560, 15], [4890, 9], [5210, 11]];
-/** r optical depth, g share of fine dust (forward scattering), b reflectance, a hue (0 warm .. 1 cold) */
+export const PROF_N = 4096, BANK_N = 2048;
+/** Separate ringlets with true gaps between them: inner and outer radius, optical depth, dust, reflectance, hue (0 warm .. 1 cold), bank (slope). The road is the one under the spawn. */
+export const RINGLETS: [number, number, number, number, number, number, number][] = [
+  [2562, 2600, 0.5, 0.7, 0.45, 0.5, 0.03], [2612, 2654, 0.8, 0.5, 0.5, 0.45, -0.03], [2690, 2768, 1.0, 0.45, 0.55, 0.5, 0.05], [2782, 2806, 0.7, 0.8, 0.6, 0.6, 0.05], [2852, 2940, 1.5, 0.4, 0.7, 0.5, 0.06], [2976, 3058, 1.6, 0.5, 0.75, 0.45, 0.055],
+  [3098, 3302, 2.4, 0.45, 0.85, 0.6, 0.075], [3332, 3336, 0.9, 0.9, 0.9, 0.7, 0], [3374, 3506, 1.9, 0.45, 0.8, 0.5, 0.06], [3552, 3634, 1.7, 0.55, 0.8, 0.65, -0.04], [3668, 3673, 0.9, 0.9, 0.9, 0.6, 0], [3702, 3705, 0.7, 0.95, 0.9, 0.6, 0],
+  [3746, 3816, 1.6, 0.5, 0.8, 0.55, 0.02], [3838, 3968, 2.2, 0.45, 0.85, 0.6, 0.02], [3996, 4030, 1.4, 0.7, 0.9, 0.7, 0.02], [4066, 4190, 2.2, 0.45, 0.85, 0.6, 0.02], [4222, 4244, 1.2, 0.8, 0.9, 0.7, 0], [4290, 4396, 2.0, 0.5, 0.85, 0.65, 0.02], [4420, 4512, 1.6, 0.55, 0.8, 0.7, 0.02],
+  [4570, 4576, 0.9, 0.9, 0.9, 0.8, 0], [4622, 4760, 1.6, 0.4, 0.8, 0.75, 0.05], [4796, 4830, 1.1, 0.6, 0.8, 0.8, 0.03], [4884, 5048, 1.7, 0.4, 0.85, 0.85, -0.05], [5082, 5160, 1.2, 0.5, 0.8, 0.85, 0.04], [5322, 5328, 0.9, 0.9, 1, 0.9, 0], [5340, 5349, 1.0, 0.9, 1, 0.9, 0]];
+/** calm lanes of bright powder between the rubble: radius, half width. The first one runs under the spawn. */
+export const LANES: [number, number][] = [[R0, 24], [2896, 9], [3018, 8], [3440, 12], [3594, 8], [3902, 14], [4128, 13], [4344, 10], [4690, 13], [4966, 15]];
+const fr = f; const N_ = PROF_N;
+/** rgba of the first: optical depth, share of fine dust (forward scattering), reflectance, hue; of the second: bank height, bank slope, kerb, corridor */
 export function ringProfile() {
-  const N = PROF_N, d = new Float32Array(N * 4); const h = (n: number, s: number) => { const x = Math.sin(n * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const N = N_, d = new Float32Array(N * 4); const h = (n: number, s: number) => { const x = Math.sin(n * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
   const vn = (x: number, s: number) => { const i = Math.floor(x), t = x - i, u = t * t * (3 - 2 * t); return h(i, s) * (1 - u) + h(i + 1, s) * u; };
   const fbm = (x: number, s: number, o: number) => { let a = 0.5, r = 0, n = 0; for (let i = 0; i < o; i++) { r += a * vn(x, s + i); n += a; a *= 0.62; x *= 2.07; } return r / n; };
-  const plate = (x: number, a: number, b: number, w: number) => smooth(a - w, a + w, x) * (1 - smooth(b - w, b + w, x));
   for (let i = 0; i < N; i++) {
-    const x = (i + 0.5) / N; let tau = 0, dust = 0.35, alb = 0.8, hue = 0.3;
-    const f1 = fbm(x * 46, 1, 6), f2 = fbm(x * 210, 9, 5), f3 = fbm(x * 760, 21, 3);
-    // C: a veil with sharp plateaus
-    const C = plate(x, 0.012, 0.15, 0.004); tau += C * (0.34 + 0.34 * smooth(0.50, 0.62, f1) + 0.22 * f2 + 0.55 * plate(x, 0.052, 0.0585, 0.0008) + 0.8 * plate(x, 0.108, 0.1125, 0.0008));
-    // B: the dense road
-    const B = plate(x, 0.152, 0.545, 0.0035); tau += B * (0.75 + 1.9 * smooth(0.35, 0.72, f1) + 0.55 * f2);
-    // the Silence: a dark gap with two thin wires in it
-    const S = plate(x, 0.545, 0.632, 0.002); tau += S * (0.012 + 0.03 * smooth(0.5, 0.8, f2) + 0.95 * plate(x, 0.5735, 0.5765, 0.0004) + 0.35 * plate(x, 0.606, 0.6105, 0.0005));
-    // A: calm, cold, with one narrow gap that a small moon keeps open
-    const A = plate(x, 0.632, 0.948, 0.0022); tau += A * (0.55 + 0.5 * f1 + 0.28 * f2); tau *= 1 - 0.985 * plate(x, 0.8355, 0.8465, 0.0006);
-    // F: a braided thread outside everything
-    tau += 0.75 * Math.exp(-(((x - 0.981) / 0.0022) ** 2)) + 0.12 * Math.exp(-(((x - 0.9835) / 0.0075) ** 2));
-    dust = clamp(0.16 + 0.75 * smooth(0.42, 0.75, fbm(x * 30 + 3, 33, 5)) + 0.3 * (f3 - 0.5) + 0.35 * S + 0.3 * C + 0.5 * smooth(0.96, 0.97, x));
-    alb = clamp(0.42 + 0.5 * f1 + 0.34 * (f2 - 0.5) + 0.2 * (f3 - 0.5) - 0.28 * C, 0.1, 1);
-    hue = clamp(0.42 + 0.5 * smooth(0.55, 0.75, x) + 0.35 * (fbm(x * 18, 51, 3) - 0.5));
-    const rr = RIN + x * (ROUT - RIN); for (const [l, w] of LANES) { const k = Math.exp(-Math.pow((rr - l) / w, 4)), e = Math.exp(-Math.pow((Math.abs(rr - l) - w * 1.32) / (w * 0.22), 2)); tau = tau + (2.3 - tau) * k; dust = dust + (1 - dust) * k; alb = alb + (0.66 - alb) * k; hue = hue + (0.72 - hue) * k; alb *= 1 - 0.62 * e; tau *= 1 - 0.5 * e; }
+    const x = (i + 0.5) / N, rr = RIN + x * (ROUT - RIN); let tau = 0, dust = 0.5, alb = 0.8, hue = 0.6; const f1 = fbm(x * 60, 1, 6), f2 = fbm(x * 240, 9, 5), f3 = fbm(x * 800, 21, 3);
+    for (const [a, b, T, du, al, hu] of RINGLETS) { if (rr < a - 3 || rr > b + 3) continue; const w = Math.min(1.6, (b - a) * 0.3), m = smooth(a - w, a + w, rr) * (1 - smooth(b - w, b + w, rr)); if (m <= 0) continue; const e = Math.min(rr - a, b - rr), kerb = b - a > 20 ? Math.exp(-Math.max(e, 0) / 5) : 0; /* finer grooves: some are nearly empty */ const g = b - a > 20 ? 0.30 + 1.1 * smooth(0.30, 0.62, f1) * (0.55 + 0.9 * f2) : 1; const slit = b - a > 60 ? 1 - 0.95 * smooth(0.70, 0.76, f2 + 0.18 * (f3 - 0.5)) : 1; tau = m * T * (g * slit + 1.2 * kerb); dust = clamp(du + 0.55 * (f2 - 0.5) + 0.6 * smooth(0.55, 0.8, f1) - 0.3 * kerb); alb = clamp(al * (0.55 + 0.5 * f1 + 0.35 * (f2 - 0.5) + 0.35 * (f3 - 0.5)) + 0.35 * kerb, 0.08, 1); hue = clamp(hu + 0.35 * (f1 - 0.5) - 0.2 * kerb); }
+    if (tau > 0.02) for (const [l, w] of LANES) { const k = Math.exp(-Math.pow((rr - l) / w, 4)), e = Math.exp(-Math.pow((Math.abs(rr - l) - w * 1.25) / (w * 0.18), 2)); tau += (2.3 - tau) * k; dust += (0.94 - dust) * k; alb += (0.72 - alb) * k; alb *= 1 - 0.55 * e; }
     d[i * 4] = tau; d[i * 4 + 1] = dust; d[i * 4 + 2] = alb; d[i * 4 + 3] = hue;
   }
   return d;
 }
+const BANK = (() => { const d = new Float32Array(BANK_N * 4); for (let i = 0; i < BANK_N; i++) { const rr = RIN + ((i + 0.5) / BANK_N) * (ROUT - RIN); let best = 1e9; for (const [a, b, , , , , k] of RINGLETS) { const out = Math.max(a - rr, rr - b, 0); if (out < best) { best = out; const w = b - a; d[i * 4] = (rr - (a + b) / 2) * k; d[i * 4 + 1] = k; d[i * 4 + 2] = out > 0 || w < 20 ? 0 : Math.exp(-Math.min(rr - a, b - rr) / 9); } } let c = 0; for (const [l, w] of LANES) c = Math.max(c, Math.exp(-Math.pow((rr - l) / (w * 1.15), 6))); d[i * 4 + 3] = c; } return d; })();
+export const bankData = () => BANK; void fr;
 
-// ------------------------------------------------------------------ the Eye and the four doors
-export const from = (az: number, el: number, dist: number, y0 = 248) => dirOf(az, el).multiplyScalar(dist).add(new THREE.Vector3(R0 * Math.cos(TH0), y0, R0 * Math.sin(TH0)));
-export const EYE = from(6.5, 13.2, 5600); export const RS = 185;
+// ------------------------------------------------------------------ the four doors
 export const NAVE = from(35, 7.5, 2350);
 export const SEA = from(98, 13, 1900);
 export const GARDEN = from(-158, 27, 1750);
@@ -97,8 +109,13 @@ uniform vec4 uEyeS;   /* ignite, wake, breath, gate */
 uniform vec4 uPetal;  /* nave, sea, garden, dunes 0..1 */
 uniform vec3 uEyeCol; /* irradiance the disc sends out, at 1 km */
 uniform float uIgn;   /* ignite 0..1: life of the whole hub */
-/* sunlight that reaches p after grazing the giant: gold, ember, then night */
-vec3 dSunT(vec3 p){ float s=dot(p,uSunDir); vec3 q=p-uSunDir*s; float a=(length(q)-RP)/50.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(vec3(1.0),t,smoothstep(90.0,-90.0,s)); }
+#define EYE_D2 ${f(7600 * 7600)}
+/* The disc of the Eye is the only light there is. Direction to it, its falloff, and what is left of it past the giant's air: gold, ember, night */
+#define LDIR(p) normalize(uEye.xyz-(p))
+float dFall(vec3 p){ vec3 v=uEye.xyz-p; return min(EYE_D2/dot(v,v),3.4); }
+vec3 dSunT(vec3 p){ vec3 v=uEye.xyz-p; float D2=dot(v,v); v/=sqrt(D2); float s=dot(p,v); vec3 q=p-v*s; float a=(length(q)-RP)/50.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(t,vec3(1.0),smoothstep(-90.0,90.0,s))*min(EYE_D2/D2,3.4); }
+/* the cold counterweight: blue that the giant's own air throws back at everything around it */
+vec3 dBlue(vec3 p, vec3 n){ float r=length(p); return vec3(0.0085,0.0205,0.0480)*(0.30+0.70*max(dot(n,-p/r)*0.5+0.5,0.0))*min(l_sq(3200.0/r),2.0)*uIgn; }
 /* what the giant's air leaves of the light of something far behind it */
 vec3 dAir(vec3 ro, vec3 rd){ float s=-dot(ro,rd); if(s<=0.0) return vec3(1.0); float b=length(ro+rd*s)-RP; return exp(-vec3(0.62,1.45,3.4)*exp(-clamp(b,-8.0,900.0)/36.0)-vec3(1.4)*exp(-clamp(b,-8.0,900.0)/13.0)); }
 /* bending of a direction seen from ro by the Eye's mass, first order */

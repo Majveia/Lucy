@@ -21,6 +21,7 @@ uniform vec4 uAhead;    // light at the end: radiance rgb, w haze per metre
 uniform vec4 uPaneP[3]; // centre of the nearest light-drawings, w = how much of them is written
 uniform vec4 uNave;     // x master light, y front of the arriving light (z), z woven brightness, w kick
 uniform float uT;       // seconds since the fall began
+uniform vec4 uRide;     // x where she is (z), y how many bays ahead of her are awake, z light of the thread, w light of the people
 const vec3 GOLD=vec3(1.0,0.56,0.17), VIOLET=vec3(0.36,0.075,1.0), SAPPHIRE=vec3(0.018,0.25,1.0), EMERALD=vec3(0.16,0.82,0.14), AMBER=vec3(1.0,0.34,0.045);
 float eBar(float z){ return (EZN-z)/EBAR; }
 vec4 eJoined(float b){ return vec4(1.0,smoothstep(${f(SECT[0])},${f(SECT[1])},b),smoothstep(${f(SECT[2])},${f(SECT[3])},b),smoothstep(${f(SECT[4])},${f(SECT[5])},b)); }
@@ -35,17 +36,25 @@ float eIn(float z){ return smoothstep(${f(SQ[0])},${f(SQ[1])},EZN-z); }
 float eSq(float z){ return mix(1.0,${f(SQ[2])},eIn(z)); }
 vec3 eNarrow(vec3 p){ return vec3((p.xy-vec2(0.0,13.0))*eSq(p.z)+vec2(0.0,13.0),p.z); }
 vec3 eEye(vec3 p){ return vec3((uCam.xy-vec2(0.0,13.0))/eSq(p.z)+vec2(0.0,13.0),uCam.z); }
-/* the light arrives from the far end */
-float eLit(float z){ return uNave.x*smoothstep(uNave.y+70.0,uNave.y-70.0,z)*mix(1.0,0.07,eIn(z)); }
+/* a rib wakes when she is uRide.y bays before it: always on the beat, with a flare that settles. Behind her it dies */
+float eWake(float z){ float a=uRide.y-(uRide.x-z)/ERIB; if(a<=0.0) return 0.0; return smoothstep(0.0,0.30,a)*(1.0+0.75*exp(-a*2.4))*(1.0-smoothstep(0.6,3.2,(z-uRide.x)/ERIB)); }
+float eLive(float z){ float u=(EZN-z)/ERIB, i=floor(u), f=u-i; return mix(eWake(EZN-i*ERIB),eWake(EZN-(i+1.0)*ERIB),smoothstep(0.0,1.0,f)); }
+/* what is lit at all: the chambers around her. Further on there is only a breath of it */
+float eLit(float z){ return uNave.x*(0.010+0.990*eLive(z))*mix(1.0,0.07,eIn(z)); }
+/* at the end of what is drawn there is nothing but dark */
+float eDeep(float z){ return smoothstep(EREACH*0.84,EREACH*0.42,uCam.z-z); }
 /* which beat bay, and the window in it: soft lancet on the wall, for reflections and bounce */
 float eWin(float z, float y, float s){ float zc=abs(fract((EZN-z)/ERIB)-0.5); return smoothstep(0.30+s,0.30-s,zc)*smoothstep(14.0-24.0*s,20.0+24.0*s,y)*smoothstep(66.0+30.0*s,54.0-30.0*s,y+zc*44.0); }
 `;
 /** what polished stone sees, and how it is lit (needs the BRDF: G-buffer fragments only) */
 export const EYE_LIT = /* glsl */ `
+vec3 eE1=vec3(0.0), eD1=vec3(0.0); vec4 eE2=vec4(0.0); /* light of the people (strength and where from), light of the thread (where from, strength) */
+/* what shines through or from within answers to who is near: 1 beside one of them, almost nothing where nobody is */
+float eNear(){ return 0.07+clamp(l_max3(eE1)*0.62+eE2.w*0.55,0.0,1.5); }
 float eRake=1.0; /* how open this surface is to the light at the far end: walls and vaults stand behind the ribs */
 vec3 eEnv(vec3 p, vec3 r, float rough){
   float s=max(-r.z,0.0), e=mix(900.0,14.0,sqrt(clamp(rough,0.0,1.0))); vec3 c=uAhead.rgb*(pow(s,e)*mix(5.0,0.8,sqrt(rough))+pow(s,10.0)*0.03);
-  float sx=r.x>=0.0?1.0:-1.0; float t=(sx*EWALL-p.x)/(sx*max(abs(r.x),0.02)); vec3 h=p+r*t; float soft=0.05+rough*0.45; if(h.y>0.0&&h.y<EAPX&&t<900.0){ float id=floor((EZN-h.z)/ERIB); c+=eSong(eBar(h.z),id)*eWin(h.z,h.y,soft)*0.9*exp(-t/130.0); }
+  float sx=r.x>=0.0?1.0:-1.0; float t=(sx*EWALL-p.x)/(sx*max(abs(r.x),0.02)); vec3 h=p+r*t; float soft=0.05+rough*0.45; if(h.y>0.0&&h.y<EAPX&&t<900.0){ float id=floor((EZN-h.z)/ERIB); c+=eSong(eBar(h.z),id)*eWin(h.z,h.y,soft)*0.22*exp(-t/130.0); }
   for(int i=0;i<3;i++){ vec3 q=uPaneP[i].xyz; float a=uPaneP[i].w; if(a<=0.001) continue; float tp=(q.z-p.z)/(r.z<0.0?min(r.z,-1e-3):max(r.z,1e-3)); if(tp<=0.0) continue; vec2 d=abs((p+r*tp).xy-q.xy)-vec2(9.0,20.0); float k=length(max(d,0.0)); c+=GOLD*a*0.75*exp(-k*k/(24.0+rough*900.0)); }
   return c*eLit(p.z+r.z*min(t,300.0)); }
 /* radiance of a surface. alb: base colour, metal 0/1, ao: baked openness. amb = indirect share for the engine's occlusion */
@@ -53,14 +62,14 @@ vec3 eShade(vec3 p, vec3 n, vec3 v, vec3 alb, float rough, float metal, float ao
   float b=eBar(p.z), nv=max(dot(n,v),1e-3); float lit=eLit(p.z); vec3 f0=mix(vec3(0.045),alb,metal), dif=alb*(1.0-metal);
   /* the windows of this bay, left and right, falling off with the distance to the wall */
   float hy=smoothstep(-10.0,34.0,p.y)*smoothstep(100.0,50.0,p.y); float dl=(p.x+EWALL), dr=(EWALL-p.x); float id=floor((EZN-p.z)/ERIB); vec3 sg=eSong(b,id);
-  vec3 win=sg*(max(0.12+0.88*-n.x,0.0)/(1.0+dl*dl*0.0007)+max(0.12+0.88*n.x,0.0)/(1.0+dr*dr*0.0007)); win+=sg*0.55*max(-n.y,0.0)*smoothstep(10.0,46.0,p.y); vec3 wd=dif*win*1.9*max(hy,0.35*smoothstep(30.0,60.0,p.y))*ao*lit;
-  vec3 ind=l_envBRDF(f0,rough,nv)*eEnv(p,reflect(-v,n),rough)*ao; vec3 c=wd+ind;
+  vec3 win=sg*(max(0.12+0.88*-n.x,0.0)/(1.0+dl*dl*0.0007)+max(0.12+0.88*n.x,0.0)/(1.0+dr*dr*0.0007)); win+=sg*0.55*max(-n.y,0.0)*smoothstep(10.0,46.0,p.y); vec3 wd=dif*win*0.13*max(hy,0.35*smoothstep(30.0,60.0,p.y))*ao*lit;
+  vec3 ind=l_envBRDF(f0,rough,nv)*eEnv(p,reflect(-v,n),rough)*ao; vec3 c=wd+ind; { float dl2=length(eD1); vec3 l=eD1/max(dl2,1e-3); float wrap=mix(0.42,max(dot(n,l)*0.90+0.10,0.0),dl2); vec3 k=dif*eE1*wrap*0.85+l_brdf(n,v,l,vec3(0.0),max(rough,0.20),metal)*0.0; vec3 h=normalize(l+v); float nh=max(dot(n,h),0.0), a2=max(rough,0.16); a2*=a2; a2*=a2; float D=a2/(L_PI*l_sq(nh*nh*(a2-1.0)+1.0)); vec3 fr=f0+(1.0-f0)*pow(1.0-max(dot(v,h),0.0),5.0); k+=eE1*fr*min(D,9.0)*0.25*max(dot(n,l),0.0)*dl2; vec3 t=eE2.xyz; float nt=max(dot(n,t)*0.86+0.14,0.0); vec3 ht=normalize(t+v); float nh2=max(dot(n,ht),0.0); float a3=max(rough,0.24); a3*=a3; a3*=a3; float D2=a3/(L_PI*l_sq(nh2*nh2*(a3-1.0)+1.0)); vec3 ft=f0+(1.0-f0)*pow(1.0-max(dot(v,ht),0.0),5.0); k+=vec3(1.0,0.60,0.24)*eE2.w*(dif*nt+ft*min(D2,7.0)*0.25*max(dot(n,t),0.0)); c+=k*ao*uNave.x*mix(1.0,0.35,eIn(p.z)); wd+=k*ao*0.35; }
   /* the light ahead rakes along everything */
-  vec3 L=normalize(vec3(-p.x*0.0016,(15.0-p.y)*0.0016,-1.0)); { vec3 k=l_brdf(n,v,L,alb,max(rough,0.16),metal)*uAhead.rgb*0.9*eRake*max(lit,uNave.x*0.5*eIn(p.z))*mix(0.35,1.0,ao); c+=k/(1.0+l_max3(k)*0.30); }
+  vec3 L=normalize(vec3(-p.x*0.0016,(15.0-p.y)*0.0016,-1.0)); { vec3 k=l_brdf(n,v,L,alb,max(rough,0.16),metal)*uAhead.rgb*0.9*eRake*uNave.x*mix(0.16,0.5,eIn(p.z))*mix(0.35,1.0,ao); c+=k/(1.0+l_max3(k)*0.30); }
   for(int i=0;i<3;i++){ float a=uPaneP[i].w; if(a<=0.001) continue; vec3 d=uPaneP[i].xyz-p; float r2=dot(d,d); vec3 l=d/sqrt(r2+1e-3); float back=smoothstep(-2.0,10.0,p.z-uPaneP[i].z); c+=l_brdf(n,v,l,alb,max(rough,0.22),metal)*GOLD*a*back*ao*820.0/(r2+620.0)*lit; }
   /* the rider's own small light, sheen included */
   vec3 g=l_riderGlow(p,n); c+=g*(dif+f0*0.35)/L_PI; c+=(dif*0.6+f0*0.5)*sg*l_pulse(p,90.0,2.2)*2.0;
-  amb=clamp(l_luma(ind+wd)/max(l_luma(c),1e-4),0.0,1.0); return max(c,0.0); }
+  amb=clamp(l_luma(ind+wd)/max(l_luma(c),1e-4),0.0,1.0); return max(c,0.0)*eDeep(p.z); }
 `;
 
 /** the skeleton everything hangs on: one cross-section per song, blended by weights w = (nave, sea, garden, dunes) */
@@ -69,10 +78,11 @@ const float S0=0.474; const float AX=18.4545, AR=40.4545;
 float aHead(float x){ x=clamp(x,0.0,1.0)*22.0+AX; return sqrt(max(AR*AR-x*x,0.0))/36.0; } /* pointed head: 1 at the crown, 0 at the springing */
 vec2 cNave(float s){ if(s<S0) return vec2(EW,ESPR*s/S0); float a=(s-S0)/(1.0-S0)*1.09783; return vec2(-AX+AR*cos(a),ESPR+AR*sin(a)); }
 vec2 cBez(vec2 a, vec2 b, vec2 c, vec2 d, float t){ float u=1.0-t; return u*u*u*a+3.0*u*u*t*b+3.0*u*t*t*c+t*t*t*d; }
-vec2 cSea(float s){ return cBez(vec2(15.0,-7.0),vec2(50.0,8.0),vec2(39.0,97.0),vec2(2.0,60.0),s); }
-vec2 cWood(float s){ return cBez(vec2(25.0,-3.0),vec2(15.0,30.0),vec2(23.0,70.0),vec2(0.0,80.0),s); }
-vec2 cRing(float s){ float a=mix(-1.15,1.5708,s); return vec2(0.0,28.0)+33.0*vec2(cos(a),sin(a)); }
-vec2 cAll(float s, vec4 w){ return w.x*cNave(s)+w.y*cSea(s)+w.z*cWood(s)+w.w*cRing(s); }
+/* sd: which side. A cathedral is even, a sea, a wood and a canyon are not */
+vec2 cSea(float s, float sd){ return sd>0.0?cBez(vec2(15.0,-7.0),vec2(53.0,9.0),vec2(43.0,104.0),vec2(-4.0,66.0),s):cBez(vec2(15.0,-7.0),vec2(46.0,6.0),vec2(33.0,86.0),vec2(7.0,54.0),s); }
+vec2 cWood(float s, float sd){ return sd>0.0?cBez(vec2(25.0,-3.0),vec2(14.0,30.0),vec2(24.0,72.0),vec2(-4.0,80.0),s):cBez(vec2(23.0,-3.0),vec2(19.0,24.0),vec2(16.0,66.0),vec2(4.0,80.0),s); }
+vec2 cRing(float s, float sd){ float a=mix(-1.15,1.5708,s); return vec2(0.0,28.0)+(33.0+(sd>0.0?2.4:-2.4)*cos(a))*vec2(cos(a),sin(a)); }
+vec2 cAll(float s, vec4 w, float sd){ return w.x*cNave(s)+w.y*cSea(s,sd)+w.z*cWood(s,sd)+w.w*cRing(s,sd); }
 float bump(float s, float c, float w){ float x=(s-c)/w; x*=x; return exp(-x*x); }
 /* half thickness of a rib: x towards the axis, y along the nave */
 vec2 rThick(float s, vec4 w, float major){

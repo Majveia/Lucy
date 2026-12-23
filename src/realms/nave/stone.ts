@@ -15,22 +15,22 @@ attribute vec4 aH; uniform vec4 uKb; uniform vec4 uClock;
 uniform vec4 uRoseRot;
 #endif
 varying vec3 vW, vN; varying vec2 vD, vL; varying vec4 vM; varying vec2 vS;
-void main(){ vec3 p=position, n=normal;
+void main(){ vec3 p=position, n=normal; float pet=1.0;
 #ifdef PETAL
-  { float dz=abs(iA.z+139.5)+abs(iA.x)*0.6; float o=clamp(uKb.z*1.9-dz*0.0058-aH.w*0.10,0.0,1.0); o=o*o*(3.0-2.0*o); float br=0.03*sin(uTime*0.6+iA.z*0.2+aH.z*3.0)*o; float a=(1.62+0.35*sin(aH.z*7.0))*o+br; vec2 hd=vec2(cos(aH.z),sin(aH.z)); vec3 pv=vec3(aH.x,41.0,aH.y); vec3 q=p-pv; float x=dot(q.xz,hd), c=cos(a), s=sin(a); vec3 lat=q-vec3(hd.x*x,q.y,hd.y*x); float curl=o*0.010*q.y*q.y; float nx=x*c-(q.y)*s-curl*0.6, ny=x*s+q.y*c; p=pv+lat*(1.0+0.12*o)+vec3(hd.x*nx,ny,hd.y*nx); float m=dot(n.xz,hd); vec3 ln=n-vec3(hd.x*m,n.y,hd.y*m); float n1=m*c-n.y*s, n2=m*s+n.y*c; n=ln+vec3(hd.x*n1,n2,hd.y*n1); }
+  { /* the webs of the nave stay where the masons put them and turn to glass; only the great flower over the crossing opens */ float cr=step(abs(iA.z+139.5)+abs(iA.x),0.5); float dz=iA.z+208.0+abs(iA.x)*0.6; float o=clamp(uKb.z*1.75-dz*0.0032-aH.w*0.08,0.0,1.0); o=o*o*(3.0-2.0*o); pet=o; float a=cr*((0.60+0.10*sin(aH.z*7.0))*o+0.02*sin(uTime*0.6+aH.z*3.0)*o); vec2 hd=vec2(cos(aH.z),sin(aH.z)); vec3 pv=vec3(aH.x,41.0,aH.y); vec3 q=p-pv; float x=dot(q.xz,hd), c=cos(a), s=sin(a); vec3 lat=q-vec3(hd.x*x,q.y,hd.y*x); float nx=x*c-q.y*s, ny=x*s+q.y*c; p=pv+lat+vec3(hd.x*nx,ny,hd.y*nx); float m=dot(n.xz,hd); vec3 ln=n-vec3(hd.x*m,n.y,hd.y*m); float n1=m*c-n.y*s, n2=m*s+n.y*c; n=ln+vec3(hd.x*n1,n2,hd.y*n1); }
 #endif
 #ifdef ROSE
   { float r=floor(aM.w*4.0+0.5); float a=r<0.5?0.0:(r<1.5?uRoseRot.x:(r<2.5?uRoseRot.y:(r<3.5?uRoseRot.z:uRoseRot.w))); float c=cos(a),s=sin(a); p.xy=mat2(c,s,-s,c)*p.xy; n.xy=mat2(c,s,-s,c)*n.xy; }
 #endif
   p.x*=iB.w; n.x*=iB.w; float q=iA.w; if(q>0.5){ if(q<1.5){ p=vec3(p.z,p.y,-p.x); n=vec3(n.z,n.y,-n.x); } else if(q<2.5){ p.xz=-p.xz; n.xz=-n.xz; } else { p=vec3(-p.z,p.y,p.x); n=vec3(-n.z,n.y,n.x); } }
-  vW=p+iA.xyz; vN=n; vD=aD; vL=aL/16.0+iB.xy; vM=vec4(aM.x,aM.yzw); vS=vec2(iB.z,1.0); if(abs(aM.x*255.0-6.0)<0.5){ float k=max(0.0,distance(vW,uCam)*0.0010-0.045); vW.xz+=normalize(n.xz+1e-5)*k; vS.y=0.045/(0.045+k); } gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0); }`;
+  vW=p+iA.xyz; vN=n; vD=aD; vL=aL/16.0+iB.xy; vM=vec4(aM.x,aM.yzw); vS=vec2(iB.z,pet); if(abs(aM.x*255.0-6.0)<0.5){ float k=max(0.0,distance(vW,uCam)*0.0007-0.045); vW.xz+=normalize(n.xz+1e-5)*k; vS.y=0.045/(0.045+k); } gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0); }`;
 
 const FRAG = NAVE_LIB + LM_LIB + /* glsl */ `
 varying vec3 vW, vN; varying vec2 vD, vL; varying vec4 vM; varying vec2 vS; uniform float uLow;
 vec3 n_bump(vec3 N,vec3 w,float h,float k){ vec3 dx=dFdx(w), dy=dFdy(w); float hx=dFdx(h), hy=dFdy(h); vec3 r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1); vec3 g=sign(det)*(hx*r1+hy*r2); return normalize(abs(det)*N-k*g); }
 /* coursed masonry: returns joint 0..1, id */
 float n_course(vec2 u,vec2 sz,float wob,out vec2 id){ u+=wob; float r=floor(u.y/sz.y); float o=fract(r*0.5)*sz.x+l_hash12(vec2(r,3.0))*0.3*sz.x; vec2 c=vec2(floor((u.x+o)/sz.x),r); id=c; vec2 f=vec2(fract((u.x+o)/sz.x),fract(u.y/sz.y)); vec2 d=min(f,1.0-f)*sz; return min(d.x,d.y); }
-float n_star(vec2 p,float r){ p=abs(p); float a=min(p.x*0.35+p.y,p.y*0.35+p.x); vec2 q=abs(n_rot2(p,0.7854)); float b=min(q.x*0.35+q.y,q.y*0.35+q.x)*1.35; return min(a,b)-r; }
+float n_starlet(vec2 p,float r){ p=abs(p); float a=min(p.x*0.35+p.y,p.y*0.35+p.x); vec2 q=abs(n_rot2(p,0.7854)); float b=min(q.x*0.35+q.y,q.y*0.35+q.x)*1.35; return min(a,b)-r; }
 void main(){
   int m=int(vM.x*255.0+0.5); if(m==1&&vM.w>0.5) m=0; vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 V=uCam-vW; float dist=length(V); V/=dist; bool low=uLow>0.5; float e=vM.y, cav=vM.z, aux=vM.w; vec2 u=vD; float sd=vS.x*13.7;
 #ifdef PARAPET
@@ -51,15 +51,20 @@ void main(){
     vec3 a0=tf?vec3(0.130,0.095,0.078):vec3(0.085,0.088,0.098), a1=tf?vec3(0.255,0.192,0.150):vec3(0.205,0.200,0.195); alb=mix(a0,a1,clamp(n1.r*0.75+bh*0.55-0.2,0.0,1.0)); alb*=0.72+0.56*n3.r; alb*=0.86+0.28*ch; ro=(tf?0.86:0.64)+0.16*(n3.r-0.5); h=0.004*ch+0.0012*ch2+0.0025*n3.r-0.007*jt+0.004*bh; alb*=1.0-0.62*jt; alb=mix(alb,alb*1.7+0.012,e*smoothstep(0.4,0.65,n3.r)); alb=mix(alb,vec3(0.20,0.175,0.150),dust*0.42);
     float pores=smoothstep(0.62,0.8,n4.b); alb*=1.0-0.35*pores*(tf?1.0:0.5); float drip=smoothstep(0.55,0.8,texture(tNoise2,vec2(u.x*0.4+sd,u.y*0.03)).r); alb*=1.0-0.35*drip; ro-=0.16*drip; }
   else if(m==7){ /* vault webs: lapis with gold stars */
-    vec2 g=vec2(u.x*1.12,u.y*1.12); vec2 c=floor(g); vec2 f=fract(g)-0.5+(l_hash22(c+3.0)-0.5)*0.42; float big=l_hash12(c+9.0); float s=n_star(f,0.05+0.10*big*big); float st=1.0-smoothstep(-0.01,0.012+px*1.2,s); st*=step(0.22,l_hash12(c+1.7)); alb=mix(vec3(0.030,0.044,0.110),vec3(0.055,0.090,0.215),n2.r)*(0.7+0.6*n3.r); ro=0.62+0.2*n3.r; float craq=smoothstep(0.86,0.97,n2.g); alb*=1.0-0.5*craq; h=0.003*n3.r-0.003*craq; st*=smoothstep(0.30,0.42,n3.r+0.12); alb=mix(alb,vec3(1.0,0.70,0.30),st); me=st; ro=mix(ro,0.30,st); if(det>0.3&&!low){ /* close by it is a mosaic: small stones, each set by hand and each a little askew */ vec2 tg=u*19.0+(n2.rg-0.5)*2.2; vec2 tc=floor(tg); vec2 tf=fract(tg)-0.5+(l_hash22(tc)-0.5)*0.16; float te=max(abs(tf.x),abs(tf.y)); float k=1.0-smoothstep(9.0,24.0,dist); float gr=smoothstep(0.40,0.45+px*9.0,te)*k; vec2 h2=l_hash22(tc+31.0); vec3 ta=mix(alb*(0.55+1.1*h2.x),vec3(0.10,0.16,0.30),step(0.90,h2.y)*(1.0-st)*0.8); alb=mix(alb,ta,k); float fl=step(0.955,h2.x)*(1.0-st)*k; alb=mix(alb,vec3(1.0,0.68,0.28),fl); me=max(me,fl); ro=mix(ro,0.20+0.25*h2.y,k*0.8); alb=mix(alb,vec3(0.050,0.046,0.042),gr); me*=1.0-gr; ro=mix(ro,0.85,gr); h-=0.004*gr; vec3 tt,tb; l_basis(N,tt,tb); N=normalize(N+(tt*(h2.x-0.5)+tb*(h2.y-0.5))*0.20*k*(1.0-gr)); } alb*=1.0-0.6*cav; if(!gl_FrontFacing){ alb=vec3(0.03,0.028,0.03); me=0.0; ro=0.7; } }
-  else if(m==6){ alb=vec3(0.03); ro=0.08; float k=n_col(vW.z); float run=0.75+0.25*sin(vW.y*0.9-uTime*3.0); emi=uColC*k*11.0*run*mix(1.0,vS.y,0.75); }
+    vec2 g=vec2(u.x*1.12,u.y*1.12); vec2 c=floor(g); vec2 f=fract(g)-0.5+(l_hash22(c+3.0)-0.5)*0.42; float big=l_hash12(c+9.0); float s=n_starlet(f,0.05+0.10*big*big); float st=1.0-smoothstep(-0.01,0.012+px*1.2,s); st*=step(0.22,l_hash12(c+1.7)); alb=mix(vec3(0.030,0.044,0.110),vec3(0.055,0.090,0.215),n2.r)*(0.7+0.6*n3.r); ro=0.62+0.2*n3.r; float craq=smoothstep(0.86,0.97,n2.g); alb*=1.0-0.5*craq; h=0.003*n3.r-0.003*craq; st*=smoothstep(0.30,0.42,n3.r+0.12); alb=mix(alb,vec3(1.0,0.70,0.30),st); me=st; ro=mix(ro,0.30,st); if(det>0.3&&!low){ /* close by it is a mosaic: small stones, each set by hand and each a little askew */ vec2 tg=u*19.0+(n2.rg-0.5)*2.2; vec2 tc=floor(tg); vec2 tf=fract(tg)-0.5+(l_hash22(tc)-0.5)*0.16; float te=max(abs(tf.x),abs(tf.y)); float k=1.0-smoothstep(9.0,24.0,dist); float gr=smoothstep(0.40,0.45+px*9.0,te)*k; vec2 h2=l_hash22(tc+31.0); vec3 ta=mix(alb*(0.55+1.1*h2.x),vec3(0.10,0.16,0.30),step(0.90,h2.y)*(1.0-st)*0.8); alb=mix(alb,ta,k); float fl=step(0.955,h2.x)*(1.0-st)*k; alb=mix(alb,vec3(1.0,0.68,0.28),fl); me=max(me,fl); ro=mix(ro,0.20+0.25*h2.y,k*0.8); alb=mix(alb,vec3(0.050,0.046,0.042),gr); me*=1.0-gr; ro=mix(ro,0.85,gr); h-=0.004*gr; vec3 tt,tb; l_basis(N,tt,tb); N=normalize(N+(tt*(h2.x-0.5)+tb*(h2.y-0.5))*0.20*k*(1.0-gr)); } alb*=1.0-0.6*cav; if(!gl_FrontFacing){ alb=vec3(0.03,0.028,0.03); me=0.0; ro=0.7; } }
+  else if(m==12){ /* fallen sky: lapis and gold leaf on plaster, broken back to the stone where it was struck */
+    vec2 g=u*1.05; vec2 c=floor(g); vec2 f=fract(g)-0.5+(l_hash22(c+3.0)-0.5)*0.42; float big=l_hash12(c+9.0); float st=1.0-smoothstep(-0.01,0.012+px*1.2,n_starlet(f,0.07+0.13*big*big)); st*=step(0.25,l_hash12(c+1.7))*smoothstep(0.34,0.50,n3.r*0.7+n2.g*0.4); alb=mix(vec3(0.034,0.052,0.135),vec3(0.070,0.115,0.260),n2.r)*(0.65+0.7*n3.r); float crq=texture(tNoise2,u*0.61+0.3).g; float crack=smoothstep(0.90,0.985,1.0-abs(crq-0.5)*3.4)*(1.0-smoothstep(16.0,34.0,dist)); float loss=smoothstep(0.93,0.99,e*0.62+n2.r*0.52+n1.g*0.34-0.12*n3.g); vec3 pl=mix(vec3(0.27,0.235,0.195),vec3(0.17,0.135,0.11),n3.r); alb=mix(alb,vec3(1.0,0.70,0.30),st); me=st*(1.0-loss); ro=mix(0.62+0.2*n3.r,0.30,st); alb*=1.0-0.75*crack; alb=mix(alb,pl,loss); ro=mix(ro,0.88,loss); h=0.003*n3.r-0.006*crack-0.010*loss; alb=mix(alb,vec3(0.20,0.175,0.150),dust*0.28); }
+  else if(m==6){ /* a pipe of light in the groove: it stops where the masons stopped, at base, ring and capital */ alb=vec3(0.03); ro=0.08; float y=vW.y; vec2 sp=y<7.0?vec2(1.7,6.7):(y<14.0?vec2(7.35,12.9):(y<25.6?vec2(16.4,25.1):(y<34.5?vec2(26.1,34.0):vec2(35.0,38.2)))); float l=clamp((y-sp.x)/(sp.y-sp.x),0.0,1.0); /* every length is fed from the ring below it and dies away before the next */ float br=step(sp.x,y)*step(y,sp.y)*exp(-l*2.6)*(1.0-l)*smoothstep(0.0,0.03,l); emi=uColC*n_col(vW.z)*br*5.0*mix(1.0,vS.y,0.75); }
   else if(m==10){ alb=vec3(0.35,0.22,0.07); me=0.8; ro=0.4; }
   else { alb=vec3(0.004); ro=0.6; }
 #ifdef VAULT
-  if(m==2&&aux>0.3&&uKb.x>0.002){ float k=n_rib(vW.y,vW.z); float ln=smoothstep(0.3,0.8,aux); vec3 rc=mix(mix(uRibC,vec3(0.08,0.30,1.0),smoothstep(44.0,54.0,vW.y)),vec3(1.0,0.12,0.20),smoothstep(55.0,61.0,vW.y)); emi+=rc*k*ln*11.0; }
+  if(m==2&&aux>0.3&&uKb.x>0.002){ float ln=smoothstep(0.3,0.8,aux); emi+=mix(vec3(1.0,0.62,0.24),vec3(1.0,0.16,0.20),smoothstep(45.0,60.0,vW.y))*n_rib(vW.y,vW.z)*ln*3.4; }
 #endif
 #ifdef PETAL
-  if(uKb.z>0.002){ /* every petal carries a seam of light along its edge; on the beat it runs from the hinge to the tip */ float rim=min(1.0,smoothstep(0.55,0.92,cav)+smoothstep(0.970,0.992,aux)); float w=aux-uClock.x*1.25+0.05; emi+=mix(vec3(1.0,0.58,0.20),vec3(0.30,0.24,1.0),smoothstep(0.35,1.0,aux))*rim*uKb.z*(0.30+2.6*exp(-w*w*18.0)+0.5*uClock.z)*3.2; /* the painted sky keeps burning while the real one opens behind it */ if(m==7) emi+=(alb*(1.0-me)*vec3(0.85,0.75,0.95)+me*vec3(1.0,0.60,0.20)*1.1)*uKb.z*(0.75+0.9*exp(-w*w*6.0)); }
+  if(vS.y>0.002&&m==7){ /* the painted sky turns to leaded glass from the springing up: one petal of the rose in every web, its leading runs to the crown */
+    float w=aux, tr=smoothstep(w*0.75,w*0.75+0.22,vS.y); float ca=clamp(u.x/(4.5*max(w,0.03)),-0.5,0.5); float A=(ca+floor(vS.x*12.0)+0.5)*0.5236, Q=mix(0.21,0.985,w); vec2 q=Q*vec2(sin(A),cos(A)); vec4 g4=textureLod(tRose,vec2(q.x,-q.y)*0.5+0.5,log2(max(1.0,px*1.1/0.0117))); float lead=smoothstep(0.38,0.62,g4.a)*(1.0-smoothstep(0.62,0.80,cav)); vec3 c=pow(max(g4.rgb*g4.rgb,1e-5),vec3(0.80+0.5*n1.r));
+    float run=w-fract(uClock.x-(vW.z-N_ZG)*0.0016)*1.5+0.12; run=exp(-run*run*13.0); vec3 rd=-V; vec2 sg=rd.xz/max(rd.y,0.08)*34.0; vec2 sc=floor(sg); vec2 sh=l_hash22(sc); float star=exp(-dot(fract(sg)-0.2-0.6*sh,fract(sg)-0.2-0.6*sh)*190.0)*step(0.70,sh.x)*sh.y; float far_=1.0-0.45*clamp((vW.z-N_ZE)/224.0,0.0,1.0);
+    vec3 gl=c*(vec3(0.42,0.52,1.0)*(0.16+0.22*n1.g)+vec3(1.0,0.84,0.64)*run*1.25*uKb.y)*far_*lead+vec3(0.75,0.86,1.0)*star*2.2*lead*smoothstep(0.02,0.12,l_luma(c)+0.05); gl+=vec3(1.0,0.72,0.38)*exp(-pow((cav-0.70)*11.0,2.0))*0.10*(0.4+run); alb=mix(alb,vec3(0.012,0.013,0.018),tr); me*=1.0-tr; ro=mix(ro,mix(0.5,0.10,lead),tr); h=mix(h,(1.0-lead)*0.02,tr); emi+=gl*tr+vec3(1.0,0.66,0.30)*tr*(1.0-tr)*4.0*(1.0-step(0.985,vS.y))*1.2; }
 #endif
 #ifdef CONES
   if(aux>0.9&&m==2){ emi+=uColC*uKb.w*uClock.z*0.25; }
@@ -67,7 +72,7 @@ void main(){
   vec3 Ng=N; if(!low&&det>0.01) N=n_bump(N,vW,h,det); if(dot(N,V)<0.02) N=normalize(N+V*(0.04-dot(N,V)));
   vec3 E,D; vec2 mk; n_lm(vL,vW,E,D,mk); 
 #ifdef PETAL
-  E=mix(E,(vec3(0.30,0.40,0.95)+vec3(1.5,0.85,0.35)*(0.25+0.75*uClock.z)*smoothstep(0.9,0.1,vM.w))*uKb.w*0.9+uRibC*uKb.x*0.6,uKb.z); D*=1.0-uKb.z; mk*=1.0-uKb.z;
+  E*=1.0-0.8*vS.y; mk*=1.0-vS.y;
 #endif
   float lE=l_luma(E)+1e-6; vec3 dv=D/lE; float conc=length(dv); vec3 dn=dv/max(conc,1e-3); conc=min(conc,0.97); E*=mix(1.0,(max(dot(N,dn),0.0)+0.22)/(max(dot(Ng,dn),0.0)+0.22),conc);
   E=n_gild(E,me);
@@ -75,10 +80,7 @@ void main(){
   vec3 base=E/L_PI*((1.0-conc)*(0.55+0.45*R.y)+conc*pow(max(dot(R,dn),0.0),mix(16.0,2.0,ro))*mix(6.0,1.8,ro));
   if(me>0.3||m==1) base*=mix(1.0,n_studio(R,ro,vW.z*0.11),m==1?0.85:me)*(m==1?0.62:1.0);
   vec3 rf=n_refl(vW+Ng*0.05,R,ro)*occ; vec3 dif=alb*(1.0-me)*E/L_PI; vec3 amb=dif+Fe*(base+rf); vec3 col=amb;
-  if(uSunA.r+uSunB.r>0.01){ if(mk.x>0.004) col+=l_brdf(N,V,N_SA,alb,max(ro,0.16),me)*n_sunA(vW,0.0)*mk.x; if(mk.y>0.004) col+=l_brdf(N,V,N_SB,alb,max(ro,0.16),me)*n_sunB(vW,0.0)*mk.y; }
-#ifndef PETAL
-  if(uKb.y>0.002&&abs(vW.x)<14.2){ vec3 lp=normalize(N_PJ-vW); col+=l_brdf(N,V,lp,alb,max(ro,0.2),me)*n_beams(vW,0.01)*16.0; }
-#endif
+  { /* the star, seen through the window from here */ float vis=mix(mk.x,mk.y,uKb.w); if(vis>0.004&&uKey.x>0.001){ vec3 s=n_star(vW,0.02+0.16*uKb.w); if(uKb.w>0.01) s=mix(s,s*1.5+n_wash(vW)*3.0,uKb.w); s*=vis; if(s.r+s.g+s.b>0.0005){ vec3 L=normalize(uStar.xyz-vW); float nl=max(dot(N,L),0.0)*smoothstep(-0.02,0.06,dot(Ng,L)); col+=alb*(1.0-me)/L_PI*n_rake(nl)*s+l_brdf(N,V,L,alb*me,max(ro,0.18),me)*s; } } }
   { vec3 l=uPlayer+vec3(0.0,1.1,0.0)-vW; float r2=dot(l,l); float w=clamp(1.0-r2/(uRiderLight.w*uRiderLight.w),0.0,1.0); if(w>0.0) col+=l_brdf(N,V,l/sqrt(r2+1e-4),alb,max(ro,0.14),me)*uRiderLight.rgb*(w*w/(r2+0.6))*3.0; }
   float pl=l_pulse(vW,34.0,1.3); if(pl>0.002) col+=(alb+Fe*0.6)*vec3(1.0,0.62,0.26)*pl*1.4;
   col+=emi; lucyOut(col,clamp(l_luma(amb)/max(l_luma(col),1e-5),0.0,1.0),N,alb,ro,me);
@@ -86,7 +88,7 @@ void main(){
 
 interface Batch { mesh: THREE.Mesh; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; n: number }
 interface Item { mod: number; s: number; mn: THREE.Vector3; mx: THREE.Vector3; A: number[]; B: number[] }
-const CFG: Record<string, { d0: number; d1: number; mat: string }> = { pier: { d0: 9, d1: 38, mat: 'std' }, cross: { d0: 9, d1: 42, mat: 'std' }, bay: { d0: 13, d1: 52, mat: 'bay' }, aisle: { d0: 10, d1: 36, mat: 'std' }, vault: { d0: 12, d1: 52, mat: 'vault' }, cvault: { d0: 16, d1: 70, mat: 'vault' }, avault: { d0: 14, d1: 40, mat: 'std' }, petal: { d0: 1e9, d1: 1e9, mat: 'petal' }, cpetal: { d0: 1e9, d1: 1e9, mat: 'petal' }, end: { d0: 26, d1: 110, mat: 'std' }, rose: { d0: 42, d1: 150, mat: 'rose' }, sanct: { d0: 14, d1: 60, mat: 'std' }, altar: { d0: 24, d1: 90, mat: 'cones' }, shards: { d0: 14, d1: 50, mat: 'std' }, shell: { d0: 1, d1: 2, mat: 'std' } };
+const CFG: Record<string, { d0: number; d1: number; mat: string }> = { pier: { d0: 9, d1: 38, mat: 'std' }, cross: { d0: 9, d1: 42, mat: 'std' }, bay: { d0: 13, d1: 52, mat: 'bay' }, aisle: { d0: 10, d1: 36, mat: 'std' }, vault: { d0: 12, d1: 52, mat: 'vault' }, cvault: { d0: 16, d1: 70, mat: 'vault' }, avault: { d0: 14, d1: 40, mat: 'std' }, petal: { d0: 1e9, d1: 1e9, mat: 'petal' }, cpetal: { d0: 1e9, d1: 1e9, mat: 'petal' }, end: { d0: 26, d1: 110, mat: 'std' }, rose: { d0: 42, d1: 150, mat: 'rose' }, sanct: { d0: 14, d1: 60, mat: 'std' }, altar: { d0: 24, d1: 90, mat: 'cones' }, shards: { d0: 26, d1: 60, mat: 'std' }, rod: { d0: 15, d1: 46, mat: 'std' }, tie: { d0: 16, d1: 60, mat: 'std' }, shell: { d0: 1, d1: 2, mat: 'std' } };
 
 /** the whole building: per frame it picks level of detail and instances for the camera and for its mirror image */
 export class Stone {

@@ -67,45 +67,54 @@ uniform highp sampler2D tCl; uniform ivec2 uClN; uniform mat4 uPrevCloth;
 void r_bs(float x, int n, out int b, out vec4 w, out vec4 d){ float k=clamp(floor(x),0.0,float(n-2)); float t=x-k, t2=t*t, t3=t2*t; vec4 W=vec4(1.0-3.0*t+3.0*t2-t3,4.0-6.0*t2+3.0*t3,1.0+3.0*t+3.0*t2-3.0*t3,t3)/6.0; vec4 D=vec4(-0.5+t-0.5*t2,-2.0*t+1.5*t2,0.5+t-1.5*t2,0.5*t2);
   if(k<0.5){ b=0; w=vec4(W.y+2.0*W.x,W.z-W.x,W.w,0.0); d=vec4(D.y+2.0*D.x,D.z-D.x,D.w,0.0); } else if(k>float(n)-2.5){ b=n-4; w=vec4(0.0,W.x,W.y-W.w,W.z+2.0*W.w); d=vec4(0.0,D.x,D.y-D.w,D.z+2.0*D.w); } else { b=int(k)-1; w=W; d=D; } }
 `;
-const CAPE_VERT = /* glsl */ `
+type Cut = { w0: number; w1: number; len: number; tail: number };
+const capeVert = (c: Cut) => /* glsl */ `
 ${SPLINE}
 attribute vec2 aUV; attribute vec4 aCord;
 void r_cape(int off, out vec3 P, out vec3 U, out vec3 V){ int bx,by; vec4 wx,dx,wy,dy; r_bs(aUV.x*float(uClN.x-1),uClN.x,bx,wx,dx); r_bs(aUV.y*float(uClN.y-1),uClN.y,by,wy,dy); P=vec3(0.0); U=P; V=P;
   for(int j=0;j<4;j++){ vec3 a=vec3(0.0), b=vec3(0.0); for(int i=0;i<4;i++){ vec3 q=texelFetch(tCl,ivec2(bx+i,by+j+off),0).xyz; a+=q*wx[i]; b+=q*dx[i]; } P+=a*wy[j]; U+=b*wy[j]; V+=a*dy[j]; } }
-void r_capeAt(int off, out vec3 P, out vec3 N){ vec3 U,V; r_cape(off,P,U,V); N=cross(V,U); N/=max(length(N),1e-9); if(aCord.w>0.5){ vec3 o=U*(aCord.z>1.5?aCord.z-3.0:0.0)+V*(aCord.z<1.5?aCord.z:0.0); o-=N*dot(o,N); o/=max(length(o),1e-9); vec3 r=N*aCord.x+o*aCord.y; P+=r*0.0042; N=r; } }
+/* gathers: where the cloth is held narrower than it was cut, the surplus stands up in folds that fall from the shoulders. F: height -1..1, amplitude */
+void r_capeAt(int off, out vec3 P, out vec3 N, out vec2 F){ vec3 U,V; r_cape(off,P,U,V); N=cross(V,U); N/=max(length(N),1e-9); vec3 dU=U*float(uClN.x-1), dV=V*float(uClN.y-1); float u=aUV.x, v=aUV.y, wr=mix(${c.w0.toFixed(3)},${c.w1.toFixed(3)},pow(max(v,1e-4),0.8)); float lu=max(length(dU),0.05), lv=max(length(dV),0.05), slack=clamp(1.0-lu/wr,0.0,0.6);
+  float A=min(0.0105+wr*sqrt(slack)*0.043,0.046)*smoothstep(0.02,0.30,v); float q=v*2.7+u*3.0+1.0, ph=L_TAU*5.5*u+1.5*sin(q), h=sin(ph)+0.24*sin(2.0*ph+0.7), d=cos(ph)+0.48*cos(2.0*ph+0.7); float hu=A*d*(L_TAU*5.5+4.5*cos(q)), hv=A*d*4.05*cos(q);
+  vec3 M=N-dU*(hu/(lu*lu))-dV*(hv/(lv*lv)); P+=N*A*h; N=M/max(length(M),1e-9); F=vec2(h*0.8,A);
+  /* the cord of the hem draws the outline of the cape: it is never thinner than a pixel */
+  if(aCord.w>0.5){ vec3 o=U*(aCord.z>1.5?aCord.z-3.0:0.0)+V*(aCord.z<1.5?aCord.z:0.0); o-=N*dot(o,N); o/=max(length(o),1e-9); vec3 r=N*aCord.x+o*aCord.y; float px=2.0*uCamNF.z*distance((modelMatrix*vec4(P,1.0)).xyz,uCam)/uRes.y, R=max(0.0040,px*0.52); P+=r*R; N=r; F.y=0.0040/R; } }
 `;
-/** The sky inside: seen along the view ray, so it never sticks to the cloth. Three star shells and two nebula depths shift against each other as the camera moves. */
+/** The sky inside: seen along the view ray, so it never sticks to the cloth. A far glow, filaments in front of it, black dust in front of those, three shells of stars: each drifts by its own amount when the camera moves. */
 const COSMOS = /* glsl */ `
 vec3 r_cosmos(vec3 rd, vec3 off){
-  vec3 c=vec3(0.0); vec3 p=rd*0.62+off*0.012+vec3(0.13,0.37,0.71); p+=0.10*l_curl(p*1.1); float a=l_fbm3(p*0.95), b=l_fbm3(rd*1.7+off*0.022+vec3(0.6,0.2,0.4)), k=l_n3(p*2.6+0.2).g; float d=smoothstep(0.40,0.72,a);
-  c+=mix(vec3(0.010,0.012,0.050),vec3(0.045,0.10,0.34),d)*(0.55+0.9*b); c+=vec3(0.62,0.13,0.36)*pow(d,2.0)*smoothstep(0.40,0.75,b)*1.05; c+=vec3(1.0,0.56,0.20)*pow(saturate(d*b*2.0-0.62),2.0)*3.2; c+=vec3(0.08,0.42,0.52)*smoothstep(0.55,0.80,b)*(1.0-d)*0.35; c*=mix(1.0,0.18,smoothstep(0.46,0.74,k)*0.9);
+  vec3 p=rd*0.62+off*0.006+vec3(0.13,0.37,0.71), w=l_curl(p*1.1); p+=0.11*w; float a=l_fbm3(p*0.95), g=smoothstep(0.42,0.72,a);
+  vec3 q=rd*1.30+off*0.032+vec3(0.6,0.2,0.4); q+=0.075*l_curl(q*1.7); float f=l_fbm3(q), ri=pow(saturate(1.0-abs(f*2.0-1.02)*3.0),3.0); float du=smoothstep(0.44,0.66,l_fbm3(rd*2.2+off*0.090+vec3(0.3,0.8,0.1)+0.05*w));
+  vec3 c=vec3(0.005,0.007,0.026)+vec3(0.022,0.052,0.190)*g*g; c+=ri*mix(vec3(0.07,0.17,0.52),vec3(0.78,0.20,0.40),smoothstep(0.44,0.62,a))*(0.18+1.25*g); c+=vec3(1.0,0.60,0.27)*pow(saturate(g*f*2.0-0.58),2.0)*4.0; c*=mix(1.0,0.07,du);
   float px=length(fwidth(rd));
-  for(int i=0;i<3;i++){ float R=float(i)*15.0+17.0; vec3 q=rd*R+off*(0.60-0.24*float(i))+float(i)*7.31; vec3 g=floor(q), h=l_hash33(g+float(i)*31.0); vec3 s=g+0.25+0.5*h; float r=length(q-s); float w=max(0.030,px*R*0.62); float e=exp(-r*r/(w*w)); float m=pow(h.x*0.999,9.0)*3.4+0.05; float tw=0.8+0.2*sin(uTime*(1.0+3.0*h.y)+h.z*40.0); vec3 t=mix(vec3(0.62,0.76,1.0),vec3(1.0,0.80,0.55),h.y); c+=t*e*m*tw*step(0.42,h.z)*min(1.0,0.0011/(w*w))*2.4; }
+  for(int i=0;i<3;i++){ float R=float(i)*15.0+17.0; vec3 s=rd*R+off*(0.60-0.24*float(i))+float(i)*7.31; vec3 k=floor(s), h=l_hash33(k+float(i)*31.0); float r=length(s-(k+0.25+0.5*h)); float z=max(0.030,px*R*0.62); float e=exp(-r*r/(z*z)); float m=pow(h.x*0.999,9.0)*3.4+0.05; float tw=0.8+0.2*sin(uTime*(1.0+3.0*h.y)+h.z*40.0); vec3 t=mix(vec3(0.62,0.76,1.0),vec3(1.0,0.80,0.55),h.y); c+=t*e*m*tw*step(0.42,h.z)*min(1.0,0.0011/(z*z))*3.0*mix(1.0,0.35,du); }
   return c; }
 `;
 
-/** Black outside with a gold interlace hem and a tone-on-tone rose; a window into deep space inside. */
-export function capeMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<string, { value: any }>, size: { w0: number; w1: number; len: number; tail: number }, level: number) {
+/** Black outside with a gold interlace hem and a tone-on-tone rose. Inside heavy midnight silk, first of all cloth, lit along its folds; where one looks into it squarely, deep space. */
+export function capeMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<string, { value: any }>, size: Cut, level: number) {
+  const CAPE_VERT = capeVert(size);
   const mat = new THREE.MeshPhysicalMaterial({ name: 'cape', color: 0xffffff, roughness: 0.9, metalness: 0, side: THREE.DoubleSide, ...(level >= 1 ? { sheen: 1, sheenColor: new THREE.Color(1, 1, 1), sheenRoughness: 0.45 } : {}) }); const uniforms = { ...R, ...own }; const f = (x: number) => x.toFixed(4);
   surface(mat, U, {
     key: 'riderCape', uniforms,
-    vertexPars: `${CAPE_VERT}\nvarying vec2 vCuv; varying float vCord; varying vec3 vPrevW;`,
-    vertexNormal: 'vec3 cP,cN; r_capeAt(0,cP,cN); objectNormal=cN;',
-    vertexTransform: /* glsl */ `transformed=cP; vCuv=aUV; vCord=aCord.w; { vec3 pP,pN; r_capeAt(textureSize(tCl,0).y/2,pP,pN); vPrevW=(uPrevCloth*vec4(pP,1.0)).xyz; }`,
+    vertexPars: `${CAPE_VERT}\nvarying vec2 vCuv; varying float vCord; varying vec3 vPrevW; varying vec2 vFold;`,
+    vertexNormal: 'vec3 cP,cN; vec2 cF; r_capeAt(0,cP,cN,cF); objectNormal=cN; vFold=cF;',
+    vertexTransform: /* glsl */ `transformed=cP; vCuv=aUV; vCord=aCord.w; { vec3 pP,pN; vec2 pF; r_capeAt(textureSize(tCl,0).y/2,pP,pN,pF); vPrevW=(uPrevCloth*vec4(pP,1.0)).xyz; }`,
     fragmentPars: /* glsl */ `${RIDER_GLSL}\n${BUMP_GLSL}\n${COSMOS}
-      varying vec2 vCuv; varying float vCord; varying vec3 vPrevW; uniform vec3 uAnchor; vec3 gAlb,gEmi,gShe; float gRou,gMet,gH,gSpec,gWin;
-      void capeMat(bool outside){ float u=vCuv.x, v=vCuv.y; float W=mix(${f(size.w0)},${f(size.w1)},pow(v,0.8)), L=${f(size.len)}+${f(size.tail)}*pow(abs(2.0*u-1.0),1.4); vec2 m=vec2((u-0.5)*W,v*L); float dl=u*W, dr=(1.0-u)*W, db=(1.0-v)*L; float e=min(min(dl,dr),db); float s=db<min(dl,dr)?m.x:m.y; float w=max(length(dFdx(m)),length(dFdy(m)))+1e-6; float glow=r_seam(0.35+m.y);
+      varying vec2 vCuv; varying float vCord; varying vec3 vPrevW; varying vec2 vFold; uniform vec3 uAnchor; vec3 gAlb,gEmi,gShe; float gRou,gMet,gH,gSpec,gWin,gAO;
+      void capeMat(bool outside, float nv){ float fo=outside?vFold.x:-vFold.x; /* 1 on the crest of a fold as seen from this side, -1 in its valley */ gAO=mix(0.30,1.0,smoothstep(-0.95,0.60,fo)); float u=vCuv.x, v=vCuv.y; float W=mix(${f(size.w0)},${f(size.w1)},pow(v,0.8)), L=${f(size.len)}+${f(size.tail)}*pow(abs(2.0*u-1.0),1.4); vec2 m=vec2((u-0.5)*W,v*L); float dl=u*W, dr=(1.0-u)*W, db=(1.0-v)*L; float e=min(min(dl,dr),db); float s=db<min(dl,dr)?m.x:m.y; float w=max(length(dFdx(m)),length(dFdy(m)))+1e-6; float glow=r_seam(0.35+m.y);
         vec4 n=l_n3(vec3(m*7.0,0.37)), n2=l_n3(vec3(m*31.0,0.71)); gMet=0.0; gSpec=1.0; gWin=0.0; gH=0.0;
         vec3 c0=vec3(0.0105,0.0098,0.0112); gAlb=c0*(0.7+0.7*n2.r); gRou=0.90; gShe=vec3(0.092,0.086,0.096)*(0.55+0.9*n.r); gH=0.00022*r_twill(m*480.0,w*480.0)+0.00012*n2.r;
         if(outside){
           /* tone on tone: a rose of concentric rings and petals in glossy black thread, one gold ring */
           vec2 q=m-vec2(0.0,0.47); float r=length(q), a=atan(q.x,q.y); float k=L_TAU/12.0, b=abs(mod(a+k*0.5,k)-k*0.5); vec2 c=vec2(sin(b),cos(b))*r; float t=max(max(r_ln(r-0.060,0.0035,w),r_ln(r-0.150,0.0035,w)),r_ln(r-0.212,0.0050,w)); t=max(t,r_ln(length(c-vec2(0.0,0.105))-0.0270,0.0032,w)); t=max(t,r_ln(length(c-vec2(0.0,0.181))-0.0180,0.0030,w)); t=max(t,r_ln(length(q)-0.020,0.0045,w)); float in1=step(0.062,e); t*=in1; gRou=mix(gRou,0.34,t); gAlb=mix(gAlb,vec3(0.020,0.018,0.021),t); gShe*=1.0-0.7*t; gH+=0.0008*t;
           float g=r_ln(r-0.1665,0.0011,w)*in1; gAlb=mix(gAlb,R_GOLD*0.9,g); gMet=mix(gMet,1.0,g); gRou=mix(gRou,0.36,g); gEmi+=uGoldE*g*(0.05+0.7*glow); }
-        else { gWin=smoothstep(0.0105,0.0125,e); }
-        vec2 hg=outside?r_harag(vec2(s,e-0.004),w,1.42):vec2(r_ln(e-0.0085,0.0016,w)); float st=0.84+0.16*cos((s*0.7+e)*L_TAU/0.0013)*(1.0-smoothstep(0.0003,0.0009,w)); gAlb=mix(gAlb,R_GOLD*0.92*st,hg.x); gMet=mix(gMet,1.0,hg.x); gRou=mix(gRou,0.38,hg.x); gShe*=1.0-hg.x; gH+=0.0013*hg.y*hg.x; gEmi+=uGoldE*hg.x*(0.035+0.12*glow);
-        if(vCord>0.5){ gAlb=R_GOLD*0.95; gMet=1.0; gRou=0.30; gEmi=uGoldE*(0.05+0.55*glow); gShe=vec3(0.0); gWin=0.0; gH=0.0004*sin((m.x+m.y)*L_TAU/0.006)*(1.0-smoothstep(0.0012,0.003,w)); } }`,
-    albedo: /* glsl */ `gEmi=vec3(0.0); vec3 cV=normalize(uCam-vWPos); capeMat(gl_FrontFacing); { vec3 sky=r_cosmos(-cV,uCam-uAnchor); float nv=abs(dot(normalize(vWNrm),cV)); gEmi+=sky*uCosmos*gWin*(0.62+0.38*nv)*(1.0+1.4*uRide.w+0.25*uBeat.x); } gAlb*=1.0-gWin; gShe*=1.0-gWin; gSpec=1.0-gWin; diffuseColor.rgb=gAlb;`,
-    roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;', normal: 'normal=r_bump(normal,vViewPosition,gH*(1.0-gWin),faceDirection);', emissive: 'totalEmissiveRadiance=gEmi;',
+        else { gAlb=vec3(0.0085,0.0090,0.0240)*(0.75+0.5*n.r); gRou=0.40; gShe=vec3(0.085,0.090,0.19); gH=0.00014*r_weave(m*700.0,w*700.0); gWin=smoothstep(0.0115,0.0165,e)*smoothstep(0.14,0.78,nv)*mix(0.14,1.0,smoothstep(-0.9,0.45,fo))*mix(0.35,1.0,smoothstep(0.04,0.42,v)); }
+        float fr=r_far(w); vec2 hg=(outside?r_harag(vec2(s,e-0.004),w,1.42):vec2(r_ln(e-0.0085,0.0016,w)))*mix(1.0,0.42,fr); float st=0.84+0.16*cos((s*0.7+e)*L_TAU/0.0013)*(1.0-smoothstep(0.0003,0.0009,w)); gAlb=mix(gAlb,R_GOLD*0.92*st,hg.x); gMet=mix(gMet,1.0,hg.x); gRou=mix(gRou,0.38,hg.x); gShe*=1.0-hg.x; gH+=0.0013*hg.y*hg.x; gEmi+=uGoldE*hg.x*(0.035+0.12*glow)*mix(1.0,0.3,fr);
+        if(vCord>0.5){ gAlb=R_GOLD*0.95; gMet=1.0; gRou=0.30; gEmi=uGoldE*vec3(1.0,1.08,1.22)*(0.10+0.50*glow)*mix(0.55,1.0,vFold.y); gShe=vec3(0.0); gWin=0.0; gAO=1.0; gH=0.0004*sin((m.x+m.y)*L_TAU/0.006)*(1.0-smoothstep(0.0012,0.003,w)); } }`,
+    albedo: /* glsl */ `gEmi=vec3(0.0); vec3 cV=normalize(uCam-vWPos); { float nv=abs(dot(normalize(vWNrm),cV)); vec3 sky=r_cosmos(-cV,uCam-uAnchor); capeMat(gl_FrontFacing,nv); gEmi+=sky*uCosmos*gWin*(1.0+1.4*uRide.w+0.25*uBeat.x); } gAlb*=1.0-0.8*gWin; gShe*=1.0-0.6*gWin; gSpec=1.0-0.8*gWin; diffuseColor.rgb=gAlb;`,
+    roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;', normal: 'normal=r_bump(normal,vViewPosition,gH*(1.0-gWin),faceDirection);', emissive: 'totalEmissiveRadiance=gEmi*r_glow();', indirect: 'irradiance*=gAO; radiance*=mix(gAO,1.0,0.25);',
+    output: /* glsl */ `{ float zz; vec2 was=r_was(vPrevW,zz); vec3 nV=normalize(normal); float g=pow(1.0-saturate(dot(nV,normalize(vViewPosition))),2.0); outgoingLight+=r_around(nV,was,3.0)*(gShe*5.0*(0.12+0.88*g)+0.6*gMet*R_GOLD)*gAO; vec4 rim=r_rim(vPrevW,max(1.0-saturate(nV.z),0.5)); outgoingLight=mix(outgoingLight,outgoingLight*0.5+rim.rgb*(vCord>0.5?R_GOLD*1.15:vec3(0.92,0.90,0.90)),rim.w); }`,
   });
   finish(mat, { key: 'cape',
     lights: /* glsl */ `material.specularColorBlended*=gSpec; material.specularF90*=gSpec;
@@ -114,7 +123,7 @@ export function capeMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<st
       #endif`,
     // the stars inside are at infinity: they follow the camera's rotation, not the cloth
     vel: /* glsl */ `{ vec2 vb=r_vel(vWPos,vPrevW); vec4 a=uPrevViewProj*vec4(vWPos,1.0), b=uPrevViewProj*vec4(uCam+(vWPos-uCam)*4000.0,1.0); vec2 vs=clamp((b.xy/b.w-a.xy/a.w)*0.5,-1.0,1.0); gNrmVel.zw=mix(vb,vs,step(0.5,gWin)); }` });
-  const depth = depthTwin(U, uniforms, CAPE_VERT, '{ vec3 cP,cN; r_capeAt(0,cP,cN); transformed=cP; }', 'cape', THREE.DoubleSide); return { mat, depth };
+  const depth = depthTwin(U, uniforms, CAPE_VERT, '{ vec3 cP,cN; vec2 cF; r_capeAt(0,cP,cN,cF); transformed=cP; }', 'cape', THREE.DoubleSide); return { mat, depth };
 }
 /** uv grid plus a gold cord sewn around the open edges */
 export function capeGeometry(U: number, V: number) {
@@ -139,9 +148,10 @@ export function ribbonMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<
     fragmentPars: /* glsl */ `${RIDER_GLSL}\n${BUMP_GLSL}\nvarying vec4 vRib; varying vec3 vPrevW; vec3 gAlb,gEmi; float gRou,gMet,gH;
       void ribMat(){ vec2 m=vRib.xy; float w=max(length(dFdx(m)),length(dFdy(m)))+1e-6; float e=vRib.z-abs(m.x), end=vRib.w-m.y; float sl=l_n3(vec3(m.x*8.0,m.y*3.0,0.4)).r; float t=r_weave(m*640.0,w*640.0); gAlb=mix(vec3(0.60,0.545,0.455),vec3(0.50,0.435,0.345),sl)*(0.85+0.25*t); gRou=0.88; gMet=0.0; gH=0.00022*t; float glow=r_seam(0.3+m.y);
         float g=max(r_ln(e-0.0030,0.0010,w),0.8*r_ln(e-0.0060,0.0004,w)); float z=step(end,0.16)*step(0.03,end); g=max(g,z*max(r_ln(fract(end*32.0)/32.0-0.0156,0.0011,w),r_ln((abs(fract(end*32.0+0.5)-0.5)*2.0-abs(m.x)/max(vRib.z,1e-3)*0.8)*0.010,0.0009,w)));
-        gAlb=mix(gAlb,R_GOLD*0.92,g); gMet=g; gRou=mix(gRou,0.36,g); gEmi=uGoldE*g*(0.03+0.16*glow); }`,
+        g*=mix(1.0,0.4,r_far(w)); gAlb=mix(gAlb,R_GOLD*0.92,g); gMet=g; gRou=mix(gRou,0.36,g); gEmi=uGoldE*g*(0.03+0.16*glow); }`,
     albedo: 'ribMat(); diffuseColor.rgb=gAlb;', roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;', normal: 'normal=r_bump(normal,vViewPosition,gH,faceDirection);',
-    emissive: /* glsl */ `{ vec3 N=normalize(vWNrm)*faceDirection; float back=max(-dot(N,uSunDir),0.0); totalEmissiveRadiance=gEmi+gAlb*uSunCol*back*(1.0-gMet)*0.055; }`,
+    emissive: /* glsl */ `{ vec3 N=normalize(vWNrm)*faceDirection; float back=max(-dot(N,uSunDir),0.0); totalEmissiveRadiance=gEmi*r_glow()+gAlb*uSunCol*back*(1.0-gMet)*0.055; }`,
+    output: /* glsl */ `{ vec4 rim=r_rim(vPrevW,0.7); float zz; vec2 was=r_was(vPrevW,zz); /* linen lets the light behind it through */ outgoingLight+=gAlb*(1.0-gMet)*r_back(was,3.0)*0.16; outgoingLight=mix(outgoingLight,outgoingLight*0.5+rim.rgb*0.9,rim.w); }`,
   });
   finish(mat, { key: 'ribbon', vel: 'gNrmVel.zw=r_vel(vWPos,vPrevW);' }); const depth = depthTwin(U, uniforms, RIB_VERT, '{ vec3 cP,cN; r_rib(0,cP,cN); transformed=cP; }', 'ribbon', THREE.DoubleSide); return { mat, depth };
 }

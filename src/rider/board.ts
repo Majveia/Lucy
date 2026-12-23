@@ -32,9 +32,9 @@ export function boardMaterial(U: SharedUniforms, R: RiderUniforms, motion: { val
   surface(mat, U, {
     key: 'riderBoard', uniforms: { ...R }, vertexPars: 'attribute vec2 aEd; varying vec3 vB; varying vec2 vEd;', vertexTransform: 'vB=position; vEd=aEd;',
     fragmentPars: /* glsl */ `${RIDER_GLSL}\n${BUMP_GLSL}
-      varying vec3 vB; varying vec2 vEd; vec3 gAlb,gEmi; float gRou,gMet,gCC,gCCR,gH;
-      void put(float c, float glow){ gAlb=mix(gAlb,R_GOLD*0.94,c); gRou=mix(gRou,0.22,c); gMet=mix(gMet,1.0,c); gCC*=1.0-0.6*c; gEmi+=uGoldE*c*glow; }
-      void boardMat(){ vec2 m=vB.xz; float w=max(length(dFdx(m)),length(dFdy(m)))+1e-6, we=max(fwidth(vEd.x),1e-6); float e=vEd.x, ax=abs(m.x); float fl=abs(m.y)*1.1; float glow=r_seam(1.35+fl); vec4 n=l_n3(vec3(m*2.1,0.2)), n2=l_n3(vec3(m*11.0,0.6));
+      varying vec3 vB; varying vec2 vEd; vec3 gAlb,gEmi; float gRou,gMet,gCC,gCCR,gH,gFar;
+      void put(float c, float glow){ glow*=mix(1.0,0.45,gFar); c*=mix(1.0,0.6,gFar); gAlb=mix(gAlb,R_GOLD*0.94,c); gRou=mix(gRou,0.22,c); gMet=mix(gMet,1.0,c); gCC*=1.0-0.6*c; gEmi+=uGoldE*c*glow; }
+      void boardMat(){ vec2 m=vB.xz; float w=max(length(dFdx(m)),length(dFdy(m)))+1e-6, we=max(fwidth(vEd.x),1e-6); gFar=r_far(w); float e=vEd.x, ax=abs(m.x); float fl=abs(m.y)*1.1; float glow=r_seam(1.35+fl); vec4 n=l_n3(vec3(m*2.1,0.2)), n2=l_n3(vec3(m*11.0,0.6));
         float scr=l_n2(vec2(m.x*9.0,m.y*0.33+0.2),0.0).a*l_n2(vec2(m.x*2.3+m.y*0.2,m.y*0.21),0.0).r; scr=smoothstep(0.50,0.72,scr);
         gAlb=mix(vec3(0.0075,0.0068,0.0095),vec3(0.020,0.013,0.024),smoothstep(0.45,0.8,l_n3(vec3(m.x*1.2,m.y*0.45,n.r*0.4)).r)); gRou=0.17+0.10*n2.r; gMet=0.0; gCC=1.0; gCCR=0.045+0.05*smoothstep(0.5,0.7,n2.g); gEmi=vec3(0.0); gH=0.0;
         if(vEd.y<0.5){
@@ -54,8 +54,9 @@ export function boardMaterial(U: SharedUniforms, R: RiderUniforms, motion: { val
         } else { /* rail: worn to bright metal, a hairline of light along it */
           gAlb=mix(vec3(0.16,0.15,0.15),R_GOLD*0.9,0.55); gMet=1.0; gRou=0.20+0.25*n2.b; gCC=0.0; gEmi=uGoldE*(0.18+0.75*glow+0.9*uRide.z*smoothstep(-0.3,0.9,m.y)+0.7*uRide.y*smoothstep(0.0,0.9,m.y)); }
       }`,
-    albedo: 'boardMat(); diffuseColor.rgb=gAlb;', roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;', normal: 'normal=r_bump(normal,vViewPosition,gH,1.0);', emissive: 'totalEmissiveRadiance=gEmi;',
+    albedo: 'boardMat(); diffuseColor.rgb=gAlb;', roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;', normal: 'normal=r_bump(normal,vViewPosition,gH,1.0);', emissive: 'totalEmissiveRadiance=gEmi*r_glow();',
+    output: /* glsl */ `{ vec3 pw=(uMotion*vec4(vWPos,1.0)).xyz; float zz; vec2 was=r_was(pw,zz); vec3 nV=normalize(normal); float fr=pow(1.0-saturate(dot(nV,normalize(vViewPosition))),3.0); outgoingLight+=r_around(nV,was,2.0)*(0.04+0.30*fr)*(vEd.y<0.5?0.15:1.0); vec4 rim=r_rim(pw,1.0-saturate(nV.z)); outgoingLight+=rim.rgb*rim.w*0.6; }`,
   });
   // from straight behind, the deck looks into the light at a flat angle: a real lacquer would turn white there. This one stays obsidian, a dim mirror under bright gold
-  finish(mat, { key: 'board', lights: 'material.clearcoat=gCC; material.clearcoatRoughness=clamp(gCCR+geometryRoughness,0.045,1.0); float dk=vEd.y<0.5?1.0-gMet:0.0; material.clearcoatF90=mix(1.0,0.16,dk); material.specularColorBlended*=1.0-0.75*dk; material.specularF90*=1.0-0.95*dk;' }); markMoving(mat, motion, U); return mat;
+  finish(mat, { key: 'board', lights: 'float dg=vEd.y<0.5?1.0-gMet:0.0; /* a low sun ahead would turn the whole deck into its mirror */ material.clearcoat=gCC*(1.0-0.88*dg); material.roughness=mix(material.roughness,max(material.roughness,0.42),dg); material.clearcoatRoughness=clamp(gCCR+geometryRoughness,0.045,1.0); float dk=vEd.y<0.5?1.0-gMet:0.0; material.clearcoatF90=mix(1.0,0.16,dk); material.specularColorBlended*=1.0-0.75*dk; material.specularF90*=1.0-0.95*dk;' }); markMoving(mat, motion, U); return mat;
 }
