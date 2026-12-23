@@ -34,11 +34,12 @@ const S = {
   feet: { i: 'w:20-21', t: 2.5, c: [1.15, 0.38, -0.95], a: [0.05, 0.22, 0.05], f: 36 },
   lining: { i: 'w:0-9', t: 3, c: [-2.1, 0.75, -1.5], a: [-0.45, 0.85, 0.35], f: 42 },
   liningS: { i: 'w:0-9 shift:0.8-9', t: 3.4, c: [-2.3, 0.65, -0.6], a: [-0.3, 0.8, 0.7], f: 46 },
+  wake: { i: 'w:0-9', t: 3, c: [1.9, 0.9, 0.9], a: [0.1, 0.0, 2.0], f: 52 },
   under: { i: 'w:0-9 space:2.0', t: 2.7, c: [1.6, -1.2, 1.4], a: [0, 0.1, 0], f: 50 },
   hand: { i: 'w:20-21', t: 2.5, hand: 1, c: [0.30, 0.12, -0.42], a: [0, -0.06, 0], f: 36 },
 };
 if (o.list) { console.log(Object.keys(S).join(' ')); process.exit(0); }
-const list = String(o.shots ?? 'play,back,idle,face,carve,air').split(','); for (const n of list) if (!S[n]) { console.error('unknown shot ' + n); process.exit(1); }
+const list = String(o.shots ?? 'play,back,idle,face,carve,air').split(','); for (const n of list) S[n] ??= S[n.split('.')[0]]; /* front.a, front.b: the same camera again, for --each to vary */ for (const n of list) if (!S[n]) { console.error('unknown shot ' + n); process.exit(1); }
 const evalJs = `
   const S=${JSON.stringify(Object.fromEntries(list.map(n => [n, S[n]])))}; const E=L.engine, V3=THREE.Vector3; const spawn=ctx.realm.spawn; const D=1/${+(o.dt ?? 60)};
   let landed=false; ctx.events.on('land',()=>{landed=true;}); const post=${JSON.stringify(String(o.eval ?? ''))}; const once=${JSON.stringify(String(o.each ?? ''))};

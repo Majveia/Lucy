@@ -34,8 +34,8 @@ export class Backlight {
     const e = U.uViewProj.value.elements, b = this.p.copy(body), z = Math.max(0.3, e[3] * b.x + e[7] * b.y + e[11] * b.z + e[15]), ex = ctx.realm?.look?.exposure ?? 1; const at = (x: number, y: number, k: number, o: THREE.Vector2 | THREE.Vector4) => { const w = e[3] * x + e[7] * y + e[11] * k + e[15]; if (w < 0.2) { o.x = 0.5; o.y = 1.4; return; } o.x = 0.5 + 0.5 * (e[0] * x + e[4] * y + e[8] * k + e[12]) / w; o.y = 0.5 + 0.5 * (e[1] * x + e[5] * y + e[9] * k + e[13]) / w; };
     at(b.x + ahead.x * 500, b.y + ahead.y * 500, b.z + ahead.z * 500, u.uAhead2.value); const M = this.measure.u; at(b.x, b.y + 1.1, b.z, M.uM.value); M.uM.value.z = this.fresh ? 1 : 0.22; M.uAs.value = P.h / Math.max(1, P.w); M.uEx.value = ex; this.fresh = false;
     this.pass.u.uB.value.x = z; this.pass.set('tPic', P.taa.read.texture); const t = r.getRenderTarget(); this.pass.render(r, this.rt); this.measure.set('tOld', this.key.read.texture).render(r, this.key.write); this.key.swap(); u.tKey.value = this.key.read.texture; r.setRenderTarget(t);
-    /* the lit edge is about 3 cm wide and never less than a pixel and a half: thin limbs must survive at a hundred pixels, a portrait must not get an outline */
-    const m = (2 * U.uCamNF.value.z * z) / Math.max(1, P.h), w = Math.min(Math.max((2.35 * P.h) / 540, 0.011 / m), 0.036 / m); q.set(1, Math.min(16, Math.max(1.5, w)), ex, ctx.realm?.scene.environment ? 0.3 : 1);
+    /* the lit edge is some 3 cm wide from afar and never less than a pixel and a half: thin limbs must survive at a hundred pixels. Near the lens it shrinks to millimetres, a portrait must not get an outline */
+    const m = (2 * U.uCamNF.value.z * z) / Math.max(1, P.h), w = Math.min(Math.max((2.35 * P.h) / 540, 0.0065 / m), 0.036 / m); q.set(1, Math.min(16, Math.max(1.5, w)), ex, ctx.realm?.scene.environment ? 0.3 : 1);
   }
 }
 
@@ -54,7 +54,7 @@ export const RIM_GLSL = /* glsl */ `
    wrap: the same light as it rolls over the lit side of a limb and gives it a body, before the edge */
 vec4 r_rim(vec3 prevW, vec3 nV, float soft, out vec3 wrap){
   wrap=vec3(0.0); if(uRim.x<=0.0) return vec4(0.0); float z; vec2 uv=r_was(prevW,z), as=vec2(uRes.y/uRes.x,1.0); vec4 K=texelFetch(tKey,ivec2(0),0); vec3 kc=mix(texelFetch(tKey,ivec2(1,0),0).rgb,vec3(1.04,0.99,0.93),0.28);
-  vec2 go=(uAhead2-uv)/as, ld=K.xy*1.3+go/max(length(go),1e-3)*0.42; float ll=length(ld); ld/=max(ll,1e-3); float top=min(1.30*pow(K.z+1.0e-5,0.31),1.30); float g=1.0-clamp(nV.z,0.0,1.0);
+  vec2 go=(uAhead2-uv)/as, ld=K.xy*1.3+go/max(length(go),1e-3)*0.42; float ll=length(ld); ld/=max(ll,1e-3); float top=min(1.30*pow(K.z+1.0e-5,0.31),1.30)*mix(1.0,0.45,smoothstep(2.6,7.0,uRim.y*540.0/uRes.y)); float g=1.0-clamp(nV.z,0.0,1.0);
   { float q=saturate(dot(nV.xy,ld)*0.62+0.38*g); wrap=kc*top*q*q*q*0.30; }
   vec2 P=uv*uRes, d=vec2(0.0); float s=0.0, ro=l_blue(gl_FragCoord.xy,uFrame).x;
   for(int i=0;i<RIM_N;i++){ float a=(float(i)+ro)*(L_TAU/float(RIM_N)); vec2 k=vec2(cos(a),sin(a)); float e=texelFetch(tLinP,clamp(ivec2(P+k*uRim.y),ivec2(0),ivec2(uRes)-1),0).r-z; float h=0.46*smoothstep(0.07,0.26,e)+0.54*smoothstep(0.6,2.4,e); s+=h; d+=k*h; }

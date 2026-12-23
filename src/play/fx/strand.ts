@@ -35,13 +35,16 @@ export class Skein {
   }
   geometry() { const g = new THREE.BufferGeometry(), F = (a: number[], n: number) => new THREE.Float32BufferAttribute(a, n); g.setIndex(this.ix); g.setAttribute('position', F(this.p, 3)); g.setAttribute('aT', F(this.t, 3)); g.setAttribute('aS', F(this.s, 4)); g.setAttribute('aI', F(this.i, 4)); g.setAttribute('aK', F(this.k, 1)); return g; }
 }
-/** the strand of one path, from stone to stone. `base` = index of its first stone, `plies` = how many lie side by side */
-export function spin(o: Skein, H: Hung, n: number, path: number, base: number, closed: boolean, lv: number, plies: number) {
+/** what a knot is tied to: a place in the world, or (fade) somewhere above, out of sight */
+export interface Tie { to: THREE.Vector3; fade: boolean }
+/** the strand of one path, from stone to stone. `base` = index of its first stone, `plies` = how many lie side by side, `ties` = what holds a knot */
+export function spin(o: Skein, H: Hung, n: number, path: number, base: number, closed: boolean, lv: number, plies: number, ties?: (knot: THREE.Vector3, j: number) => Tie[]) {
   const { span } = H, N = Math.max(lv >= 2 ? 6 : 4, Math.min(lv >= 2 ? 18 : 8, Math.round(span / (lv >= 2 ? 0.7 : 1.4))));
   for (let g = closed ? 0 : -1; g < n; g++) { // open ends carry half a piece that thins out
     const A = g < 0 ? -1 : base + g, B = closed ? base + ((g + 1) % n) : g + 1 >= n ? -1 : base + g + 1, f0 = g < 0 ? 0.5 : 0, f1 = !closed && g === n - 1 ? 0.5 : 1, s = (c: number) => (closed ? g + c : g + 0.5 + c) * span;
     for (let q = 0; q < plies; q++) { const m = Math.max(3, Math.round((q ? N * 0.6 : N) * (f1 - f0))), f = Array.from({ length: m + 1 }, (_, i) => f0 + ((f1 - f0) * i) / m); o.piece(f.map(c => H.at(s(c), new THREE.Vector3(), q)), path, f.map(c => [s(c), H.place(s(c)), c]), A, B, span, q); }
   }
+  if (ties && lv >= 1) H.knots.forEach((k, j) => { if (closed && k === n) return; const s = H.stone(k), q = H.at(s, new THREE.Vector3()); for (const t of ties(q, j)) { const L = q.distanceTo(t.to), m = t.fade ? 6 : 4; o.piece(Array.from({ length: m + 1 }, (_, i) => { const x = i / m, v = q.clone().lerp(t.to, x); v.y -= t.fade ? 0 : 0.06 * L * Math.sin(x * Math.PI); return v; }), path, Array.from({ length: m + 1 }, (_, i) => [s, 0, (L * i) / m]), base + (k % n), base + (k % n), L, t.fade ? 11 : 10); } });
 }
 
 const COMMON = /* glsl */ `
@@ -61,39 +64,46 @@ float s_awake(vec3 p, float s, float path){ float a=smoothstep(38.0,7.0,distance
 
 const VERT = /* glsl */ `${T_GLSL}${STRING_GLSL}${ENV_GLSL}${BESIDE}${STRAND_GLSL}
 attribute vec3 aT; attribute vec4 aS,aI; attribute float aK; varying vec4 vD,vE,vF; varying vec3 vL,vG; varying float vN;
-void main(){ float glow; vec3 p=t_string(position,aT,aS.x,aS.y,aS.z,glow); vec4 a=aI.x<0.0?vec4(-1.0):t_state(aI.x), b=aI.y<0.0?vec4(-1.0):t_state(aI.y); bool A=a.x!=-1.0, B=b.x!=-1.0; float f=aS.w, tp=1e9;
+void main(){ float glow, tie=step(9.5,aK), up1=step(10.5,aK), hh=tie*clamp(aS.w/aI.w,0.0,1.0); vec3 p=t_string(position,aT,aS.x,aS.y,aS.z,glow); p=mix(p,position,hh); vec4 a=aI.x<0.0?vec4(-1.0):t_state(aI.x), b=aI.y<0.0?vec4(-1.0):t_state(aI.y); bool A=a.x!=-1.0, B=b.x!=-1.0; float f=aS.w, tp=1e9;
   if(A&&B){ if(a.x<=-50.0||b.x<=-50.0) tp=-100.0; else tp=abs(a.x-b.x)<3.0?mix(a.x,b.x,f):max(a.x,b.x)+min(f,1.0-f)*0.3; }
   else if(A||B){ float t0=A?a.x:b.x, g=A?f:1.0-f; if(g<0.55) tp=t0<=-50.0?-100.0:t0+g*aI.w/max(A?a.w:b.w,14.0)*(1.0+g*2.5); }
   float age=uTime-tp, al=s_awake(p,aS.x,aS.y), g=t_guide(aS.x,aS.y), n=l_n2(vec2(aS.x*0.013+aS.y*0.31+aK*0.27,uTime*0.006),0.0).r, gone=0.0; vec3 core=mix(S_GOLD,vec3(1.0,0.74,0.42),0.35*al); float inner=(0.035+0.70*al+g*(0.20+1.1*al))*(0.45+1.1*n)*(1.0+0.25*uBeat.x)+glow*1.5;
   /* behind the rider: it rings, the ember runs, and what no stone holds any more sinks and comes apart */
   if(age>=0.0){ float hh=exp(-age*1.9), wh=exp(-age*15.0); core=mix(vec3(1.0,0.30,0.06),t_heat(max(a.y,b.y),T_GOLD),clamp(hh*1.6,0.0,1.0)); inner=wh*7.0+hh*2.2+0.7*exp(-age*0.8)+glow*0.6*hh; gone=clamp((age-0.8)/4.5,0.0,1.0); vec3 fall=l_curl(p*0.05+vec3(0.0,uTime*0.05,0.0)).xyz; p+=(fall*1.1-vec3(0.0,0.55,0.0))*gone; }
   vec3 V=uCam-p, T=normalize(aT); float d=length(V); V/=max(d,1e-3); vec4 q=uViewProjJ*vec4(p,1.0), r=uViewProjJ*vec4(p+T*0.4,1.0); float ppm=t_ppm(q.w), px1=uRes.y/540.0;
-  float reach=aK>0.5?min(uReach.x,110.0):uReach.x, k=smoothstep(reach,reach*0.25,d)*smoothstep(0.5,2.6,d)*(aI.x<0.0?smoothstep(0.5,1.0,f):1.0)*(aI.y<0.0?smoothstep(0.5,0.0,f):1.0)*(age>=0.0?step(gone,0.999):1.0); if(k<0.003) k=0.0;
+  float reach=tie>0.5?min(uReach.x,95.0):aK>0.5?min(uReach.x,110.0):uReach.x, k=(1.0-up1*hh*hh)*smoothstep(reach,reach*0.25,d)*smoothstep(0.5,2.6,d)*(aI.x<0.0?smoothstep(0.5,1.0,f):1.0)*(aI.y<0.0?smoothstep(0.5,0.0,f):1.0)*(age>=0.0?step(gone,0.999):1.0); if(k<0.003) k=0.0;
   float w=s_width(d)*(0.62+0.80*n)*(1.0+0.30*al+0.35*g+0.5*min(glow,1.5)), room=0.0;
   #ifdef SILK
     w=(0.20+0.85/(1.0+d/9.0))*px1*(0.6+0.8*n); room=0.05*ppm; inner*=0.5;
   #endif
   #ifdef CHAIN
-    w*=0.62; room=0.05*ppm; inner*=0.75;
+    w*=0.62; room=0.05*ppm; inner*=0.30; core=S_GOLD;
+  #endif
+  #ifndef CHAIN
+    if(tie>0.5){ w=min(w*0.4,1.15*px1); k*=0.70; inner*=0.35; }
   #endif
   /* lit like the thing it is: the sky all round it, the sun on every bow that turns the right way */
   vec3 Nv=normalize(V-T*dot(V,T)+vec3(1e-4)), up=normalize(vec3(1e-3,1.0,1e-3)-T*T.y); vec3 amb=t_env(Nv,0.85)*0.45+t_env(up,0.85)*0.55; float tl=dot(T,uSunDir), tv=dot(T,V), sl=sqrt(max(1.0-tl*tl,0.0)), sv=sqrt(max(1.0-tv*tv,0.0)), c=clamp(sl*sv-tl*tv,0.0,1.0); float lum=t_lum(q,w+7.0), sh=mix(smoothstep(0.03,0.40,lum),1.0,uReach.y), seen=0.40+0.60*al;
-  vL=S_METAL*(amb*0.75+uSunCol*sh*0.045*sl)*seen; vG=core; vN=n; float hw=(max(w*0.5,room)+1.2)*smoothstep(0.12,0.6,q.w)*step(0.003,k);
-  vD=vec4(aI.z*hw,ppm,aS.x,al); vE=vec4(w,k,sh*pow(c,42.0)*0.42*seen,inner); vF=vec4(aI.x<0.0?99.0:f*aI.w,aI.y<0.0?99.0:(1.0-f)*aI.w,aK,gone); gl_Position=t_push(q,r,aI.z*hw); }`;
+  vL=S_METAL*(amb*0.75+min(uSunCol,vec3(12.0))*sh*0.045*sl)*seen; vG=core; vN=n; float hw=(max(w*0.5,room)+1.2)*smoothstep(0.12,0.6,q.w)*step(0.003,k);
+  vD=vec4(aI.z*hw,ppm,tie>0.5?aS.w:aS.x,al); vE=vec4(w,k,sh*pow(c,42.0)*0.42*seen,inner); vF=tie>0.5?vec4(aS.w,aS.w,aK,gone):vec4(aI.x<0.0?99.0:f*aI.w,aI.y<0.0?99.0:(1.0-f)*aI.w,aK,gone); gl_Position=t_push(q,r,aI.z*hw); }`;
 
 const FRAG = /* glsl */ `${T_GLSL}${COMMON}${ENV_GLSL} varying vec4 vD,vE,vF; varying vec3 vL,vG; varying float vN;
 float h1(float x){ return fract(l_hash11(x)); }
-void main(){ float x=vD.x, ppm=vD.y, w=vE.x, sl=max(length(vec2(dFdx(vD.z),dFdy(vD.z))),1e-5), k=vE.y, al=vD.w; if(k<=0.0) discard; float ds=min(vF.x,vF.y), wet=exp(-ds*0.95), I=vE.w+(0.05+0.45*al)*wet; vec3 c; float cov;
+void main(){ float x=vD.x, ppm=vD.y, w=vE.x, sl=max(length(vec2(dFdx(vD.z),dFdy(vD.z))),1e-5), k=vE.y, al=vD.w; if(k<=0.0) discard; float ds=min(vF.x,vF.y), wet=exp(-ds*0.95), I=vE.w+(0.05+0.45*al)*wet;
+#ifdef CHAIN
+  I=vE.w+(0.04+0.20*al)*wet;
+#endif
+  vec3 c; float cov;
   if(vF.w>0.0) k*=smoothstep(vF.w*1.15-0.15,vF.w*1.15,l_n2(vec2(vD.z*0.045,0.37),0.0).g*0.75+0.35*l_n2(vec2(vD.z*0.21,0.71),0.0).w);
 #if defined(CHAIN)
   /* links the size of a finger, every second one seen from its edge; far away only their glints are left */
   const float P=0.125; float u=vD.z/P, id=floor(u), e=(u-id-0.5)*P, y=x/ppm, mpp=max(sl,1.0/ppm), near=smoothstep(0.030,0.014,mpp); float far=s_cover(x,w)*(0.35+0.9*pow(h1(floor(vD.z*1.7)),3.0)); cov=far; vec3 metal=vL*(0.75+0.5*vN)+S_METAL*uSunCol*vE.z; c=(metal+vG*I)*far;
-  if(near>0.0){ vec3 cc=vec3(0.0); float aa=0.0; for(int i=0;i<2;i++){ float s=i==0?0.0:(e<0.0?-1.0:1.0), j=id+s, ex=e-s*P, r=h1(j*0.73), fc=mod(j,2.0)<0.5?0.72+0.28*r:0.16+0.22*r; float ya=y/fc, L=max(abs(ex)-0.044,0.0), l=length(vec2(L,ya)), dd=abs(l-0.030)*mix(fc,1.0,clamp(L/0.02,0.0,1.0))-0.0072; float a=clamp(0.5-dd/mpp,0.0,1.0); float ny=clamp(y/(0.030*fc),-1.0,1.0), gl=pow(0.5+0.5*sin(j*2.4+uTime*0.6+r*20.0),18.0); vec3 q=metal*(0.55+0.75*max(ny,0.0)+3.5*gl)+vG*I*(0.35+1.1*r)+vG*gl*(0.10+0.8*al); cc+=q*a*(1.0-aa); aa=aa+a*(1.0-aa); } c=mix(c,cc,near); cov=mix(cov,aa,near); }
+  if(near>0.0){ vec3 cc=vec3(0.0); float aa=0.0; for(int i=0;i<2;i++){ float s=i==0?0.0:(e<0.0?-1.0:1.0), j=id+s, ex=e-s*P, r=h1(j*0.73), fc=mod(j,2.0)<0.5?0.72+0.28*r:0.16+0.22*r; float ya=y/fc, L=max(abs(ex)-0.044,0.0), l=length(vec2(L,ya)), dd=abs(l-0.030)*mix(fc,1.0,clamp(L/0.02,0.0,1.0))-0.0072; float a=clamp(0.5-dd/mpp,0.0,1.0); float ny=clamp(y/(0.030*fc),-1.0,1.0), gl=pow(0.5+0.5*sin(j*2.4+uTime*0.6+r*20.0),18.0); vec3 q=metal*(0.40+0.55*max(ny,0.0)+2.2*gl)+vG*I*(0.35+1.1*r)+vG*gl*(0.08+0.45*al); cc+=q*a*(1.0-aa); aa=aa+a*(1.0-aa); } c=mix(c,cc,near); cov=mix(cov,aa,near); }
 #elif defined(SILK)
   /* silk is seen where the light runs along it; between these places there is only the dew */
   float run=smoothstep(0.46,0.72,vN)*0.55+vE.z*2.2, a=s_cover(x,w); vec3 S=vec3(1.0,0.86,0.62); c=(S*l_luma(vL)*(0.35+2.0*run)+S_METAL*uSunCol*vE.z+vG*I*0.55)*a; cov=a*(0.20+0.7*run+0.3*al);
   float y=x/ppm, mpp=max(sl,1.0/ppm); for(int i=0;i<2;i++){ float P=i==0?0.115:0.47, u=vD.z/P+float(i)*0.37+vF.z*3.7, id=floor(u), h=h1(id*0.61+float(i)*17.0+vF.z*5.0), h2=fract(h*57.3), R=(i==0?0.004+0.010*h2*h2:0.014+0.024*h2*h2)*step(0.42,h), e=(u-id-0.5-0.5*(h2-0.5))*P; if(R<=0.0) continue; float yy=y+R*0.7, l=length(vec2(e,yy)), aa=clamp(0.5+(R-l)/mpp,0.0,1.0)*min(1.0,R/mpp*1.6); if(aa<=0.0) continue; vec2 n=vec2(e,yy)/max(R,1e-4); float rr=min(dot(n,n),1.0), tw=pow(0.5+0.5*sin(uTime*(0.4+h)+id*1.7),22.0);
-    /* a drop holds the whole sky upside down */ vec3 sky=t_env(normalize(vec3(n.x*0.6,-n.y*1.3+0.12,0.35)),0.25), dr=sky*(0.35+0.75*(1.0-rr))+S*(uSunCol*0.10+0.10)*exp(-l_sq(length(n-vec2(0.25,-0.45))*3.2))*(1.0+5.0*tw)+vG*(I*0.9+0.03)*(0.4+rr)+S*tw*(0.35+1.6*al); c=mix(c,dr,aa); cov=mix(cov,1.0,aa); }
+    /* a drop holds the whole sky upside down */ vec3 sky=t_env(normalize(vec3(n.x*0.6,-n.y*1.3+0.12,0.35)),0.25), dr=sky*(0.35+0.75*(1.0-rr))+S*(uSunCol*0.10+0.10)*exp(-l_sq(length(n-vec2(0.25,-0.45))*3.2))*(1.0+5.0*tw)+vG*(I*0.9+0.03)*(0.4+rr)+S*tw*(0.80+1.6*al); c=mix(c,dr,aa); cov=mix(cov,1.0,aa); }
 #else
   /* two plies of gold spun round each other, a crossing every 17 cm; the light inside shows between them */
   float ph=vD.z*18.48, tw=smoothstep(3.5,9.0,0.17/sl)*smoothstep(1.3,2.4,w), A=w*0.21*sin(ph)*tw, wp=w*mix(1.0,0.68,tw), a=s_cover(x-A,wp), b=s_cover(x+A,wp), fr=0.5+0.5*cos(ph)*tw, big=smoothstep(1.6,3.4,wp); vec2 e=clamp(vec2(x-A,x+A)/(wp*0.5),-1.0,1.0), rd=mix(vec2(1.0),0.30+0.85*sqrt(max(1.0-e*e,0.0)),big);
@@ -110,13 +120,19 @@ export function strandMaterial(ctx: Ctx, matter: Matter, uniforms: Record<string
  * A floor is lit and gleams where it is polished; water breaks the light of a string that nobody sees; over sand streams the
  * gold dust itself, in sun and shadow like the sand it covers.
  */
-export function strandLight(ctx: Ctx, matter: Matter, uniforms: Record<string, { value: any }>, stones: THREE.Vector3[], tan: number[], dat: number[], next: number[]) {
-  const water = matter === 'water', sand = matter === 'dust', bx = new THREE.BoxGeometry(2, 2, 2), g = new THREE.InstancedBufferGeometry(); g.setIndex(bx.index); g.setAttribute('position', bx.attributes.position); const n = next.length, A = new Float32Array(n * 3), B = new Float32Array(n * 3), S = new Float32Array(n * 4), X = new Float32Array(n * 2), TA = new Float32Array(n * 4), TB = new Float32Array(n * 4); let c = 0;
+export function strandLight(ctx: Ctx, matter: Matter, uniforms: Record<string, { value: any }>, stones: THREE.Vector3[], tan: number[], dat: number[], next: number[], col: number[], big = 9) {
+  const water = matter === 'water', sand = matter === 'dust', bx = new THREE.BoxGeometry(2, 2, 2), g = new THREE.InstancedBufferGeometry(); g.setIndex(bx.index); g.setAttribute('position', bx.attributes.position); const n = next.length, A = new Float32Array(n * 6), B = new Float32Array(n * 6), S = new Float32Array(n * 8), X = new Float32Array(n * 2 * 2), CL = new Float32Array(n * 2 * 4), TA = new Float32Array(n * 8), TB = new Float32Array(n * 8); let c = 0;
   for (let i = 0; i < n; i++) { const j = next[i]; if (j < 0) continue; stones[i].toArray(A, c * 3); stones[j].toArray(B, c * 3); for (let k = 0; k < 4; k++) { TA[c * 4 + k] = tan[i * 4 + k]; TB[c * 4 + k] = tan[j * 4 + k]; } S[c * 4] = dat[i * 4]; S[c * 4 + 1] = dat[j * 4] > dat[i * 4] ? dat[j * 4] : dat[i * 4] + stones[i].distanceTo(stones[j]); S[c * 4 + 2] = dat[i * 4 + 1]; X[c * 2] = i; X[c * 2 + 1] = j; c++; }
-  const I = (a: Float32Array, m: number) => new THREE.InstancedBufferAttribute(a, m); g.setAttribute('iA', I(A, 3)); g.setAttribute('iB', I(B, 3)); g.setAttribute('iTA', I(TA, 4)); g.setAttribute('iTB', I(TB, 4)); g.setAttribute('iS', I(S, 4)); g.setAttribute('iX', I(X, 2)); g.instanceCount = c;
+  if (!water && !sand) for (let i = 0; i < n; i++) { if (col[i * 4 + 3] < big) continue; stones[i].toArray(A, c * 3); stones[i].toArray(B, c * 3); for (let k = 0; k < 4; k++) { TA[c * 4 + k] = TB[c * 4 + k] = tan[i * 4 + k]; } S[c * 4] = S[c * 4 + 1] = dat[i * 4]; S[c * 4 + 2] = dat[i * 4 + 1]; X[c * 2] = X[c * 2 + 1] = i; const m = Math.max(col[i * 4], col[i * 4 + 1], col[i * 4 + 2], 1e-3); CL.set([col[i * 4] / m, col[i * 4 + 1] / m, col[i * 4 + 2] / m, col[i * 4 + 3]], c * 4); c++; }
+  const I = (a: Float32Array, m: number) => new THREE.InstancedBufferAttribute(a, m); g.setAttribute('iA', I(A, 3)); g.setAttribute('iB', I(B, 3)); g.setAttribute('iTA', I(TA, 4)); g.setAttribute('iTB', I(TB, 4)); g.setAttribute('iS', I(S, 4)); g.setAttribute('iX', I(X, 2)); g.setAttribute('iCl', I(CL, 4)); g.instanceCount = c;
   const buf = (k: number) => ({ get value() { return ctx.pipeline?.gbuf?.textures?.[k] ?? null; }, set value(_v: any) {} });
   return { geometry: g, material: fxMaterial(ctx.U, { name: 'sparkLight', depthTest: false, blend: sand ? 'premul' : 'add', side: THREE.BackSide, defines: water ? { WATER: '' } : sand ? { SAND: '' } : {}, uniforms: { ...uniforms, tLinC: depthUniform(ctx), tNV: buf(1), tAlb: buf(2), tLit: buf(0) }, vertex: /* glsl */ `${T_GLSL}${STRING_GLSL}${STRAND_GLSL}
-    attribute vec3 iA,iB; attribute vec4 iTA,iTB,iS; attribute vec2 iX; flat varying vec3 vA,vB,vS; flat varying vec4 vI,vT;
+    attribute vec3 iA,iB; attribute vec4 iTA,iTB,iS,iCl; attribute vec2 iX; flat varying vec3 vA,vB,vS; flat varying vec4 vI,vT,vCl;
+    #ifdef WATER
+      #define ASLEEP 0.42
+    #else
+      #define ASLEEP 0.17
+    #endif
     #if defined(WATER) || defined(SAND)
       #define FAR 260.0
       const float R=5.0;
@@ -124,11 +140,11 @@ export function strandLight(ctx: Ctx, matter: Matter, uniforms: Record<string, {
       #define FAR 75.0
       const float R=4.2;
     #endif
-    float lamp(vec4 st, vec3 p, float s, float glow){ float al=s_awake(p,s,iS.z), I=0.17+0.95*al+t_guide(s,iS.z)*(0.55+0.8*al)+glow; if(st.x>=0.0){ float a=uTime-st.x; I=3.2*exp(-a*3.2)+0.5*exp(-a*0.9); } return st.x<=-50.0?0.0:I; }
+    float lamp(vec4 st, vec3 p, float s, float glow){ float al=s_awake(p,s,iS.z), I=ASLEEP+0.95*al+t_guide(s,iS.z)*(0.55+0.8*al)+glow; if(st.x>=0.0){ float a=uTime-st.x; I=3.2*exp(-a*3.2)+0.5*exp(-a*0.9); } return st.x<=-50.0?0.0:I; }
     float here(vec4 st){ return st.x<=-50.0?0.0:st.x<0.0?1.0:exp(-1.3*(uTime-st.x)); }
-    void main(){ gl_Position=vec4(2.0,2.0,2.0,1.0); vA=vB=vS=vec3(0.0); vI=vT=vec4(0.0); float far=distance((iA+iB)*0.5,uCam); if(far>FAR) return; float ga,gb; vec3 a=t_string(iA,iTA.xyz,iS.x,iS.z,iTA.w,ga), b=t_string(iB,iTB.xyz,iS.y,iS.z,iTB.w,gb); vec4 sa=t_state(iX.x), sb=t_state(iX.y); float Ia=lamp(sa,a,iS.x,ga), Ib=lamp(sb,b,iS.y,gb); vec2 pr=vec2(here(sa),here(sb)); if(max(max(Ia,Ib),max(pr.x,pr.y))<0.02) return;
-      vA=a; vB=b; vS=vec3(iS.xyz); vT=vec4(normalize(iTA.xz+1e-4),normalize(iTB.xz+1e-4)); vI=vec4(Ia,Ib,pr)*smoothstep(FAR,FAR*0.5,far); vec3 T=b-a; float L=length(T); T/=max(L,1e-3); vec3 X=normalize(cross(abs(T.y)>0.95?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0),T)), Y=cross(T,X); vec3 w=(a+b)*0.5+T*position.z*(L*0.5+R*0.55)+(X*position.x+Y*position.y)*R; gl_Position=uViewProjJ*vec4(w,1.0); }`, fragment: /* glsl */ `
-    uniform sampler2D tLinC,tNV,tAlb,tLit; uniform vec3 uReach; flat varying vec3 vA,vB,vS; flat varying vec4 vI,vT;
+    void main(){ gl_Position=vec4(2.0,2.0,2.0,1.0); vA=vB=vS=vec3(0.0); vI=vT=vec4(0.0); vCl=iCl; float far=distance((iA+iB)*0.5,uCam); if(far>FAR) return; float ga,gb; vec3 a=t_string(iA,iTA.xyz,iS.x,iS.z,iTA.w,ga), b=t_string(iB,iTB.xyz,iS.y,iS.z,iTB.w,gb); vec4 sa=t_state(iX.x), sb=t_state(iX.y); float Ia=lamp(sa,a,iS.x,ga), Ib=lamp(sb,b,iS.y,gb); vec2 pr=vec2(here(sa),here(sb)); if(max(max(Ia,Ib),max(pr.x,pr.y))<0.02) return;
+      if(iCl.w>0.0){ a.y-=0.1+uHang*iCl.w; b=a; } vA=a; vB=b; vS=vec3(iS.xyz); vT=vec4(normalize(iTA.xz+1e-4),normalize(iTB.xz+1e-4)); vI=vec4(Ia,Ib,pr)*smoothstep(FAR,FAR*0.5,far); vec3 T=b-a; float L=length(T); T/=max(L,1e-3); vec3 X=normalize(cross(abs(T.y)>0.95?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0),T)), Y=cross(T,X); vec3 w=(a+b)*0.5+T*position.z*(L*0.5+R*0.55)+(X*position.x+Y*position.y)*R; gl_Position=uViewProjJ*vec4(w,1.0); }`, fragment: /* glsl */ `
+    uniform sampler2D tLinC,tNV,tAlb,tLit; uniform vec3 uReach; flat varying vec3 vA,vB,vS; flat varying vec4 vI,vT,vCl;
     void main(){ ivec2 px=ivec2(gl_FragCoord.xy); float z=texelFetch(tLinC,px,0).r; if(z>400.0) discard; vec3 w=(uInvView*vec4(l_viewFromLin(gl_FragCoord.xy/uRes,z,uProjInv),1.0)).xyz; vec3 ab=vB-vA, aw=w-vA; float L2=max(dot(ab,ab),1e-4), L=sqrt(L2); vec3 G=vec3(1.0,0.56,0.19), V=normalize(uCam-w), N=l_octDec(texelFetch(tNV,px,0).xy);
       #ifdef WATER
         /* a cord of light a hand above the waves; what one sees is only what the facets of the water throw back of it */
@@ -143,7 +159,7 @@ export function strandLight(ctx: Ctx, matter: Matter, uniforms: Record<string, {
         vec3 c=E*Au*cov+Au*gl*uSunCol*(0.25+0.75*cov)*2.6*exp(-y*y*0.7)*clump*here*end+vec3(1.0,0.56,0.19)*I*uReach.z*(dens*(0.35+4.0*tw*dot0*step(0.35,r.z))+0.030*exp(-y*y)*clump*here)*end; gl_FragColor=vec4(c,cov);
       #else
       const float R=4.2; if(z>120.0) discard; float t=dot(aw,ab)/L2, tc=clamp(t,0.0,1.0); vec3 l=vA+ab*tc-w; float d2=dot(l,l); if(d2>R*R) discard;
-      vec4 al=texelFetch(tAlb,px,0); vec3 alb=al.rgb*al.rgb; bool met=al.a>0.5; float rough=clamp((met?al.a-0.502:al.a)/0.498,0.06,1.0); float d=sqrt(d2), h=max(length(aw-ab*t),0.22), win=l_sq(1.0-d2/(R*R)); float E=(atan((1.0-t)*L/h)+atan(t*L/h))/h*win, I=mix(vI.x,vI.y,tc); float ndl=clamp(dot(N,l)/max(d,1e-3)*0.8+0.2,0.0,1.0); vec3 c=met?vec3(0.0):alb*0.318*E*ndl;
+      vec4 al=texelFetch(tAlb,px,0); vec3 alb=al.rgb*al.rgb; bool met=al.a>0.5; float rough=clamp((met?al.a-0.502:al.a)/0.498,0.06,1.0); float d=sqrt(d2), h=max(length(aw-ab*t),0.22), win=l_sq(1.0-d2/(R*R)); if(vCl.w>0.0){ /* the spill of a single stone: its own colour, and a long gleam where the floor is wet */ float nl=clamp(dot(N,l)/max(d,1e-3)*0.85+0.15,0.0,1.0); vec3 c1=met?vec3(0.0):alb*0.318*nl*9.0/(d2+0.35); if(rough<0.5){ vec3 r=reflect(-V,N); float al1=max(dot(l,r),0.0), D1=length(l-r*al1), sg=0.10+rough*al1*0.8; c1+=(0.04+0.96*pow(1.0-max(dot(N,V),0.0),5.0))*exp(-l_sq(D1/sg))*2.2*0.2/sg; } gl_FragColor=vec4(mix(vec3(1.0,0.56,0.19),vCl.rgb,0.80)*c1*vCl.w*win*(0.30+0.85*vI.x)*vI.z*uReach.z,0.0); return; } float E=(atan((1.0-t)*L/h)+atan(t*L/h))/h*win, I=mix(vI.x,vI.y,tc); float ndl=clamp(dot(N,l)/max(d,1e-3)*0.8+0.2,0.0,1.0); vec3 c=met?vec3(0.0):alb*0.318*E*ndl;
       if(rough<0.55){ vec3 r=reflect(-V,N), l0=vA-w; float rd=dot(r,ab), u=clamp((dot(r,l0)*rd-dot(l0,ab))/max(L2-rd*rd,1e-3),0.0,1.0); vec3 q=l0+ab*u; float dq=max(length(q),0.15); vec3 H=normalize(q/dq+V); float a2=max(rough*rough,0.012); a2*=a2; float nh=max(dot(N,H),0.0), D=a2/max(3.1416*l_sq(nh*nh*(a2-1.0)+1.0),1e-5); float fr=pow(1.0-max(dot(V,H),0.0),5.0); vec3 F=mix(met?alb:vec3(0.04),vec3(1.0),fr); c+=F*min(D,60.0)*0.05*max(dot(N,q),0.0)/dq/(0.3+dq)*win; }
       gl_FragColor=vec4(G*c*I*uReach.z,0.0);
       #endif

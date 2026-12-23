@@ -47,15 +47,15 @@ void disc(vec3 q, vec3 l, float px, out vec3 em, out float dn){
   /* Kepler, Doppler, redshift */
   float be=min(sqrt(0.5/(rho-1.0)),0.62); vec3 vel=vec3(-q.z,0.0,q.x)/rho*be; float g=sqrt(1.0-1.0/rho)*sqrt(1.0-be*be)/(1.0-dot(vel,l)); float gs=mix(1.0,g,0.80);
   float wake=uEyeS.y, ig=smoothstep(rho-0.35,rho+0.55,uEyeT.z); float heat=mix(0.80,1.0,uEyeS.z);
-  float fall=pow(RI/rho,mix(2.1,2.3,wake)); float T=mix(4700.0,8200.0,wake)*pow(RI/rho,0.74)*gs; float I=mix(3.1*heat,15.0,wake*wake)*fall*pow(gs,3.6);
-  float pane; vec3 ro=rose(rho,ph-uEyeT.y,pane); float pet=ro.z<0.5?uPetal.x:ro.z<1.5?uPetal.y:ro.z<2.5?uPetal.z:uPetal.w;
-  vec3 pc=ro.z<0.5?vec3(0.40,0.10,1.0):ro.z<1.5?vec3(0.03,0.22,1.0):ro.z<2.5?mix(vec3(0.03,0.62,0.20),vec3(1.0,0.62,0.10),pane*pane):vec3(1.0,0.36,0.04);
+  float fall=pow(RI/rho,mix(2.1,2.3,wake)); float T=mix(4700.0,6900.0,wake)*pow(RI/rho,0.74)*gs; float I=mix(3.1*heat,6.5,wake*wake)*fall*pow(gs,3.6);
+  float pane; vec3 ro=rose(rho,ph-uEyeT.y,pane); /* an awakened quarter dyes the threads themselves; neighbours run into each other like wet ink */
+  const vec3 PC[4]=vec3[4](vec3(0.40,0.10,1.0),vec3(0.03,0.26,1.0),vec3(0.10,0.80,0.24),vec3(1.0,0.34,0.03)); float qa=fract((ph-uEyeT.y)/L_TAU)*4.0+0.10*(sm.y-0.5); qa=mod(qa,4.0); int qi=int(qa); float qf=qa-float(qi), kn=0.5*smoothstep(0.66,1.0,qf), kp=0.5*(1.0-smoothstep(0.0,0.34,qf)); int qn=(qi+1)%4, qp=(qi+3)%4;
+  float wq=uPetal[qi]*(1.0-kn-kp), wn=uPetal[qn]*kn, wp=uPetal[qp]*kp, pet=wq+wn+wp; vec3 pc=(PC[qi]*wq+PC[qn]*wn+PC[qp]*wp)/max(pet,1e-3); pc=mix(pc,vec3(1.0,0.72,0.26),(qi==2?0.45:0.0)*smoothstep(0.45,0.75,sm.y)*uPetal.z);
   vec3 bb=l_kelvin(max(T,1000.0));
-  em=bb*I*(0.035+2.7*hot+0.42*fil)*(0.75+0.5*lane);
+  vec3 fire=bb*I*(0.035+2.7*hot+0.42*fil)*(0.75+0.5*lane); float dye=pet*smoothstep(2.9,4.4,rho); em=mix(fire,pc*(l_luma(fire)*2.3+0.05*fil*fil*fall*8.0)*(0.86+0.28*ro.y)+fire*0.06,dye*0.90);
   /* the inner rim is where matter lets go: a hard thread of white on the side that comes towards us */ em+=l_kelvin(max(T*1.25,1500.0))*I*exp(-l_sq((rho-RI-0.20)/0.13))*(0.8+1.1*fil);
   /* lead glows like wire in a kiln, glass lets its own colour through, once the songs are awake */
-  float lead=ro.x*(0.10+0.90*fil*fil)*max(pet,wake); em+=vec3(1.0,0.76,0.46)*lead*mix(0.60,5.0,wake)*fall*gs*gs*1.6;
-  em+=pc*ro.y*(0.35+0.9*pane)*(0.08+1.4*fil*fil)*pet*mix(2.4,3.4,wake)*pow(RI/rho,0.55)*gs*gs;
+  float lead=ro.x*fil*fil*max(pet,wake); em+=vec3(1.0,0.76,0.46)*lead*mix(0.30,0.9,wake)*fall*gs*gs*1.6;
   /* ignition: a front of white fire running outwards */
   float fr=exp(-l_sq((rho-uEyeT.z)/0.42)); em=em*ig+vec3(1.0,0.70,0.42)*fr*uEyeT.w*(0.4+2.0*hot)*9.0;
   em*=env*v; dn=env*v*(0.10+1.2*sm.y*sm.y+1.3*fil)*mix(1.0,0.62,smoothstep(4.0,8.0,rho)); }
@@ -100,10 +100,10 @@ void view; const { x: X, y: Y, z: Z } = EYE_AXES; this.axis.copy(Y); this.basis.
         float fade=1.0-smoothstep(RB*0.72,RB*0.985,b);
         float w=clamp(length(fwidth(dirL))*0.9,0.0007,0.02);
         if(gone<0.5){ float s=dot(p,dirL); float bb=length(p-dirL*s); vec3 dl=turn(dirL,p,max(1.0/max(bb,2.0)*2.0*0.5-bendPart(max(s,0.0),max(bb,1.0)),0.0)); vec3 dw=normalize(M*dl); float bE=sqrt(2.0*De); vec3 bg=textureLod(tSkyC,dw,0.0).rgb*uSkyK; bg+=farStars(dw,w)*uSkyK*step(b,bE*0.98); L+=T*fade*bg; }
-        else { /* the pupil */ float k=b/2.598; float og=uEyeS.w; if(og>0.0){ float rr=k*1.15; float ringz=0.5+0.5*cos(log(max(rr,0.02))*9.0+uTime*0.5); L+=T*vec3(1.0,0.74,0.42)*og*(exp(-rr*rr*9.0)*7.0+ringz*ringz*exp(-rr*2.6)*1.6); } T*=0.0; }
+        else { /* the pupil */ float k=b/2.598; float og=uEyeS.w; if(og>0.0){ float rr=k*1.15; float ringz=0.5+0.5*cos(log(max(rr,0.02))*9.0+uTime*0.5); L+=T*vec3(1.0,0.74,0.42)*og*(exp(-rr*rr*15.0)*2.6+exp(-rr*3.2)*0.55+ringz*ringz*exp(-rr*2.4)*0.40); } T*=0.0; }
         /* photon ring: light that has circled the mass once, twice, ... piles up in one thread */
         float dd=b-2.598; float th=0.016+0.6*De*length(fwidth(rw)); float ring=dd>0.0?exp(-dd/0.050):exp(dd/0.018); ring*=smoothstep(0.0,1.0,De-2.5); vec3 side=normalize(cp+1e-6); float dop=1.0+0.55*dot(side,normalize(cross(vec3(0.0,1.0,0.0),rw*M)+1e-6));
-        float heat=mix(0.55,1.0,uEyeS.z); vec3 rc=mix(vec3(1.0,0.66,0.36),vec3(1.0,0.86,0.66),uEyeS.y); L+=rc*ring*dop*mix(0.10,1.0,uEyeS.x)*mix(2.6*heat,16.0,uEyeS.y)*(gone>0.5?1.0:max(T,0.25)); L+=rc*exp(-abs(dd)*2.2)*0.030*mix(1.0,14.0,uEyeS.y)*uEyeS.x*step(0.0,dd);
+        float heat=mix(0.55,1.0,uEyeS.z); vec3 rc=mix(vec3(1.0,0.66,0.36),vec3(1.0,0.86,0.66),uEyeS.y); L+=rc*ring*dop*mix(0.10,1.0,uEyeS.x)*mix(2.6*heat,9.0,uEyeS.y)*(gone>0.5?1.0:max(T,0.25)); L+=rc*exp(-abs(dd)*2.2)*0.030*mix(1.0,14.0,uEyeS.y)*uEyeS.x*step(0.0,dd);
         float cover=gone>0.5?1.0:1.0-T*(1.0-fade); vec3 air=dAir(uCam,rw); L*=air; cover*=air.g; gl_FragColor=vec4(max(L,0.0),clamp(cover,0.0,1.0)); gl_FragDepth=(gone>0.5||T<0.5)?gl_FragCoord.z:LUCY_FAR_Z; }` });
     m.depthWrite = true; (this as any).mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = -100; this.mesh.name = 'eye'; return this.mesh;
   }

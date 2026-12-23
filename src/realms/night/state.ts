@@ -19,7 +19,10 @@ export interface NightState {
   /** the sky turning about the centre: angle and length of the trails (rad), 0 points .. 1 trails */ turn: { a: number; trail: number; m: number };
   /** gain of the stars and of the galaxy */ points: number; band: number; /** how much the water moves */ breeze: number;
   /** her body turned about the vertical, her face turned further (degrees, positive = to her right), where the raised palm looks (0 = away from us, 90 = to her left) */ turned: number; look: number; palm: number;
+  /** 1 = the arm stretched to the sky, 0 = the hand held up before her own face */ reach: number;
+  /** 0..1 both hands come to rest on her breast */ hold: number; /** how much of the sky her eyes give back */ shine: number;
+  /** a reflector for her close-ups: gain of the light on her */ fill: number;
   /** a light one can touch */ gem: { p: THREE.Vector3; i: number };
   /** the falling drop as a world of its own: centre, radius in metres (0 = none), how far it is stretched */ bead3: { p: THREE.Vector3; r: number; s: number };
 }
-export const freshState = (): NightState => ({ clock: 40, adapt: 1, ignite: 1, head: 0.35, hand: 0, dawn: 0, mist: 1, glass: 0.2, wander: { az: 15.5, alt: 37.5, i: 1 }, meteor: -1, drops: [], fall: -1, fallAt: new THREE.Vector3(), gate: 1, arch: { tilt: 16, r: 49, l0: 24.15, k: 1 }, hole: { r: 12, ring: 0, fire: 0, on: 0, mist: 1, alt: 0 }, bead: { a: 0, i: 0 }, turn: { a: 0, trail: 0, m: 0 }, points: 1, band: 1, breeze: 1, turned: 0, look: 0, palm: 8, gem: { p: new THREE.Vector3(), i: 0 }, bead3: { p: new THREE.Vector3(), r: 0, s: 0 } });
+export const freshState = (): NightState => ({ clock: 40, adapt: 1, ignite: 1, head: 0.35, hand: 0, dawn: 0, mist: 1, glass: 0.2, wander: { az: 15.5, alt: 37.5, i: 1 }, meteor: -1, drops: [], fall: -1, fallAt: new THREE.Vector3(), gate: 1, arch: { tilt: 16, r: 49, l0: 24.15, k: 1 }, hole: { r: 12, ring: 0, fire: 0, on: 0, mist: 1, alt: 0 }, bead: { a: 0, i: 0 }, turn: { a: 0, trail: 0, m: 0 }, points: 1, band: 1, breeze: 1, turned: 0, look: 0, palm: 8, reach: 1, hold: 0, shine: 0.5, fill: 1, gem: { p: new THREE.Vector3(), i: 0 }, bead3: { p: new THREE.Vector3(), r: 0, s: 0 } });

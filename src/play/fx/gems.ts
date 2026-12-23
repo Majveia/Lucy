@@ -63,6 +63,9 @@ export function gemMaterial(ctx: Ctx, kind: GemKind, planes: Plane[], uniforms: 
       vec3 wd(vec3 d){ return vX*d.x+vY*d.y+vZ*d.z; }
       vec3 light(vec3 l){ vec3 d=normalize(wd(l)); vec3 c=t_env(d,0.06); c+=uSunCol*0.32*pow(max(dot(d,uSunDir),0.0),900.0)*24.0; return c+t_lamps(d)*(0.16+0.42*vS.w+0.9*vS.x); }
       void main(){ vec3 V=normalize(vV), n=normalize(vN); vec3 C=vC, col; float edge=smoothstep(0.004+vS.z*0.9,0.0,vEd.x); const vec3 Au=vec3(1.0,0.62,0.24); /* asleep there is only an ember in it */ vec3 lamp=C*(0.9+5.8*vS.w+4.5*min(vS.x,1.6));
+        #ifdef G_RELIC
+          lamp+=C*2.4; /* a relic keeps its own light */
+        #endif
         #ifdef G_DROP
           lamp*=0.30; /* clear water: it needs little */
         #endif

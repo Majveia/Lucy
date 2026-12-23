@@ -34,7 +34,7 @@ void riderMat(vec3 V){
     inlay(ck,0.10+0.95*glow); gH+=0.00025*ck; seam(se,0.30+1.9*glow);
   }
   else if(m==3||m==10){ /* mantle, lining */
-    if(m==3){ float fz=nB.r*0.6+l_n3(vRest*31.0).r*0.4; gAlb=vec3(0.0135,0.0122,0.0128)*(0.7+0.6*fz); gRou=0.92; gShe=vec3(0.115,0.105,0.108)*(0.6+0.8*fz); gSheR=0.42; vec2 q=vec2(uv.x,e)*520.0; gH=0.00022*r_twill(q,wU*520.0)+0.00010*fz; }
+    if(m==3){ float fz=nB.r*0.6+l_n3(vRest*31.0).r*0.4; gAlb=vec3(0.0105,0.0102,0.0118)*(0.7+0.6*fz); gRou=0.92; gShe=vec3(0.078,0.080,0.096)*(0.6+0.8*fz); gSheR=0.42; vec2 q=vec2(uv.x,e)*520.0; gH=0.00022*r_twill(q,wU*520.0)+0.00010*fz; }
     else { gAlb=vec3(0.010,0.009,0.021); gRou=0.44; gShe=vec3(0.05,0.045,0.12); gSheR=0.3; vec2 c=floor(uv*26.0); vec3 h=l_hash32(c); vec2 q=(fract(uv*26.0)-0.25-0.5*h.xy)/26.0; float st=r_ln(length(q),0.0011*step(0.45,h.z),wU); inlay(st*0.85,0.12+0.3*glow); }
     vec2 hg=r_harag(vec2(uv.x,e),max(wU,wF.w),m==3?1.0:0.62); float cv=hg.x*step(0.0015,e); float stitch=0.82+0.18*cos((uv.x*0.7+e)*L_TAU/0.0011)*(1.0-smoothstep(0.0003,0.0008,wU));
     inlay(cv,0.035+0.10*glow); gAlb*=mix(1.0,stitch,cv); gRou=mix(gRou,0.40,cv); gH+=0.0011*hg.y*cv;

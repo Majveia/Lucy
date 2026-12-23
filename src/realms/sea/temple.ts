@@ -4,9 +4,9 @@ import { surface } from '../../core/gbuffer';
 import { rng, TAU, noise1 } from '../../core/math';
 import { FX, FZ, RX, RZ } from './layout';
 
-/** What is left of the drowned house: a nave whose ribs may once have been a whale's, a broken rose, and stacks of black basalt that remember towers. */
-/** seen from the spawn the seven ribs nest like the orders of a portal, and the moon stands in the door; from the first rib on, the rose closes exactly around the moon */
-export const NAVE0 = 236, NAVE_D = 37, ROSE_A = 566, ROSE_Y = 39, ROSE_R = 42; const ribW = (k: number) => (NAVE0 + k * NAVE_D) * Math.tan((13.4 - k * .58) * Math.PI / 180);
+/** What is left of the drowned house: a nave. Whose ribs these are is learned at the other end of the sea. */
+/** seen from the spawn the seven ribs nest like the orders of a portal, and the moon stands in the door */
+export const NAVE0 = 236, NAVE_D = 37; const ribW = (k: number) => (NAVE0 + k * NAVE_D) * Math.tan((13.4 - k * .58) * Math.PI / 180);
 const lerpW = (a: number, b: number, q: number) => ribW(a) + (ribW(b) - ribW(a)) * q;
 type Fn = (u: number) => THREE.Vector3;
 export class Temple {
@@ -35,14 +35,7 @@ ${gold ? 'if(vV.z>0.0){ vec2 q=vec2(vV.x*0.62,(vV.y-0.5)*vV.z*6.2832/0.62); floa
       this.feet.push(W(a0, sd * w, 0)); };
     const ends = [[.93, 1], [1, 1], [1, .58], [.42, 1], [1, 1], [1, .97], [.74, .31]]; ends.forEach((e, k) => { side(k, -1, e[0]); side(k, 1, e[1]); });
     for (const [k0, k1] of [[1, 2], [4, 5]]) { const y = (q: number) => 7 + 2 * lerpW(k0, k1, q) * Math.sin(Math.PI / 3); this.sweep(u => { const q = u * 1.24 - .12; return W(NAVE0 + (k0 + (k1 - k0) * q) * NAVE_D, .5 * Math.sin(u * 3), y(q) + .8 * Math.sin(u * Math.PI)); }, 44, Math.round(30 * h), Math.round(24 * h), () => 1.7, new THREE.Vector3(RX, 0, RZ), sec, 1.1, 0, k0); }
-    // ---- the rose
-    const rose = (r: number, a: number, dx = 0) => W(ROSE_A + dx + .02 * r * Math.sin(a), Math.cos(a) * r, ROSE_Y + Math.sin(a) * r); this.sweep(u => rose(ROSE_R, .62 + u * (TAU - .72)), 250, Math.round(240 * h), Math.round(36 * h), u => 3.1 + .36 * Math.max(0, Math.cos((.62 + u * (TAU - .72)) * 12)) ** 6, F, sec, 1, 30, 71); this.sweep(u => rose(17.6, u * TAU), 110, Math.round(130 * h), 18, () => 1.35, F, sec, 1, 0, 72); this.sweep(u => rose(6.4, u * TAU), 40, 54, 12, () => .75, F, sec, 1, 0, 73);
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + TAU / 24; const s = Math.sin(a); if (s < -.6 || i === 1) continue; const e = i === 3 ? .62 : 1; this.sweep(u => rose(6.6 + (ROSE_R - 8) * u * e, a), 34, Math.round(26 * h), 14, u => .74 + .22 * Math.exp(-((u / .05) ** 2)) + .22 * Math.exp(-(((u - .33) / .03) ** 2)), F, sec, 1, 0, 80 + i); }
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, s = Math.sin(a); if (s < -.72 || i === 2 || i === 1) continue; const cx = Math.cos(a) * 29.7, cy = Math.sin(a) * 29.7; this.sweep(u => W(ROSE_A, cx + Math.cos(u * TAU) * 6.6, ROSE_Y + cy + Math.sin(u * TAU) * 6.6), 42, Math.round(44 * h), 10, u => .50 + .20 * Math.max(0, Math.cos(u * TAU * 5)) ** 4, F, sec, 1, 0, 100 + i); }
-    this.feet.push(W(ROSE_A, 16, 0), W(ROSE_A, -16, 0)); this.flush(mat(true));
-    // ---- stacks: basalt organs
-    const hexs = (a: number, c: number, H: number, seed: number, wide = 1) => { const r = rng(seed), m = W(a, c, 0), n = 46; for (let i = 0; i < n; i++) { const t = Math.sqrt((i + .5) / n), th = i * 2.39996 + r() * .4, Rb = H * .20 * wide, d = t * Rb; const x = m.x + Math.cos(th) * d * 1.25, z = m.z + Math.sin(th) * d * .8; const hh = H * (1 - .86 * t ** 1.15) * (.74 + .42 * r()) * (i === 0 ? 1.12 : 1) + H * .03, rr = H * (.026 + .020 * r()) * (1.15 - .3 * t), sp = rr * (2.2 + 4.2 * r() * (1 - t)); const k = 6, o0 = r() * TAU, tp = .80 + .12 * r(); for (let j = 0; j < k; j++) { const a0 = o0 + (j / k) * TAU, a1 = o0 + ((j + 1) / k) * TAU, nx = Math.cos((a0 + a1) / 2), nz = Math.sin((a0 + a1) / 2); const v = [[a0, -30, 1], [a1, -30, 1], [a0, hh, tp], [a1, hh, tp]].map(q => [x + Math.cos(q[0]) * rr * q[2], q[1], z + Math.sin(q[0]) * rr * q[2]]); const o = this.P.length / 3; for (const q of v) { this.P.push(...q); this.N.push(nx, .03, nz); this.V.push(q[1], j / k, 0, i); } this.I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); const o2 = this.P.length / 3, ny = rr * tp / Math.hypot(sp, rr * tp), nh = sp / Math.hypot(sp, rr * tp); for (const q of [v[2], v[3], [x, hh + sp, z]]) { this.P.push(...(q as number[])); this.N.push(nx * nh, ny, nz * nh); this.V.push(q[1], j / k, 0, i); } this.I.push(o2, o2 + 2, o2 + 1); } } if (Math.hypot(a - 1100, c) < 1500) this.caps.push({ a: W(a, c, -20), b: W(a, c, H * .8), r: H * .16 }); this.feet.push(m); };
-    for (const [a, c, H, s, w] of [[640, -400, 118, 1, 1], [820, 372, 138, 2, .8], [905, 470, 86, 12, 1], [1280, -560, 190, 3, 1], [1430, 640, 172, 4, .9], [980, -980, 230, 5, 1.1], [1950, -900, 260, 6, .9], [2350, 1000, 270, 7, 1], [3300, -560, 220, 8, .8], [3600, 520, 200, 9, .8], [330, 760, 150, 10, 1], [-330, -420, 150, 11, 1], [-260, 540, 170, 13, .9], [560, -455, 70, 14, 1]] as number[][]) hexs(a, c, H, s, w); this.flush(mat(false));
+    this.flush(mat(true));
   }
   collide(p: THREE.Vector3, r: number, push: THREE.Vector3) { let hit = false; for (const c of this.caps) { const bx = c.b.x - c.a.x, by = c.b.y - c.a.y, bz = c.b.z - c.a.z, px = p.x - c.a.x, py = p.y - c.a.y, pz = p.z - c.a.z; const t = Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz))); const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t, d = Math.hypot(dx, dy, dz), R = c.r + r; if (d < R) { const k = (R - d) / Math.max(d, 1e-3); push.x += dx * k; push.y += dy * k * .3; push.z += dz * k; hit = true; } } return hit; }
 }

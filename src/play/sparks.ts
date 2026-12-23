@@ -4,7 +4,7 @@ import { damp } from '../core/math';
 import { fxMaterial } from '../core/scene-kit';
 import { BESIDE, frameUniform, shareSong, STRING_GLSL, T_GLSL } from './fx/glsl';
 import { dustStream, FLOW } from './fx/dust';
-import { hang, Skein, spin, STRAND_GLSL, strandLight, strandMaterial, type Hung, type Matter } from './fx/strand';
+import { hang, Skein, spin, STRAND_GLSL, strandLight, strandMaterial, type Hung, type Matter, type Tie } from './fx/strand';
 import { gemGeometry, gemMaterial, KIND } from './fx/gems';
 
 /** the strand is always warm gold; a world only breathes its colour into the heart of the stones: [weight against the path's own colour, palette] */
@@ -37,10 +37,12 @@ export class Sparks {
     const low = LOW[r.id], lower = low ? (v: THREE.Vector3) => { const g = r.ground(v); if (!g || v.y < g.y - 1) return; const h = v.y - g.y; v.y = g.y + Math.min(Math.max(h, low[0]), low[0] + Math.max(0, h - low[1]) * 1.15); } : null;
     r.paths.forEach((p, i) => {
       const n = p.count, closed = p.closed ?? false, base = this.pos.length, seed = i * 17 + 3, H = hang(p.points, n, closed, seed, !lines ? 0 : tube ? 0.3 : matter === 'chain' ? 1.15 : 1); hungs.push({ H, n, base, closed }); col.set((p.color ?? 0xffc983) as any); this.left[i] = n; this.span[i] = H.span; const held = new Set(H.knots), jump = Math.max(1, Math.round((matter === 'water' ? 7 : 5) / H.span));
-      for (let k = 0; k < n; k++) { const s = H.stone(k), v = H.at(s, new THREE.Vector3()); H.at(s + 0.4, T).sub(H.at(s - 0.4, q)).normalize(); lower?.(v); const rnd = (k * 0.61803398875 + i * 0.37) % 1, big = held.has(k % n) && H.knots.length < n * 0.7 ? 0.82 + 0.3 * rnd : 0.34 + 0.62 * rnd * rnd; /* no two alike, like the beads of a rosary */ const size = big * (WIDE[r.id] ?? 1);
+      for (let k = 0; k < n; k++) { const s = H.stone(k), v = H.at(s, new THREE.Vector3()); H.at(s + 0.4, T).sub(H.at(s - 0.4, q)).normalize(); lower?.(v); const rnd = (k * 0.61803398875 + i * 0.37) % 1, knot = held.has(k % n) && H.knots.length < n * 0.7, big = knot ? 0.86 + 0.3 * rnd : matter === 'chain' ? 0.17 + 0.13 * rnd : matter === 'silk' ? 0.22 + 0.4 * rnd * rnd : 0.34 + 0.62 * rnd * rnd; /* no two alike, like the beads of a rosary */ const size = big * (WIDE[r.id] ?? 1);
         P.push(v.x, v.y, v.z); D.push(T.x, T.y, T.z, H.place(s)); this.pos.push(pend ? v.clone().setY(v.y - 0.1 - pend * big) : v); this.path.push(i); this.along.push(s); next.push(k % jump ? -1 : k + jump < n ? base + k + jump : closed ? base : k + 1 < n ? base + n - 1 : -1);
         c2.copy(col); if (tint) c2.lerp(_c.set(tint[1][Math.floor(k / (r.id === 'nave' ? 3 : 1)) % tint[1].length]), tint[0]); c2.lerp(_c.setRGB(1, 0.56, 0.19), r.id === 'nave' ? 0.2 : 0.5); C.push(c2.r, c2.g, c2.b, size); S.push(s, i, base + k, rnd); }
-      if (lines) spin(skein, H, n, i, base, closed, lv, matter === 'silk' && lv >= 1 ? 3 : 1);
+      /* nothing hangs from nothing: relics on long chains from the vault, silk tied to the grass, a filament from the dark above */
+      const tie = (q: THREE.Vector3, j: number): Tie[] => { if (tube) return []; if (matter !== 'silk') return [{ to: q.clone().add(_v.set(0, matter === 'chain' ? 17 : 12, 0)), fade: true }]; const g = r.ground(q); if (!g || q.y - g.y > 5) return []; const t = H.at(H.stone(H.knots[j]) + 0.5, new THREE.Vector3()).sub(q).normalize(), o = [-1, 1].map(e => { const w = 0.9 + 0.8 * ((j * 0.618 + (e > 0 ? 0.31 : 0)) % 1), p = q.clone().add(_v.set(-t.z * e * w + t.x * (0.4 - w * 0.5), 0, t.x * e * w + t.z * (0.4 - w * 0.5))), h = r.ground(p); p.y = (h?.y ?? g.y) + 0.12; return { to: p, fade: false }; }); return o; };
+      if (lines) spin(skein, H, n, i, base, closed, lv, matter === 'silk' && lv >= 1 ? 3 : 1, tie);
     });
     const n = this.pos.length; this.total = n; for (let i = 0; i < n; i++) { const v = this.pos[i], k = key(Math.floor(v.x / CELL), Math.floor(v.y / CELL), Math.floor(v.z / CELL)); const l = this.cell.get(k); if (l) l.push(i); else this.cell.set(k, [i]); }
     const old = r.id === 'between' ? undefined : this.stash.get(r.id); const t = (this.taken = old && old.length === n ? old : new Float32Array(n).fill(-1)); if (r.id !== 'between') this.stash.set(r.id, t);
@@ -51,7 +53,7 @@ export class Sparks {
     const kind = KIND[r.id] ?? 'star', gem = gemGeometry(kind); put(inst(gem.geometry), gemMaterial(this.ctx, kind, gem.planes, this.uni, () => this.realm?.scene ?? null), r.scene, 3, 'sparkGems');
 
     const scene = () => this.realm?.scene ?? null, knots = pend ? P.reduce((a: THREE.Vector3[], _, k) => { if (k % 3 === 0) a.push(new THREE.Vector3(P[k], P[k + 1], P[k + 2])); return a; }, []) : this.pos;
-    if (this.uni.uReach.value.z > 0 && r.id !== 'deep' && (lv >= 1 || matter === 'water')) { const L = strandLight(this.ctx, matter, this.uni, knots, D, S, next); put(L.geometry, L.material, r.fx, 17, 'sparkLight'); }
+    if (this.uni.uReach.value.z > 0 && r.id !== 'deep' && (lv >= 1 || matter === 'water')) { const L = strandLight(this.ctx, matter, this.uni, knots, D, S, next, C, 0.8); put(L.geometry, L.material, r.fx, 17, 'sparkLight'); }
     if (lines) put(skein.geometry(), strandMaterial(this.ctx, matter, this.uni, scene), r.fx, 18, 'sparkThread');
     if (matter === 'dust') { const F = dustStream(this.ctx, FLOW[r.id] ?? FLOW.dunes, hungs, lower, this.uni, scene); put(F.veil.geometry, F.veil.material, r.fx, 18, 'sparkVeil'); put(F.grains.geometry, F.grains.material, r.fx, 19, 'sparkDust'); this.junk = F.dispose; }
 
@@ -99,4 +101,4 @@ export class Sparks {
     if (this.left[p] === 0) { ctx.events.emit('sparkPathDone', { index: p }); ctx.audio.play('shimmer'); P.addFlow(0.25); }
   }
 }
-const _c = new THREE.Color();
+const _c = new THREE.Color(), _v = new THREE.Vector3();

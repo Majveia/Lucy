@@ -3,7 +3,7 @@ import type { Ctx } from '../../core/types';
 import { LIB } from '../../core/glsl';
 import { Pass, PingPong, makeRT } from '../../core/pass';
 import { rng, TAU } from '../../core/math';
-import { FX, FZ, LAYOUT_GLSL, layoutUniforms, seaAmp, seaCanyon, seaChop } from './layout';
+import { FX, FZ, LAYOUT_GLSL, layoutUniforms, rise, seaAmp, seaCanyon, seaChop, seaRise } from './layout';
 
 /**
  * The spectrum of the sea, once, for both worlds.
@@ -25,6 +25,7 @@ Sea seaBase(vec2 p, float cell){ Sea S; S.amp=seaAmp(p); vec3 d=vec3(0.0), v=vec
     d+=vec3(-B.x*q*s,a*c,-B.y*q*s); v+=B.w*vec3(B.x*q*c,a*s,B.y*q*c); j.xy-=A.xy*a*s; float kc=q*c*B.z; j.z-=B.x*B.x*kc; j.w-=B.y*B.y*kc; jx-=B.x*B.y*kc; }
   S.J=(1.0+j.z)*(1.0+j.w)-jx*jx; S.wall=0.0; vec3 tx=vec3(1.0+j.z,j.x,jx), tz=vec3(jx,j.y,1.0+j.w); float al=dot(p,uAx.xy);
   if(al>1030.0&&al<1610.0){ vec4 k=seaCanyon(p,uTime); vec4 kx=seaCanyon(p+vec2(0.8,0.0),uTime)-seaCanyon(p-vec2(0.8,0.0),uTime), kz=seaCanyon(p+vec2(0.0,0.8),uTime)-seaCanyon(p-vec2(0.0,0.8),uTime); d+=k.xyz; tx+=kx.xyz/1.6; tz+=kz.xyz/1.6; S.wall=k.w; }
+  if(uRise.x>0.001||uRise.z>0.001){ d.y+=seaRise(p); tx.y+=(seaRise(p+vec2(1.0,0.0))-seaRise(p-vec2(1.0,0.0)))*0.5; tz.y+=(seaRise(p+vec2(0.0,1.0))-seaRise(p-vec2(0.0,1.0)))*0.5; }
   S.d=d; S.v=v; S.var=var; S.n=normalize(cross(tz,tx)); return S; }
 `;
 
@@ -85,9 +86,9 @@ export class Waves {
   private eval(px: number, pz: number, full: boolean) {
     const C = this.cpu, amp = seaAmp(px, pz), chop = seaChop(px, pz); let dx = 0, dy = 0, dz = 0, sx = 0, sz = 0, jx = 0, jz = 0, jc = 0;
     for (let j = 0, o = 0; j < this.nCpu; j++, o += 8) { const sw = j < NSW, th = C[o] * px + C[o + 1] * pz + C[o + 3], s = Math.sin(th), c = Math.cos(th), a = C[o + 2] * (sw ? amp : chop), q = a * (sw ? SW_Q : LAM[0]); dx -= C[o + 4] * q * s; dz -= C[o + 5] * q * s; dy += a * c; if (full) { sx -= C[o] * a * s; sz -= C[o + 1] * a * s; const kc = q * c * C[o + 6]; jx -= C[o + 4] * C[o + 4] * kc; jz -= C[o + 5] * C[o + 5] * kc; jc -= C[o + 4] * C[o + 5] * kc; } }
-    const k = this.can, t = this.ctx.U.uTime.value; seaCanyon(px, pz, t, k); const o = this.s; o.x = dx + k.x; o.y = dy + k.y; o.z = dz + k.z; if (!full) return;
+    const k = this.can, t = this.ctx.U.uTime.value; seaCanyon(px, pz, t, k); const o = this.s; o.x = dx + k.x; o.y = dy + k.y + seaRise(px, pz); o.z = dz + k.z; if (!full) return;
     let ax = 1 + jx, ay = sx, az = jc, bx = jc, by = sz, bz = 1 + jz; if (k.y > 0) { const e = 0.8; seaCanyon(px + e, pz, t, k); let x = k.x, y = k.y, z = k.z; seaCanyon(px - e, pz, t, k); ax += (x - k.x) / 1.6; ay += (y - k.y) / 1.6; az += (z - k.z) / 1.6; seaCanyon(px, pz + e, t, k); x = k.x; y = k.y; z = k.z; seaCanyon(px, pz - e, t, k); bx += (x - k.x) / 1.6; by += (y - k.y) / 1.6; bz += (z - k.z) / 1.6; }
-    const nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax, l = Math.hypot(nx, ny, nz) || 1; o.nx = nx / l; o.ny = ny / l; o.nz = nz / l;
+    if (rise.x || rise.z) { ay += (seaRise(px + 1, pz) - seaRise(px - 1, pz)) * 0.5; by += (seaRise(px, pz + 1) - seaRise(px, pz - 1)) * 0.5; } const nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax, l = Math.hypot(nx, ny, nz) || 1; o.nx = nx / l; o.ny = ny / l; o.nz = nz / l;
   }
   /** surface under a world position: height, normal and the rest position that carries it */
   sample(x: number, z: number) { this.sync(); const s = this.s; let px = x, pz = z; for (let i = 0; i < 4; i++) { this.eval(px, pz, false); px = x - s.x; pz = z - s.z; } this.eval(px, pz, true); s.rx = px; s.rz = pz; return s; }

@@ -56,7 +56,7 @@ export class Rig {
   /** 0..1 strength of a grab, for effects */
   grab = 0; pulseK = 0;
   private x = new Float64Array(NP); private v = new Float64Array(NP); private t = new Float64Array(NP); private k = new Float64Array(NP); private fz = new Float64Array(NP);
-  private wAir = 0; private wFly = 0; private wDive = 0; private wRide = 0; private wSurge = 0; private wBrake = 0; private wC = 0; private look = { yaw: 0, pitch: 0, vy: 0, vp: 0 }; private upH = V().set(0, 1, 0); private acc = V(); private pulseT = 9; private snap = true;
+  private wAir = 0; private wFly = 0; private wDive = 0; private wRide = 0; private wSurge = 0; private wBrake = 0; private wC = 0; private look = { yaw: 0, pitch: 0, vy: 0, vp: 0 }; private upH = V().set(0, 1, 0); private acc = V(); private acc0 = V(); private pulseT = 9; private snap = true;
   private flap = new Float64Array(8); private flapV = new Float64Array(8); private g = [0, 0]; private gT = [V(), V()];
   private bUA: THREE.Quaternion[] = []; private bFA: THREE.Quaternion[] = []; private bTH: THREE.Quaternion[] = []; private bSH: THREE.Quaternion[] = []; private bHA: THREE.Quaternion[] = []; private len: number[][] = []; private leg: number[][] = []; private dUA: THREE.Vector3[] = []; private dTH: THREE.Vector3[] = []; private hBack: THREE.Vector3[] = []; private hDir: THREE.Vector3[] = []; private hAx: THREE.Vector3[] = []; private footYaw = [0, 0];
   constructor(private ctx: Ctx, readonly bind: THREE.Vector3[], readonly parent: Int32Array) {
@@ -72,7 +72,7 @@ export class Rig {
     const fr = (a: number, n: number, f: number, z: number) => { for (let i = a; i < a + n; i++) { this.k[i] = f; this.fz[i] = z; } }; fr(0, NP, 3, 0.8); fr(I.p, 3, 3.6, 0.72); fr(I.P, 3, 3.3, 0.78); fr(I.C, 3, 2.5, 0.66); fr(I.L, 12, 2.05, 0.58); fr(I.R, 12, 1.85, 0.55); fr(I.L + 9, 3, 3, 0.8); fr(I.R + 9, 3, 3, 0.8); fr(I.fl, 12, 7, 1); fr(I.cl, 2, 3, 0.8); fr(I.b, 4, 3.2, 0.7);
     ctx.events.on('pulse', () => { this.pulseT = 0; });
   }
-  teleport() { this.snap = true; this.acc.set(0, 0, 0); this.pulseT = 9; }
+  teleport() { this.snap = true; this.acc.set(0, 0, 0); this.acc0.set(0, 0, 0); this.pulseT = 9; }
 
   private mix(to: Float64Array, w: number) { if (w <= 0.0005) return; const t = this.t; for (let i = 0; i < NP; i++) t[i] += (to[i] - t[i]) * w; }
   private arm(i: number, w: number, hx: number, hy: number, hz: number, nx?: number, ny?: number, nz?: number, curl?: number) { const t = this.t; t[i] += (hx - t[i]) * w; t[i + 1] += (hy - t[i + 1]) * w; t[i + 2] += (hz - t[i + 2]) * w; if (nx !== undefined) { t[i + 6] += (nx - t[i + 6]) * w; t[i + 7] += (ny! - t[i + 7]) * w; t[i + 8] += (nz! - t[i + 8]) * w; } if (curl !== undefined) t[i + 9] += (curl - t[i + 9]) * w; }
@@ -88,7 +88,7 @@ export class Rig {
     if (this.wFly > 0.001) { this.mix(HOVER, this.wFly); this.mix(FLY, this.wFly * smooth(0.12, 0.85, s)); this.mix(FLYFAST, this.wFly * Math.max(this.wSurge, smooth(1.3, 1.9, s))); }
     if (this.wDive > 0.001) this.mix(DIVE, this.wDive * (0.35 + 0.65 * this.wRide)); this.mix(BRAKE, this.wBrake * 0.92);
     /* ---- forces he feels, in his own frame ---- */
-    q0.copy(pl.quat).invert(); a0.copy(pl.accel); const al = a0.length(); if (al > 70) a0.multiplyScalar(70 / al); a0.applyQuaternion(q0); this.acc.lerp(a0, f(0.09)); const ax = this.acc.x, ay = this.acc.y, az = this.acc.z;
+    q0.copy(pl.quat).invert(); a0.copy(pl.accel); const al = a0.length(); if (al > 70) a0.multiplyScalar(70 / al); a0.applyQuaternion(q0); this.acc0.lerp(a0, f(0.055)); this.acc.lerp(this.acc0, f(0.065)); const ax = this.acc.x, ay = this.acc.y, az = this.acc.z;
     t[I.C + 1] += clamp(-az * 0.55, -13, 13); t[I.P + 1] += clamp(-az * 0.28, -7, 7); t[I.p + 2] += clamp(az * 0.0024, -0.05, 0.06); t[I.p + 1] -= clamp(ay * 0.0022, -0.07, 0.10); t[I.L + 1] -= clamp(ay * 0.010, -0.25, 0.25); t[I.R + 1] -= clamp(ay * 0.012, -0.28, 0.28); t[I.L + 2] += clamp(az * 0.006, -0.2, 0.2); t[I.R + 2] += clamp(az * 0.007, -0.2, 0.2);
     /* ---- carving: hips drive in, chest stays over the board, the inside hand goes looking for the surface ---- */
     const cg = clamp(0.55 * pl.carve + 0.62 * clamp(pl.bank / 0.85, -1, 1), -1, 1) * smooth(0.10, 0.6, s); this.wC += (cg - this.wC) * f(0.10); const c = this.wC, cr = Math.max(0, c), cl = Math.max(0, -c), ca = Math.abs(c), bk = clamp(pl.bank, -1.1, 1.1) / D; const fast = Math.max(this.wSurge, 0.0), low = 1 - 0.55 * fast;

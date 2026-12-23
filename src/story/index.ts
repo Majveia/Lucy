@@ -34,7 +34,7 @@ const HINT = {
 class Story implements StoryAPI {
   readonly awakened = new Set<SongId>(); private said = new Set<string>(); private tail: Promise<void> = Promise.resolve(); private voice = 0; private speaking = false;
   private clock = 0; private timers: { at: number; r: () => void }[] = []; private epoch = 0; private visits = new Map<RealmId, number>(); private here = 0; private control = 0;
-  private film: Film | null = null; private stage: Stage; private star = new LoneStar(); private save: Save = { intro: false, ended: false, songs: [], hints: [] };
+  /** the reel that is running, or null; worlds may keep still for it */ film: Film | null = null; private stage: Stage; private star = new LoneStar(); private save: Save = { intro: false, ended: false, songs: [], hints: [] };
   private rite: { r: Realm; id: SongId; t: number; dur: number; shot: CineShot | null; drop: number; cues: [number, () => void][]; end: number } | null = null; private scene = false;
   private did = { surge: false, pulse: false, moved: 0 }; private lookT = 0; private heartD0 = 0; private pending: SongId | null = null; private opened = false; private skipT = -9; private holdT = -1; private gone = 0;
 
@@ -121,6 +121,7 @@ class Story implements StoryAPI {
   update(dt: number) {
     const { ctx } = this; this.clock += dt; if (this.timers.length) { const due = this.timers.filter(x => x.at <= this.clock); if (due.length) { this.timers = this.timers.filter(x => x.at > this.clock); due.forEach(x => x.r()); } }
     if (this.holdT >= 0 && this.film?.playing) { this.holdT += dt; if (this.holdT > 0.9) this.skip(); }
+    if (this.stage.tails.length) this.stage.tails = this.stage.tails.filter(f => { try { return f(dt); } catch (e) { console.error(e); return false; } });
     if (this.film) { const f = this.film; f.update(dt); if (f.over) { this.film = null; this.after(f); } return; }
     const r = ctx.realm; if (!r || dt <= 0) return; this.here += dt; if (this.rite) { this.stepRite(dt); return; } if (this.scene) return; const p = ctx.player; this.control += dt;
     if (r.heart && isSong(r.id) && !this.awakened.has(r.id) && !ctx.shot) { const d = p.pos.distanceTo(r.heart.position); if (d < r.heart.radius) { this.awakenRealm(); return; } const mid = MIDWAY[r.id]; if (mid && !this.said.has(mid) && this.here > 14 && !(r as any).beats && d < Math.max(this.heartD0 * 0.55, r.heart.radius * 3)) void this.say(mid); }
