@@ -1,0 +1,16 @@
+# The interface, independent critic, round 1 (chapter, caption, menu, photo on desktop; stick, hint, menu, photo on a phone in landscape)
+Average 4.7: legibility 4, restraint 7, hierarchy 5, typography 6, iconography 3, touch ergonomics 4, consistency 5, discoverability 3, originality 5, delight 5. WOWED: no.
+(The keyboard hint on the phone was a test text; real hints already follow the device.)
+
+1. **Hints:** the hint lies across the heroine, with an unreadable symbol about 30 px adrift. Copy per input with the exact glyph of that button, pulsing on the button itself ("hold the ring to surge"). Baseline 48 px above the bottom edge, 18 px, icon gap 10 px.
+2. **Phone, right edge:** a caret with a dot and a dot in brackets mean nothing; hairline ghosts at x 814, inside the notch zone, too high for a resting thumb. Two pictograms of the actions, 28 px at 2 px stroke, in 56 px discs with a 30 % black fill, on an arc from the bottom right corner, at least 59 px from the side and 24 px from the bottom. Label each once, 13 px, on first appearance.
+3. **Chapter title:** "THE" vanishes into the background, the word below drowns in the halo, the name spans 78 % of the width and crosses the heroine's head. 52 % width, centred at 24 % height, small words at 20 px medium, a soft radial shade (35 % black) behind the lockup, the last word 18 px under the title, well clear of her.
+4. **Photo mode, parameter row and ruler:** labels of 10-13 px, minor ticks that disappear, on the phone "tilt" is a target 18 px wide. 15 px medium (phone), 44x44 hit areas, 32 px gaps. Ticks at 55 % minimum, major at 90 %, on a bottom gradient of 55 % black. The group 24 px lower, so that it does not cut through her legs.
+5. **Photo mode, top icons:** a hairline X and grid beside a lollipop on a saucer nobody can decode; the shutter from another family. One 1.75 px stroke and a 24 px optical box for all. Redraw the third icon or name it in words.
+6. **Captions:** the half-revealed word is a smudge, line two looks off-centre, breaks in the middle of a sentence. 24 px medium with a shadow (0 1px 8px, 70 % black), broken by sentence, whole lines revealed with a 400 ms fade.
+7. **Menu:** a settings list in fog. No states, no way back except "continue", the ornament disappears on the phone, 38 px pitch too tight. 48 px pitch, states at the right in 60 % italic ("sound  on", "quality  high"), the ornament on both, 40 px above the list.
+8. **Menu, alignment:** a centred ornament over a flush-left ragged list reads as leaning. Centre the words, hang the dot 16 px left of the selected one.
+
+**Protect:** desktop play and narration carry no permanent chrome ("correct and brave"). The light old-style serif in lowercase: calm and dignified, it only needs more weight.
+
+**The one bold move:** make her halo the interface. One ringed, petalled geometry, the same as the ornament and her back, becomes the stick, the action buttons (rings that fill as you hold), the shutter, the focus dial (a curved arc with engraved ticks), and the menu, which opens as a rose window with six petals over a picture you can still see. "At present this could be any tasteful walking game. With that, a single screenshot would identify it."
