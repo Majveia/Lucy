@@ -17,15 +17,15 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 |---|---|---|
 | engine, travel, other visitors | – | done |
 | narration (33 lines) | – | done |
-| The Deep | deep | critic 5.1; round 2 nearly landed: black hole as key light, ringlets with grain, diving whale, cathedral door |
+| The Deep | deep | round 2 preferred blind 4 of 4, 6.2 (critics/deep-2.md); round 3 begun: the planet's hard shadow across the rings, the blade of gold |
 | First Night, intro, story, epilogue | night-story | critic 4.0; round 2 nearly landed: the film never leaves the first watcher, the black hole opens above the lake, title inside its darkness |
-| rider | rider | round 2 nearly landed: silhouette, rim, cloth, wake; cloth trembling being fixed |
+| rider | rider | critic round 1: 4.5 (critics/rider-1.md); round 3 running: the cape becomes the legend, its hem becomes the trail |
 | score and sound | audio | landed; to raise: mixer and limiter, codec delay in the bank, nobody has heard it yet |
 | controls, camera, interface | flow-ui | critic 4.7 (critics/ui-1.md); round 2 to start: the halo becomes the interface, menu as a rose window |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
 | The Nave | nave | round 2 preferred blind 3 of 3, 6.7 (critics/nave-2.md); round 3 begun: geometry changed in the working tree (NOT committed), needs a new bake |
 | The Mirror Sea | sea | critic 6.0; round 2 nearly landed: a leviathan rises through its own ribs and eclipses the moon |
-| The Garden | garden | critic 6.0 (critics/garden-1.md); round 2 begun: the tree becomes the sun |
+| The Garden | garden | round 2 running: the woken world is lit by the tree itself |
 | The Dust | dunes | critic 5.2 (critics/dunes-1.md); round 2 begun: one travelling ring of light |
 | Inside the Eye | eye | round 2 preferred blind 6 of 8, 6.4 (critics/eye-2.md); round 3 begun: one light at the heart |
 | sparks, doors, tunnel, light effects | threads | round 2 nearly landed: light paths in the matter of each world, paths to the doors in the Deep, tunnel stretch inside the ring |
@@ -42,5 +42,6 @@ Fresh agent (`model: sonnet`), the prompt of `CRITIC.md` verbatim, neutral file 
 - `tools/check/doors.js`: `node tools/shot.mjs deep --with rider --t 0.05 --size 96x54 --acc 1 --out x.png --eval "$(cat tools/check/doors.js)"` flies through every door of a world from both sides.
 
 ## Preview page
-- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey since 22 December, 21:16 UTC (opening film, First Night, the Deep, tunnel, four song worlds, inside the Eye, epilogue). Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night sea nave garden dunes eye`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
+- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey, updated 23 December, 18:45 UTC (e0e81d3, with src/realms/eye/{arch,glsl}.ts from 91bb059 because the Eye's round 3 was only half done and too dark). Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night sea nave garden dunes eye`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
 - `src/core/stats.ts`: frame rate, resolution and GPU in the lower left corner of previews (key left of 1), because this container has no GPU.
+- Preview from HEAD with older parts: build, then `git show <commit>:<file> > <out>/<file>` for parts whose next round is half done, and `npx vite build` again in the out dir. Everything binary must go through `loadBytes()`: a direct `fetch('….bin')` works in dev and is a 404 on the page (check the server log for 404s in every test).
