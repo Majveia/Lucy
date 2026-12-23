@@ -58,6 +58,8 @@ export class Stage {
   /** the film owns the lens; `give` 0..1 lets the gameplay camera take over without a cut */
   lens(give = 0) {
     this.give = give; const rig = this.ctx.rig; if (give >= 1) { this.free(); return; } if (this.active) return; this.active = true; rig.override = s => { const c = this.cam, g = this.give * this.give * (3 - 2 * this.give); s.pos.lerpVectors(c.pos, s.pos, g); s.target.lerpVectors(c.target, s.target, g); s.fov = c.fov + (s.fov - c.fov) * g; s.roll = c.roll * (1 - g) + s.roll * g; s.dof = (c.dof ?? 0) * (1 - g); s.focus = c.focus ?? 10; }; }
+  /** the light between two worlds (the engine's own): it breaks out of the point the rider flies to; k = 0..1 how much of the frame it holds */
+  burst(k: number, opening: boolean, color?: [number, number, number]) { const e = this.engine, T = this.ctx.pipeline?.transition; if (!e || !T || typeof e.transV !== 'number') return false; if (color) T.uTransCol.value.setRGB(...color); e.transV = clamp(k); e.transGoal = opening || k <= 0 ? 0 : 1; e.transRate = 1e-6; if (k <= 0) { e.transV = 0; e.transRate = 1; } return true; }
   free() { if (this.active) { this.active = false; this.ctx.rig.override = null; } }
   cut() { this.ctx.rig.cut = true; }
   look(o: { exposure?: number; letterbox?: number; black?: number; tint?: [number, number, number]; bloom?: number }) { const r = this.ctx.realm; if (!r) return; let b = this.base.get(r); if (!b) this.base.set(r, (b = { exposure: r.look.exposure, letterbox: r.look.letterbox, bloom: r.look.bloom })); r.look.exposure = b.exposure * (o.exposure ?? 1); r.look.letterbox = o.letterbox ?? b.letterbox; r.look.bloom = b.bloom * (o.bloom ?? 1); for (let i = 0; i < 3; i++) r.look.fade[i] = o.tint?.[i] ?? 0; r.look.fade[3] = o.black ?? 0; }

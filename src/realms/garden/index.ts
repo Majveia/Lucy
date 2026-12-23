@@ -6,7 +6,7 @@ import { EnvBaker, makeSun, skyDome } from '../../core/scene-kit';
 import { clamp, lerp, smooth as smoothstep } from '../../core/math';
 import { keyShot } from '../../play/camera';
 import { HEART, HEART_ANG, POOL_Y, ROSE, TREE_Y, coord, gradTree, sdTree, strands, stump, type Hit } from './treeform';
-import { Shared } from './shared';
+import { KEY_Y, Shared } from './shared';
 import { Land, SPAWN } from './land';
 import { Tree } from './tree';
 import { AERIAL, ENV, SKY, VOLUME } from './sky';
@@ -19,10 +19,12 @@ import { Life } from './life';
 import { Far } from './far';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+/** the moment the tree becomes the sun, as a share of the awakening: the music drops here */
+const IGNITE = 0.42;
 
 /** THE GARDEN. The last ten minutes of an evening on a world that never had a war. */
 export default class Garden extends Realm {
-  readonly id = 'garden' as const; readonly dropAt = 0.25; override awakenDuration = 18;
+  readonly id = 'garden' as const; readonly dropAt = IGNITE; override awakenDuration = 18;
   private atm = new Atmosphere({ aerialScale: 3, mie: 2.0e-3, mieAbs: 0.3e-3, sunColor: new THREE.Color(7.5, 7.5, 7.5) }); private G: Shared; private sun: any; private env!: EnvBaker; private land!: Land; private tree!: Tree; private hits: GroundHit[] = []; private hi = 0; private gr: [number, number, number] = [0, 1, 0]; private envAt = -1; private stillT = 0; private trail!: Trail; private grass!: Grass; private flowers!: Flowers; private birds!: Birds; private water!: Water; private far_!: Far; private frus = new THREE.Frustum(); private pm = new THREE.Matrix4();
   constructor(ctx: Ctx) { super(ctx); this.G = new Shared(ctx, this.atm); for (let i = 0; i < 16; i++) this.hits.push({ y: 0, n: V(0, 1, 0), kind: 'grass' }); }
 
@@ -66,16 +68,24 @@ export default class Garden extends Realm {
   }
 
   // ---------------------------------------------------------------- the evening
-  /** sun and air for a moment of the awakening; every value is a continuous function of k */
+  /** sun and air for a moment of the awakening; every value is a continuous function of k.
+   *  0-.20 the sun goes down behind the trunk, .13 a ring in the pool, .16-.37 the gold climbs, .37-.42 nothing breathes,
+   *  .42 the tree becomes the sun: its light runs out along the roots and is at the last range by .78 */
   private time(k: number) {
-    const el = k < 0.25 ? lerp(7.4, -1.6, smoothstep(0, 0.25, k)) : lerp(-1.6, -7.5, smoothstep(0.25, 0.9, k)); const e = (el * Math.PI) / 180, a = HEART_ANG + Math.PI; this.atm.sun.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).normalize(); const U = this.ctx.U; U.uSunDir.value.copy(this.atm.sun); this.atm.sunlight(U.uSunCol.value); if (el < 0) U.uSunCol.value.multiplyScalar(smoothstep(-2, 0.6, el)); return el;
+    const el = k < 0.22 ? lerp(7.4, -2.4, smoothstep(0, 0.22, k)) : lerp(-2.4, -8.5, smoothstep(0.22, 0.6, k)); const e = (el * Math.PI) / 180, a = HEART_ANG + Math.PI; this.atm.sun.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).normalize(); const U = this.ctx.U; U.uSunDir.value.copy(this.atm.sun); this.atm.sunlight(U.uSunCol.value); if (el < 0.6) U.uSunCol.value.multiplyScalar(smoothstep(-2.2, 0.6, el)); return el;
   }
   private dusk(k: number) {
-    const { ctx, G } = this, U = ctx.U, u = G.u; const el = this.time(k); if (this.sun) { this.sun.position.copy(this.atm.sun); if (this.atm.sun.y < 0.01) this.sun.position.y = 0.01; this.sun.color.copy(U.uSunCol.value); }
-    const day = smoothstep(-5, 6, el), night = smoothstep(0.2, 0.75, k), hush = smoothstep(0, 0.16, k) * (1 - smoothstep(0.25, 0.4, k)); u.uNight.value = night; u.uHush.value = hush; const mix = (o: THREE.Vector3, d: number[], n: number[]) => o.set(lerp(n[0], d[0], day), lerp(n[1], d[1], day), lerp(n[2], d[2], day));
-    mix(u.uAmbUp.value, [0.13, 0.27, 0.36], [0.022, 0.060, 0.115]); mix(u.uAmbDn.value, [0.022, 0.050, 0.040], [0.004, 0.010, 0.016]); mix(u.uAmbSun.value, [0.26, 0.145, 0.045], [0.020, 0.016, 0.026]);
-    const strike = 0.25; const front = k > strike ? 6 + 2600 * Math.pow(clamp((k - strike) / 0.55), 1.7) : 0; u.uBloomF.value.set(front, k > strike ? 1 - smoothstep(0.72, 0.95, k) : 0, smoothstep(0.7, 1, k), smoothstep(strike, 0.5, k)); u.uGoldF.value.set(k > 0.28 ? 620 * Math.pow(clamp((k - 0.28) / 0.34), 1.3) + 1.5 : 0, smoothstep(0.28, 0.4, k), clamp((k - 0.405) / 0.31), smoothstep(0.8, 1, k)); u.uLamp.value.set(0, 0, 0, 1.15 * smoothstep(0.38, 0.74, k));
-    u.uWindD.value.z = lerp(1, 0.02, hush); this.look.bloom = lerp(0.07, 0.12, night); this.look.exposure = 1; ctx.U.uAwaken.value = k; void ctx.pipeline;
+    const { ctx, G } = this, U = ctx.U, u = G.u; const el = this.time(k), on = k >= 0.30, lit = smoothstep(IGNITE, 0.50, k), x = clamp((k - IGNITE) / 0.36);
+    // the tree as the sun: a flash, then a steady light; how far it has come
+    const reach = k >= 0.78 ? 1e5 : k > IGNITE ? 30 * smoothstep(IGNITE, 0.44, k) + 14000 * Math.pow(x, 2.6) : 0, power = 6.4 * lit * (1 + 0.8 * Math.exp(-(((k - 0.468) / 0.030) ** 2))); u.uKey.value.set(on ? 1 : 0, power, reach, 10 + 0.11 * Math.min(reach, 14000));
+    if (this.sun) { this.sun.position.copy(this.atm.sun); if (this.atm.sun.y < 0.01) this.sun.position.y = 0.01; if (on) { const c = ctx.camera.position, d = V(-c.x, KEY_Y - c.y, -c.z), r = Math.max(1, d.length()); d.divideScalar(r); const f = smoothstep(0, u.uKey.value.w, reach - Math.hypot(c.x, c.z) * 0.97) * 0.92 * power / (1 + Math.pow(r / 1500, 1.3)); U.uSunDir.value.copy(d); U.uSunCol.value.setRGB(f, 0.68 * f, 0.32 * f); this.sun.position.copy(d); if (d.y < 0.03) this.sun.position.y = 0.03; } this.sun.color.copy(U.uSunCol.value); }
+    const day = smoothstep(-5, 6, el), night = smoothstep(0.10, 0.40, k), hush = smoothstep(0, 0.12, k) * (1 - smoothstep(IGNITE, 0.50, k)); u.uNight.value = night; u.uHush.value = hush; const mix = (o: THREE.Vector3, d: number[], n: number[]) => o.set(lerp(n[0], d[0], day), lerp(n[1], d[1], day), lerp(n[2], d[2], day));
+    mix(u.uAmbUp.value, [0.13, 0.27, 0.36], [0.022 + 0.012 * lit, 0.056 + 0.010 * lit, 0.112 + 0.024 * lit]); mix(u.uAmbDn.value, [0.022, 0.050, 0.040], [0.004 + 0.010 * lit, 0.010 + 0.006 * lit, 0.018]); mix(u.uAmbSun.value, [0.26, 0.145, 0.045], [0.018 + 0.15 * lit, 0.016 + 0.070 * lit, 0.026]);
+    // the ring in the pool, then the bloom that travels with the light
+    if (k < IGNITE) u.uBloomF.value.set(k > 0.13 ? 1 + 27 * smoothstep(0.13, 0.30, k) : 0, smoothstep(0.13, 0.17, k) * (1 - 0.75 * smoothstep(0.30, 0.39, k)), 0, 0); else u.uBloomF.value.set(Math.min(reach, 9000), 1 - smoothstep(0.74, 0.92, k), smoothstep(0.62, 0.9, k), smoothstep(0.44, 0.62, k));
+    // the sap: climbs, sinks to embers, burns
+    const embers = 1 - 0.88 * smoothstep(0.365, 0.405, k) * (1 - smoothstep(IGNITE, 0.445, k)); u.uGoldF.value.set(k > 0.16 ? 640 * Math.pow(clamp((k - 0.16) / 0.21), 1.25) + 1.5 : 0, smoothstep(0.15, 0.20, k) * embers, clamp((k - 0.414) / 0.09), smoothstep(0.82, 1, k)); u.uLamp.value.set(0, 0, 0, 0.34 * lit);
+    const gale = smoothstep(IGNITE, 0.47, k) * (1 - smoothstep(0.62, 0.85, k)); u.uWindD.value.z = lerp(1, 0.02, hush) + 0.55 * gale; this.look.bloom = lerp(0.07, 0.10, night); this.look.exposure = 1; this.look.contactLength = lerp(0.35, 1.1, lit); this.look.contact = lerp(0.6, 0.8, lit); ctx.U.uAwaken.value = k;
   }
   private relight() { const s = this.atm.sun.clone(); if (s.y < 0.012) s.y = 0.012; s.normalize(); this.land.relight(s); this.tree.relight(s); if (Math.abs(this.envAt - this.awaken) > 0.07 || (this.awaken === 1 && this.envAt !== 1) || (this.awaken === 0 && this.envAt !== 0)) { this.envAt = this.awaken; this.scene.environment = this.env.bake(); this.scene.environmentIntensity = 1; } }
 
@@ -85,14 +95,17 @@ export default class Garden extends Realm {
   }
 
   /** the strings of light step back while the garden wakes: nothing may cross the rose of birds */
-  private cords() { const on = !(this.awaken > 0.25 && (this.awaken < 1 || this.ctx.rig?.shot)); if (on === this.strung) return; this.strung = on; for (const g of [this.fx, this.scene]) for (const o of g.children) if (o.name.startsWith('spark')) o.visible = on; }
+  private cords() { const on = !(this.awaken > 0.12 && (this.awaken < 1 || this.ctx.rig?.shot)); if (on === this.strung) return; this.strung = on; for (const g of [this.fx, this.scene]) for (const o of g.children) if (o.name.startsWith('spark')) o.visible = on; }
   private strung = true;
 
   introShot(): CineShot | null {
     const f = (x: number, z: number) => this.floor(x, z); return keyShot([{ at: 0, pos: [-22, f(-22, 700) + 0.7, 700], target: [-60, f(-22, 700) + 6, 560], fov: 46 }, { at: 0.55, pos: [-6, f(-6, 790) + 7, 790], target: [-20, 90, 300], fov: 52 }, { at: 1, pos: [4, f(4, 860) + 5, 862], target: [-10, 150, 0], fov: 58 }].map(k => ({ ...k, at: k.at * 9 })) as any, { duration: 9, blendIn: 0, blendOut: 1.6, letterbox: 1, playable: false, ease: 'smooth' } as any);
   }
   awakenShot(): CineShot | null {
-    const hc = Math.cos(HEART_ANG), hs = Math.sin(HEART_ANG), P = (d: number, y: number, s = 0): [number, number, number] => [hc * d - hs * s, y, hs * d + hc * s]; return keyShot([{ at: 0, pos: P(136, POOL_Y + 5.6, 5), target: P(20, TREE_Y + 19), fov: 58 }, { at: 0.23, pos: P(129, POOL_Y + 4.2, 1.5), target: P(20, TREE_Y + 17), fov: 50 }, { at: 0.36, pos: P(172, POOL_Y + 17, -24), target: P(62, TREE_Y + 24), fov: 64 }, { at: 0.60, pos: P(330, 104, -150), target: P(0, 172), fov: 64 }, { at: 0.86, pos: P(560, 84, -210), target: P(0, 186), fov: 52 }, { at: 1, pos: P(604, 66, -190), target: P(0, 184), fov: 49 }].map(k => ({ ...k, at: k.at * this.awakenDuration })) as any, { duration: this.awakenDuration, blendIn: 1.2, blendOut: 2, letterbox: 1, playable: false, ease: 'smooth' } as any);
+    const D = this.awakenDuration, CUT = 0.372 * D, rig = this.ctx.rig as any; const hc = Math.cos(HEART_ANG), hs = Math.sin(HEART_ANG), P = (d: number, y: number, s = 0): [number, number, number] => [hc * d - hs * s, y, hs * d + hc * s], M = (d: number, up: number, s = 0): [number, number, number] => { const q = P(d, 0, s); q[1] = this.floor(q[0], q[2]) + up; return q; };
+    const a = keyShot([{ at: 0, pos: P(136, POOL_Y + 5.6, 5), target: P(20, TREE_Y + 19), fov: 58 }, { at: 0.19 * D, pos: P(128, POOL_Y + 3.4, 2), target: P(14, TREE_Y + 21), fov: 50 }, { at: 0.30 * D, pos: P(110, POOL_Y + 8, -9), target: P(2, TREE_Y + 62), fov: 58 }, { at: CUT, pos: P(104, POOL_Y + 12, -14), target: P(0, TREE_Y + 116), fov: 64 }], { ease: 'smooth' });
+    const b = keyShot([{ at: 0, pos: M(486, 1.7, 36), target: P(0, 158), fov: 56 }, { at: 0.115 * D, pos: M(480, 1.6, 36), target: P(0, 156), fov: 55 }, { at: 0.24 * D, pos: M(500, 5, 30), target: P(0, 164), fov: 58 }, { at: 0.44 * D, pos: M(588, 30, 18), target: P(0, 178), fov: 60 }, { at: D - CUT, pos: M(648, 17, 32), target: P(0, 196), fov: 57 }], { ease: 'smooth' });
+    let last = 0; return { duration: D, blendIn: 1.2, blendOut: 2, letterbox: 1, playable: false, eval: (t: number, o: any) => { if (last < CUT && t >= CUT && rig) rig.cut = true; last = t; if (t < CUT) a.eval(t, o); else b.eval(t - CUT, o); } } as CineShot;
   }
   override dispose() { super.dispose(); this.birds?.dispose(); this.grass?.dispose(); this.water?.dispose(); this.trail?.dispose(); this.land?.dispose(); this.tree?.dispose(); this.env?.dispose(); this.atm.dispose(); }
 }

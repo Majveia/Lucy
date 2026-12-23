@@ -25,7 +25,7 @@ vec3 g_blade(vec3 V, vec3 N, vec3 T, float t, float x, float hR, float seed, flo
 
 const GLOW = /* glsl */ `
 /* the bloom front and the song as they pass over a plant: gathered per plant, painted along the blade */
-vec4 g_glow(vec3 g, float seed){ vec2 bl=g_bloom(g.xz); vec4 so=g_song(g); float s=0.35+0.65*seed; vec3 o=vec3(1.0,0.56,0.18)*(bl.y*1.5+so.z*0.55)*s; if(bl.x>0.0){ vec2 m=g_mandala(g.xz); o+=bl.x*(vec3(1.0,0.60,0.24)*uGoldF.w*0.028*(0.4+1.6*uBeat.x*step(0.7,seed))+g_petalcol(m.y)*m.x*uNight*0.16*step(0.62,seed)); } return vec4(o,0.0); }
+vec4 g_glow(vec3 g, float seed){ vec2 bl=g_bloom(g.xz); vec4 so=g_song(g); float s=0.35+0.65*seed; vec3 o=vec3(1.0,0.56,0.18)*(bl.y*0.7+so.z*0.55)*s; if(bl.x>0.0){ vec2 m=g_mandala(g.xz); o+=bl.x*(vec3(1.0,0.60,0.24)*uGoldF.w*0.028*(0.4+1.6*uBeat.x*step(0.7,seed))+g_petalcol(m.y)*m.x*uNight*0.05*step(0.62,seed)); } return vec4(o,0.0); }
 `;
 
 export class Grass {

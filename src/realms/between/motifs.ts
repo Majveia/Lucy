@@ -10,7 +10,7 @@ export const WORLDS: Record<RealmId, World> = {
   sea: { k: 2, c: [[0.70, 0.86, 1], [0.12, 0.62, 0.80], [0.008, 0.045, 0.085]], ring: [3, 0.03] },
   garden: { k: 3, c: [[1, 0.72, 0.28], [0.62, 0.86, 0.22], [0.045, 0.055, 0.012]], ring: [5, 0.05] },
   dunes: { k: 4, c: [[1, 0.62, 0.24], [1, 0.34, 0.10], [0.10, 0.042, 0.012]], ring: [2, 0.02] },
-  deep: { k: 5, c: [[0.74, 0.86, 1], [1, 0.42, 0.12], [0.010, 0.016, 0.045]], ring: [0, 0] },
+  deep: { k: 5, c: [[1, 0.62, 0.24], [1, 0.31, 0.06], [0.016, 0.008, 0.007]], ring: [0, 0] },
   night: { k: 6, c: [[0.82, 0.88, 1], [1, 0.72, 0.42], [0.022, 0.018, 0.016]], ring: [0, 0] },
   eye: { k: 7, c: [[1, 0.88, 0.70], [1, 0.62, 0.26], [0.07, 0.045, 0.02]], ring: [12, 0.03] },
 };
@@ -51,8 +51,14 @@ vec3 mDunes(vec2 q, vec2 X, vec2 Y, vec3 a, vec3 c, vec3 g){ const float N=46.0;
   #define DN(p) ((p).x*N+(p).y/17.0+4.6*n2(vec2((p).x*2.0,(p).y/150.0))+0.9*n2(vec2((p).x*5.0,(p).y/37.0)))
   float f=DN(q); vec2 d=vec2(DN(q+X),DN(q+Y))-f; float k=length(d), r=fract(f+0.5); float lee=smoothstep(0.70-k,0.74+k,r)*smoothstep(1.0,0.97-k,r), sl=r*0.42; float s=mix(sl*0.35+lee,0.32,smoothstep(0.35,0.9,k)); float big=n2(vec2(q.x*2.0+0.3,q.y/230.0)); vec3 h; float gl=str(q,X,Y,vec2(260.0,0.9),0.10,0.02,h); return mix(c,a,0.35+0.65*big)*s*(0.05+0.62*l_sq(big))+a*hr(r-0.985,d,0.030)*0.9*big+a*gl*6.0*big; }
 
-vec3 mDeep(vec2 q, vec2 X, vec2 Y, vec3 a, vec3 c, vec3 g){ vec3 h,h2; float s1=str(q,X,Y,vec2(96.0,0.22),0.22,0.05,h), s2=str(q+vec2(0.013,3.1),X,Y,vec2(210.0,0.6),0.10,0.03,h2); vec3 o=mix(a,vec3(1.0,0.72,0.46),step(0.72,h.x))*s1*(2.0+9.0*pow(fract(h.z*37.0),4.0))+a*s2*2.2;
-  vec2 gi=floor(vec2(q.x*3.0,q.y/150.0)); vec3 k=l_hash32(vec2(mod(gi.x,3.0),gi.y)+19.0); vec2 e=(q-(gi+0.5+(k.xy-0.5)*0.4)/vec2(3.0,1.0/150.0))*vec2(CIRC,1.0/9.0); float r=length(e); vec2 rg=e/max(r,1e-3)*vec2(CIRC,1.0/9.0); vec2 d=vec2(dot(rg,X),dot(rg,Y)); float an=atan(e.y,e.x); for(int i=0;i<4;i++){ float R=(1.5+1.25*float(i)+0.5*fract(k.z*float(3+i*5))); float ph=an+k.x*9.0+float(i)*2.1-uTime*(0.9-0.15*float(i)); float head=pow(0.5+0.5*cos(ph*0.5),14.0); o+=mix(a,c,i==1?0.8:0.15)*hr(r-R,d,0.030)*(0.30+3.4*head); } o+=c*(exp(-r*r*14.0)*7.0+exp(-r*1.9)*0.16); float du=n2(vec2(q.x*3.0+q.y*0.002,q.y/260.0)); return o+mix(g*5.0,c*0.16,du)*pow(du,3.0)*0.6; }
+/* inside the ring: golden ringlets with true gaps between them and stars behind the gaps, all of it running to one point.
+   Their bends are computed, not looked up: fine grooves show every step of an 8 bit texture */
+float ringlet(vec2 p, out vec2 g){ vec4 k=vec4(1.0,2.0,3.0,5.0), w=vec4(0.0130,-0.0210,0.0340,-0.0570), A=vec4(0.44,0.27,0.15,0.07), t=p.x*L_TAU*k+p.y*w+vec4(0.0,1.7,4.0,2.2); vec4 c=cos(t); g=vec2(16.0+L_TAU*dot(A*k,c),dot(A*w,c)); return p.x*16.0+dot(A,sin(t)); }
+vec3 mDeep(vec2 q, vec2 X, vec2 Y, vec3 a, vec3 c, vec3 g){ const float N=16.0, K=9.0; vec2 gr0; float f=ringlet(q,gr0); vec2 d=vec2(dot(gr0,X),dot(gr0,Y)); float k=max(length(d),1e-5), id=mod(floor(f),N); vec2 h=l_hash22(vec2(id,5.0)); float x=fract(f)-0.5, wd=0.15+0.31*h.x, m=mix(smoothstep(wd+k*0.6,wd-k*0.6,abs(x)),wd*2.0,smoothstep(0.5,1.2,k));
+  /* every ringlet is spun of grooves, few of them bright */ float t=f*K, h2=l_hash11(mod(floor(t),N*K)+3.0), h3=l_hash11(mod(floor(t*3.0),N*K*3.0)+31.0); float ln=cmb(t,d*K,0.12)*(0.08+3.4*h2*h2*h2)+cmb(t*3.0,d*K*3.0,0.20)*(0.05+1.0*h3*h3*h3);
+  float sl=smoothstep(0.32,0.68,n2(vec2(q.x*2.0+0.2,q.y/230.0))), dust=textureLod(tNoise2,vec2(f*0.31,q.y/55.0),max(log2(k*320.0),1.5)).g, key=0.07+1.35*sl*sl;
+  vec3 deep=mix(c*0.30,a,0.15+0.85*h2), o=(deep*(0.030+0.13*dust*dust+0.10*h.y*smoothstep(0.35,0.75,dust))+mix(c,mix(a,vec3(1.0,0.86,0.62),h2*h2),0.35+0.65*h2)*ln*0.72)*m*key*(0.45+1.0*h.y); o+=mix(a,vec3(1.0,0.90,0.70),0.4)*hr(abs(x)-wd,d*sign(x),0.016)*(0.05+1.5*sl*sl);
+  vec3 s,u; float s1=str(q,X,Y,vec2(96.0,0.22),0.24,0.05,s), ic=str(q,X,Y,vec2(260.0,0.9),0.06,0.02,u); return o+mix(T_COOL,vec3(1.0,0.72,0.46),step(0.72,s.x))*s1*(1.0-m)*(1.4+7.0*pow(fract(s.z*37.0),4.0))+vec3(1.0,0.84,0.58)*ic*m*sl*4.0; }
 
 vec3 mNight(vec2 q, vec2 X, vec2 Y, vec3 a, vec3 c, vec3 g){ vec3 h,h2; float s1=str(q,X,Y,vec2(120.0,0.30),0.20,0.04,h), s2=str(q+vec2(0.017,1.3),X,Y,vec2(260.0,0.8),0.12,0.025,h2); vec3 o=mix(a,c,step(0.6,h.x))*s1*(1.6+7.0*pow(fract(h.z*41.0),4.0))+a*s2*1.8; const float N=11.0, H=26.0; float i=floor(q.x*N), y=q.y/H, j=floor(y), v=fract(y); i=mod(i,N); float x0=l_hash12(vec2(i,j))-0.5, x1=l_hash12(vec2(i,j+1.0))-0.5; float on=step(0.42,l_hash12(vec2(i+40.0,j))); float cx=mix(x0,x1,v)*0.8; float f=fract(q.x*N)-0.5-cx; vec2 d=vec2(X.x,Y.x)*N-(x1-x0)*0.8/H*vec2(X.y,Y.y); o+=mix(a,c,0.35)*hr(f,d,0.0045)*on*0.8*smoothstep(0.0,0.05,v)*smoothstep(1.0,0.95,v);
   vec2 e=vec2(f*CIRC/N,(v<0.5?v:v-1.0)*H); vec2 M=vec2(CIRC,1.0); float D=X.x*Y.y-X.y*Y.x; e/=M; vec2 p=abs(D)<1e-12?vec2(99.0):vec2(e.x*Y.y-e.y*Y.x,X.x*e.y-X.y*e.x)/D; o+=c*exp(-min(dot(p,p)*0.5,40.0))*6.0; float du=n2(vec2(q.x+q.y*0.0011,q.y/420.0)); return o+(g*5.0+c*0.10)*l_sq(du)*0.7*smoothstep(0.35,0.75,n2(vec2(q.x*4.0,q.y/90.0))); }

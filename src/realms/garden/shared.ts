@@ -54,6 +54,8 @@ float g_sunVis(vec3 w, float up, float clear){ return uKey.x<0.5?smoothstep(clea
 /* the woken crown lights the land like a lamp the size of a mountain */
 vec3 g_lamp(vec3 w, vec3 n, float up, float clear){ vec3 d=G_LAMP-w; float r2=dot(d,d), r=sqrt(r2); float s=270000.0/(r2+95000.0); float c=dot(n,d)/r; return (uLampCol*uLamp.w*s+uAmbSun*vec3(0.42,1.60,4.2)*s*s*(1.0-uNight)*(1.0-uNight))*(0.18+0.82*clamp(c*0.75+0.25,0.0,1.0))*mix(0.22,1.0,smoothstep(clear-0.6,clear+2.5,up)); }
 vec3 g_amb(vec3 n){ float s=max(dot(n,normalize(vec3(kL.x,0.12,kL.z)+1e-4))*0.5+0.5,0.0); return mix(uAmbDn,uAmbUp,n.y*0.5+0.5)+uAmbSun*s*s; }
+/* the same for things that stand upright: half the sky's light comes from the side that faces the evening's back, so bark and stone keep their relief in the shade */
+vec3 g_ambR(vec3 n){ float f=dot(n,vec3(-0.506,0.520,0.688))*0.5+0.5; return g_amb(n)*0.62+uAmbUp*0.78*f*f*f; }
 /* gusts: fronts of moving air that travel, curl and overtake each other. xy lean, z strength */
 vec3 g_wind(vec2 p){ vec2 d=uWindD.xy; float t=uTime; vec2 w=textureLod(tNoise2,p*0.0011+vec2(t*0.0021,-t*0.0013),0.0).rg-0.5; vec2 q=p*0.0036-d*t*0.034+w*0.42; float a=textureLod(tNoise2,q,0.0).r, b=textureLod(tNoise2,q*3.1-d*t*0.041+0.37,0.0).r; float g=smoothstep(0.40,0.74,a)*1.05+(b-0.5)*0.75+0.12; g=max(g,0.0)*uWindD.z; vec2 l=d*g+vec2(-d.y,d.x)*(w.x*1.5+(b-0.5)*0.5)*g; return vec3(l,g); }
 /* xy push, z press, w wake memory for flowers */

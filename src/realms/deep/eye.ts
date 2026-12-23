@@ -41,8 +41,8 @@ vec3 smoke(float rho, float ph, float y, float px){
 /* emission and density of the disc at q; l = direction of the light that will reach us */
 void disc(vec3 q, vec3 l, float px, out vec3 em, out float dn){
   em=vec3(0.0); dn=0.0; float rho=length(q.xz); float ph=atan(q.z,q.x); float env=smoothstep(RI-0.06,RI+0.30,rho)*(1.0-smoothstep(RO-4.2,RO,rho)); if(env<0.002) return;
-  float hh=0.017*rho+0.012, y=q.y/hh, v=exp(-y*y*0.7); if(v<0.01) return;
-  vec3 sm=smoke(rho,ph,y,px); float fil=smoothstep(0.18,0.86,sm.x), hot=fil*fil*fil; /* long bright and empty lanes, so the disc is made of threads and not of paint */ float lane=smoothstep(0.30,0.66,sm.y); env*=mix(1.0,0.35+0.9*lane,smoothstep(3.0,5.0,rho));
+  /* a blade: thickest where it is hottest, nothing at its rim, and never even: the rim is drawn in threads of different height */ float hh=(0.0125*rho+0.016)*(1.0-0.90*smoothstep(4.2,RO-0.2,rho))+0.0035, y=q.y/hh, v=exp(-y*y*0.7); if(v<0.01) return;
+  vec3 sm=smoke(rho,ph,y*(1.0+1.4*smoothstep(4.0,8.0,rho)),px); float fil=smoothstep(0.18,0.86,sm.x), hot=fil*fil*fil; /* long bright and empty lanes, so the disc is made of threads and not of paint */ float lane=smoothstep(0.30,0.66,sm.y); env*=mix(1.0,0.35+0.9*lane,smoothstep(3.0,5.0,rho));
   /* the outer edge frays into threads */ env*=smoothstep(0.0,0.35,sm.x-0.75*smoothstep(RO-3.4,RO-0.2,rho)+0.30);
   /* Kepler, Doppler, redshift */
   float be=min(sqrt(0.5/(rho-1.0)),0.62); vec3 vel=vec3(-q.z,0.0,q.x)/rho*be; float g=sqrt(1.0-1.0/rho)*sqrt(1.0-be*be)/(1.0-dot(vel,l)); float gs=mix(1.0,g,0.80);
