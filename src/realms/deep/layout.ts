@@ -7,7 +7,7 @@ import { clamp, smooth, TAU } from '../../core/math';
  * is pasted into GLSL as a literal, so that the board touches exactly the surface you see.
  */
 export const RP = 2200;            // radius of Abay at the cloud tops
-export const HAT = 150;            // depth of the visible atmosphere above it
+export const HAT = 48;             // depth of the visible atmosphere above it
 export const RIN = 2540, ROUT = 5400;
 export const R0 = 3200, TH0 = Math.PI / 6;
 /** azimuth 0 = -Z (the way the rider looks at the spawn), + = right; degrees */
@@ -15,23 +15,38 @@ export const dirOf = (az: number, el: number, o = new THREE.Vector3()) => { cons
 /** the place where the rider wakes up, and everything seen from there: azimuth, elevation, distance */
 export const LOOK0 = new THREE.Vector3(R0 * Math.cos(TH0), 248, R0 * Math.sin(TH0));
 export const from = (az: number, el: number, dist: number) => dirOf(az, el).multiplyScalar(dist).add(LOOK0);
-export const EYE = from(-11, 13.5, 7600); export const RS = 250;
-/** disc frame of the Eye: columns side, axis, front. It leans towards the rider's first look and rolls a little */
-export const EYE_AXES = (() => { const to = LOOK0.clone().sub(EYE).normalize(), side = new THREE.Vector3(0, 1, 0).cross(to).normalize(), top = new THREE.Vector3().crossVectors(to, side); const inc = (12.5 * Math.PI) / 180, roll = (-9 * Math.PI) / 180; const y = top.clone().multiplyScalar(Math.cos(inc)).addScaledVector(to, Math.sin(inc)).applyAxisAngle(to, roll).normalize(); const x = side.addScaledVector(y, -side.dot(y)).normalize(); return { x, y, z: new THREE.Vector3().crossVectors(x, y) }; })();
-/** The stream: ringlets between two radii that the Eye has torn loose. Along the orbit (angle falls) they leave the
- *  plane between a0 and a1, from a1 on they lie in the plane of the accretion disc, at a2 they have become part of it. */
-export const TORN = { r0: 3742, r1: 4520, a0: -0.18, a1: -1.12, a2: -1.64 };
+/** degrees: where the first look goes. The orbit leaves the rider nine degrees to the right of it and bends back into it */
+export const GAZE = 21; const gz = (GAZE * Math.PI) / 180, GX = Math.sin(gz), GZ = -Math.cos(gz);
+/** One place with one god in it: the hole stands at the end of the road, twelve kilometres away and larger than the giant */
+export const EYE_D = 12000; export const EYE = from(GAZE + 0.5, 5.2, EYE_D); export const RS = 1765;
+/** disc frame of the Eye: columns side, axis, front. The rider's first look is four and a half degrees above its plane */
+export const EYE_AXES = (() => { const to = LOOK0.clone().sub(EYE).normalize(), side = new THREE.Vector3(0, 1, 0).cross(to).normalize(), top = new THREE.Vector3().crossVectors(to, side); const inc = (4.6 * Math.PI) / 180, roll = (-2.4 * Math.PI) / 180; const y = top.clone().multiplyScalar(Math.cos(inc)).addScaledVector(to, Math.sin(inc)).applyAxisAngle(to, roll).normalize(); const x = side.addScaledVector(y, -side.dot(y)).normalize(); return { x, y, z: new THREE.Vector3().crossVectors(x, y) }; })();
+/** The river. Where the rider wakes up the hole wins: on the radius TH0 every ringlet leaves its orbit and runs on along a
+ *  much wider arc (R), converging (squeeze), lifting off the plane (lift0..lift1, metres of travel) into the plane of the
+ *  disc, until it has become part of it (end0..end1). Behind the giant the ring fills up again. */
+export const RIVER = { R: 11400, lift0: 700, lift1: 3380, end0: 3500, end1: 4900, squeeze: 0.6 };
+const NX = Math.cos(TH0), NZ = Math.sin(TH0), TX = Math.sin(TH0), TZ = -Math.cos(TH0);
+/** ring coordinates of a point: radius in the profile, angle the pattern sees, unit vector across the ringlets, metres of travel on the river (-1 on the ring), squeeze */
+export interface RC { r: number; th: number; ex: number; ez: number; t: number; k: number }
+export function ringCoord(x: number, z: number, o: RC = { r: 0, th: 0, ex: 0, ez: 0, t: -1, k: 1 }): RC {
+  const a = x * TX + z * TZ, b = x * NX + z * NZ; if (a <= 0 || b <= 0) { const r = Math.max(Math.hypot(x, z), 1e-3); o.r = r; o.th = Math.atan2(z, x); o.ex = x / r; o.ez = z / r; o.t = -1; o.k = 1; return o; }
+  const qb = b - (R0 - RIVER.R), rb = Math.hypot(a, qb); o.t = Math.atan2(a, qb) * RIVER.R; o.k = 1 - (1 - RIVER.squeeze) * smooth(0, RIVER.lift1, o.t); o.r = R0 + (rb - RIVER.R) / o.k; o.th = TH0 - o.t / R0; o.ex = (TX * a + NX * qb) / rb; o.ez = (TZ * a + NZ * qb) / rb; return o;
+}
+/** the other way round: a place on the river */
+export const onRiver = (r: number, t: number) => { const k = 1 - (1 - RIVER.squeeze) * smooth(0, RIVER.lift1, t), rb = RIVER.R + (r - R0) * k, a = t / RIVER.R, c = Math.cos(a) * rb + R0 - RIVER.R, s = Math.sin(a) * rb; return { x: NX * c + TX * s, z: NZ * c + TZ * s, yaw: a - TH0 }; };
+/** share of matter left */
+export const matter = (c: RC) => (c.t >= 0 ? 1 - smooth(RIVER.end0, RIVER.end1, c.t) : c.th > -1 ? 1 : 1 - smooth(-2.55, -2.1, c.th));
 /** The giant's shadow. The disc is wide, so the edge of the dark could lie anywhere inside a broad twilight; it lies where a
  *  point on the far side of the disc sets behind the limb. That point is chosen so that the rider, who wakes up in the
  *  dark, crosses the edge a few seconds after his first look, just when the Eye has cleared the limb. */
-export const DAWN = LOOK0.clone().add(new THREE.Vector3(0, 96, -122));
+export const DAWN = LOOK0.clone().add(new THREE.Vector3(GX * 128, 96, GZ * 128));
 export const LAMP = (() => { const p = new THREE.Vector3(), d = new THREE.Vector3(); const miss = (k: number) => { p.copy(EYE).addScaledVector(EYE_AXES.x, -k * RS); d.copy(p).sub(DAWN).normalize(); const s = -DAWN.dot(d); return p.copy(DAWN).addScaledVector(d, s).length() - RP; }; let a = -4, b = 12; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (miss(m) > 0) a = m; else b = m; } return EYE.clone().addScaledVector(EYE_AXES.x, -a * RS); })();
 /** width of the edge in metres of clearance above the cloud tops */
 export const EDGE = 13;
 /** the great standing wave the rider wakes up on: centre x, z, height, spread across and along the first look */
-export const HILL = [R0 * Math.cos(TH0) - 40, R0 * Math.sin(TH0) + 100, 165, 640, 330];
+export const HILL = [R0 * Math.cos(TH0) - 100 * GX, R0 * Math.sin(TH0) - 100 * GZ, 165, 640, 330];
 /** its lip: centre x, z, height, spread across and along, turn */
-export const LIP = [R0 * Math.cos(TH0) + 2, R0 * Math.sin(TH0) + 0.6, 26, 330, 31, 0.20];
+export const LIP = [R0 * Math.cos(TH0) - GX, R0 * Math.sin(TH0) - GZ, 26, 330, 31, 0.54];
 
 // ------------------------------------------------------------------ the ring as a landscape
 /** long swells: amplitude m, arms, radial wave number 1/m, phase */
@@ -41,35 +56,35 @@ export const TRAINS: [number, number, number, number, number, number][] = [[2790
 
 export interface H3 { h: number; r: number; s: number }
 /** height of the ring surface and its slope along the radius and along the arc */
-export function ringHeight(x: number, z: number, o: H3): H3 {
-  flat(x, z, o); const r = Math.hypot(x, z), er = 1 / Math.max(r, 1), u = (r - RIN) / (ROUT - RIN); if (u > 0 && u < 1) { const i = Math.min(BANK_N - 1, Math.floor(u * BANK_N)) * 4; o.h += BANK[i]; o.r += BANK[i + 1]; }
-  if (r > TORN.r0 && r < TORN.r1) { const th = Math.atan2(z, x), t = clamp((TORN.a0 - th) / (TORN.a0 - TORN.a1)); if (t > 0 && th > -2) { const S = t * t * (3 - 2 * t), dS = (-6 * t * (1 - t)) / (TORN.a0 - TORN.a1), n = EYE_AXES.y, hp = EYE.y - (n.x * (x - EYE.x) + n.z * (z - EYE.z)) / n.y; const gr = (-(n.x * x + n.z * z) * er) / n.y, gs = (-(-n.x * z + n.z * x) * er) / n.y; const d = hp - o.h; o.h += d * S; o.r += (gr - o.r) * S; o.s = o.s + (gs - o.s) * S + d * dS * er; } }
-  return o;
-}
-/** share of matter left on the torn ringlets */
-export const tornLeft = (r: number, th: number) => (r <= TORN.r0 || r >= TORN.r1 || th > -1.2 ? 1 : Math.max(1 - smooth(-1.2, TORN.a2, th), smooth(-2.3, -2.9, th)));
-function flat(x: number, z: number, o: H3): H3 {
-  const r = Math.hypot(x, z), a = Math.atan2(z, x) - TH0, q = r - R0; let h = 0, dr = 0, ds = 0;
-  for (const [A, m, k, p] of SWELLS) { const f = m * a - k * q + p, c = Math.cos(f), s = Math.sin(f); h += A * c; dr += A * k * s; ds -= A * m * s; }
+export function ringHeight(x: number, z: number, o: H3, C: RC = ringCoord(x, z)): H3 {
+  const { r, ex, ez, t: tr, k } = C, a = C.th - TH0, q = r - R0; let h = 0, dr = 0, ds = 0;
+  for (const [A, m, w, p] of SWELLS) { const f = m * a - w * q + p, c = Math.cos(f), s = Math.sin(f); h += A * c; dr += A * w * s; ds -= A * m * s; }
   for (const [r0, A, m, L, l0, l1] of TRAINS) { const u = r - r0; if (u <= 0 || u >= L) continue; const e0 = smooth(0, 0.12 * L, u), e1 = 1 - smooth(0.3 * L, L, u), c2 = (1 / l1 - 1 / l0) / L; const f = TAU * (u / l0 + 0.5 * c2 * u * u) - m * a; const E = A * e0 * e1, c = Math.cos(f), s = Math.sin(f); h += E * c; dr -= E * s * TAU * (1 / l0 + c2 * u); ds += E * s * m; }
-  const hx = (x - HILL[0]) / HILL[3], hz = (z - HILL[1]) / HILL[4], g = HILL[2] * Math.exp(-hx * hx - hz * hz), gx = (-2 * g * hx) / HILL[3], gz = (-2 * g * hz) / HILL[4], er = 1 / Math.max(r, 1);
+  const hx = (x - HILL[0]) / HILL[3], hz = (z - HILL[1]) / HILL[4], g = HILL[2] * Math.exp(-hx * hx - hz * hz), gx = (-2 * g * hx) / HILL[3], gz = (-2 * g * hz) / HILL[4];
   const lc = Math.cos(LIP[5]), ls = Math.sin(LIP[5]), px = x - LIP[0], pz = z - LIP[1], la = (px * lc + pz * ls) / LIP[3], lb = (-px * ls + pz * lc) / LIP[4], lg = LIP[2] * Math.exp(-la * la - lb * lb), lx = -2 * lg * ((la * lc) / LIP[3] - (lb * ls) / LIP[4]), lz = -2 * lg * ((la * ls) / LIP[3] + (lb * lc) / LIP[4]); const Gx = gx + lx, Gz = gz + lz;
-  o.h = h + g + lg; o.r = dr + (Gx * x + Gz * z) * er; o.s = ds * er + (-Gx * z + Gz * x) * er; return o;
+  const u = (r - RIN) / (ROUT - RIN); if (u > 0 && u < 1) { const i = Math.min(BANK_N - 1, Math.floor(u * BANK_N)) * 4; h += BANK[i]; dr += BANK[i + 1]; }
+  o.h = h + g + lg; o.r = dr / k + Gx * ex + Gz * ez; o.s = ds / Math.max(tr >= 0 ? R0 : r, 1) - Gx * ez + Gz * ex;
+  if (tr > RIVER.lift0) { const v = clamp((tr - RIVER.lift0) / (RIVER.lift1 - RIVER.lift0)), S = v * v * (3 - 2 * v), dS = (6 * v * (1 - v)) / (RIVER.lift1 - RIVER.lift0), n = EYE_AXES.y, hp = EYE.y - (n.x * (x - EYE.x) + n.z * (z - EYE.z)) / n.y, d = hp - o.h; o.h += d * S; o.r += (-(n.x * ex + n.z * ez) / n.y - o.r) * S; o.s += (-(-n.x * ez + n.z * ex) / n.y - o.s) * S - d * dS; }
+  return o;
 }
 const f = (x: number) => { const s = String(+x.toFixed(6)); return /[.e]/.test(s) ? s : s + '.0'; };
 export const RING_GLSL = /* glsl */ `
 uniform sampler2D tBank; /* per ringlet: height of its bank, slope of its bank, kerb, corridor */
-/* height of the ring surface: x height, y slope along the radius, z slope along the arc */
-vec3 ringF(vec2 p, float fine){ float r=length(p), a=atan(p.y,p.x)-${f(TH0)}, q=r-${f(R0)}; vec3 h=vec3(0.0); float t,c,s;
+/* ring coordinates; the globals keep what goes with the last point asked for */
+vec2 gE, gU; float gT, gK;
+vec2 ringUV(vec2 p){ const vec2 N=vec2(${f(NX)},${f(NZ)}), T=vec2(${f(TX)},${f(TZ)}); float a=dot(p,T), b=dot(p,N); if(a<=0.0||b<=0.0){ float r=max(length(p),1e-3); gE=p/r; gT=-1.0; gK=1.0; gU=vec2(r,atan(p.y,p.x)); return gU; } float qb=b-(${f(R0 - RIVER.R)}), rb=length(vec2(a,qb)); gT=atan(a,qb)*${f(RIVER.R)}; gK=1.0-${f(1 - RIVER.squeeze)}*smoothstep(0.0,${f(RIVER.lift1)},gT); gE=(T*a+N*qb)/rb; gU=vec2(${f(R0)}+(rb-${f(RIVER.R)})/gK,${f(TH0)}-gT*${f(1 / R0)}); return gU; }
+/* height of the ring surface: x height, y slope across the ringlets, z slope along them */
+vec3 ringF(vec2 p, float fine){ vec2 rc=ringUV(p); float r=rc.x, a=rc.y-${f(TH0)}, q=r-${f(R0)}; vec3 h=vec3(0.0); float t,c,s;
 ${SWELLS.map(([A, m, k, p]) => `  t=${f(m)}*a-(${f(k)})*q+${f(p)}; c=cos(t); s=sin(t); h+=${f(A)}*vec3(c,(${f(k)})*s,-${f(m)}*s);`).join('\n')}
   if(fine>0.0){ float u,E;
 ${TRAINS.map(([r0, A, m, L, l0, l1]) => { const c2 = (1 / l1 - 1 / l0) / L; return `  u=r-${f(r0)}; if(u>0.0&&u<${f(L)}){ E=${f(A)}*fine*smoothstep(0.0,${f(0.12 * L)},u)*(1.0-smoothstep(${f(0.3 * L)},${f(L)},u)); t=${f(TAU)}*(u*${f(1 / l0)}+u*u*${(0.5 * c2).toExponential(5)})-${f(m)}*a; c=cos(t); s=sin(t); h+=E*vec3(c,-s*${f(TAU)}*(${f(1 / l0)}+${c2.toExponential(5)}*u),s*${f(m)}); }`; }).join('\n')}
   }
-  h.z/=max(r,1.0); { vec2 q=(p-vec2(${f(HILL[0])},${f(HILL[1])}))/vec2(${f(HILL[3])},${f(HILL[4])}); float d=dot(q,q); if(d<14.0){ float g=${f(HILL[2])}*exp(-d); vec2 gr=-2.0*g*q/vec2(${f(HILL[3])},${f(HILL[4])}); vec2 e=p/max(r,1.0); h+=vec3(g,dot(gr,e),dot(gr,vec2(-e.y,e.x))); } vec2 w=p-vec2(${f(LIP[0])},${f(LIP[1])}); const vec2 cs=vec2(${f(Math.cos(LIP[5]))},${f(Math.sin(LIP[5]))}); vec2 l=vec2(dot(w,cs)/${f(LIP[3])},dot(w,vec2(-cs.y,cs.x))/${f(LIP[4])}); float k=dot(l,l); if(k<14.0){ float g=${f(LIP[2])}*exp(-k); vec2 gr=-2.0*g*(cs*l.x/${f(LIP[3])}+vec2(-cs.y,cs.x)*l.y/${f(LIP[4])}); vec2 e=p/max(r,1.0); h+=vec3(g,dot(gr,e),dot(gr,vec2(-e.y,e.x))); } } return h; }
-float ringS(float r, float th){ if(r<${f(TORN.r0)}||r>${f(TORN.r1)}||th<-2.0) return 0.0; float t=clamp((${f(TORN.a0)}-th)*${f(1 / (TORN.a0 - TORN.a1))},0.0,1.0); return t*t*(3.0-2.0*t); }
-float ringLeft(float r, float th){ if(r<=${f(TORN.r0)}||r>=${f(TORN.r1)}||th>-1.2) return 1.0; return max(smoothstep(${f(TORN.a2)},-1.2,th),1.0-smoothstep(-2.9,-2.3,th)); }
-vec3 ringH(vec2 p, float fine){ vec3 h=ringF(p,fine); float r=length(p); if(fine>0.0){ vec4 b=textureLod(tBank,vec2((r-RIN)/(ROUT-RIN),0.5),0.0); h.x+=b.x*fine; h.y+=b.y*fine; } float th=atan(p.y,p.x), S=ringS(r,th); if(S>0.0){ const vec3 n=vec3(${f(EYE_AXES.y.x)},${f(EYE_AXES.y.y)},${f(EYE_AXES.y.z)}), E=vec3(${f(EYE.x)},${f(EYE.y)},${f(EYE.z)}); float t=clamp((${f(TORN.a0)}-th)*${f(1 / (TORN.a0 - TORN.a1))},0.0,1.0), dS=-6.0*t*(1.0-t)*${f(1 / (TORN.a0 - TORN.a1))}; float hp=E.y-(n.x*(p.x-E.x)+n.z*(p.y-E.z))/n.y; vec2 e=p/r; float gr=-dot(n.xz,e)/n.y, gs=-dot(n.xz,vec2(-e.y,e.x))/n.y, d=hp-h.x; h=vec3(h.x+d*S,mix(h.y,gr,S),mix(h.z,gs,S)+d*dS/r); } return h; }
-vec3 ringN(vec2 p, vec3 h){ vec2 er=normalize(p); vec2 es=vec2(-er.y,er.x); vec2 g=er*h.y+es*h.z; return normalize(vec3(-g.x,1.0,-g.y)); }
+  h.y/=gK; h.z/=gT>=0.0?${f(R0)}:max(r,1.0); { vec2 q=(p-vec2(${f(HILL[0])},${f(HILL[1])}))/vec2(${f(HILL[3])},${f(HILL[4])}); float d=dot(q,q); if(d<14.0){ float g=${f(HILL[2])}*exp(-d); vec2 gr=-2.0*g*q/vec2(${f(HILL[3])},${f(HILL[4])}); vec2 e=gE; h+=vec3(g,dot(gr,e),dot(gr,vec2(-e.y,e.x))); } vec2 w=p-vec2(${f(LIP[0])},${f(LIP[1])}); const vec2 cs=vec2(${f(Math.cos(LIP[5]))},${f(Math.sin(LIP[5]))}); vec2 l=vec2(dot(w,cs)/${f(LIP[3])},dot(w,vec2(-cs.y,cs.x))/${f(LIP[4])}); float k=dot(l,l); if(k<14.0){ float g=${f(LIP[2])}*exp(-k); vec2 gr=-2.0*g*(cs*l.x/${f(LIP[3])}+vec2(-cs.y,cs.x)*l.y/${f(LIP[4])}); vec2 e=gE; h+=vec3(g,dot(gr,e),dot(gr,vec2(-e.y,e.x))); } } return h; }
+float ringS(){ return gT<0.0?0.0:smoothstep(${f(RIVER.lift0)},${f(RIVER.lift1)},gT); }
+float ringLeft(float t, float th){ if(t>=0.0) return 1.0-smoothstep(${f(RIVER.end0)},${f(RIVER.end1)},t); return th>-1.0?1.0:1.0-smoothstep(-2.55,-2.1,th); }
+vec3 ringH(vec2 p, float fine){ vec3 h=ringF(p,fine); if(fine>0.0){ vec4 b=textureLod(tBank,vec2((gU.x-RIN)/(ROUT-RIN),0.5),0.0); h.x+=b.x*fine; h.y+=b.y*fine/gK; } float S=ringS(); if(S>0.0){ const vec3 n=vec3(${f(EYE_AXES.y.x)},${f(EYE_AXES.y.y)},${f(EYE_AXES.y.z)}), E=vec3(${f(EYE.x)},${f(EYE.y)},${f(EYE.z)}); float v=clamp((gT-${f(RIVER.lift0)})*${f(1 / (RIVER.lift1 - RIVER.lift0))},0.0,1.0), dS=6.0*v*(1.0-v)*${f(1 / (RIVER.lift1 - RIVER.lift0))}; float hp=E.y-(n.x*(p.x-E.x)+n.z*(p.y-E.z))/n.y, d=hp-h.x; h=vec3(h.x+d*S,mix(h.y,-dot(n.xz,gE)/n.y,S),mix(h.z,-dot(n.xz,vec2(-gE.y,gE.x))/n.y,S)-d*dS); } return h; }
+/* normal at the point ringH was last asked for */
+vec3 ringN(vec2 p, vec3 h){ vec2 es=vec2(-gE.y,gE.x); vec2 g=gE*h.y+es*h.z; return normalize(vec3(-g.x,1.0,-g.y)); }
 `;
 
 // ------------------------------------------------------------------ the ring as matter: a radial profile
@@ -100,10 +115,11 @@ const BANK = (() => { const d = new Float32Array(BANK_N * 4); for (let i = 0; i 
 export const bankData = () => BANK; void fr;
 
 // ------------------------------------------------------------------ the four doors
-export const NAVE = from(35, 7.5, 2350);
-export const SEA = from(98, 13, 1900);
-export const GARDEN = from(-158, 27, 1750);
-export const DUNES = from(158, -4, 3000);
+/** they stand where the first look does not go: turn round and they are there */
+export const NAVE = from(92, 9, 2350);
+export const SEA = from(140, 16, 1900);
+export const GARDEN = from(-142, 27, 1750);
+export const DUNES = from(178, -4, 3000);
 
 /** constants + helpers every shader of this realm shares */
 export const DEEP_GLSL = /* glsl */ `
@@ -119,7 +135,7 @@ uniform vec4 uEyeS;   /* ignite, wake, breath, gate */
 uniform vec4 uPetal;  /* nave, sea, garden, dunes 0..1 */
 uniform vec3 uEyeCol; /* irradiance the disc sends out, at 1 km */
 uniform float uIgn;   /* ignite 0..1: life of the whole hub */
-#define EYE_D2 ${f(7600 * 7600)}
+#define EYE_D2 ${f(EYE_D * EYE_D)}
 /* The disc of the Eye is the only light there is. Direction to it, its falloff, and what is left of it past the giant's air: gold, ember, night */
 #define LDIR(p) normalize(uEye.xyz-(p))
 float dFall(vec3 p){ vec3 v=uEye.xyz-p; return min(EYE_D2/dot(v,v),3.4); }
@@ -130,11 +146,11 @@ vec3 dSunT(vec3 p){ vec3 v=uEye.xyz-p; float a=dClear(p); return exp(-vec3(0.42,
 /* the line itself: 1 where the first light touches */
 float dDawn(vec3 p){ float a=dClear(p); return exp(-l_sq((a-1.1)/1.5)); }
 /* the same light for the air, whose twilight is wide */
-vec3 dSunA(vec3 p){ vec3 v=uEye.xyz-p; float D2=dot(v,v); v/=sqrt(D2); float s=dot(p,v); vec3 q=p-v*s; float a=(length(q)-RP)/50.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(t,vec3(1.0),smoothstep(-90.0,90.0,s))*min(EYE_D2/D2,3.4); }
+vec3 dSunA(vec3 p){ vec3 v=uEye.xyz-p; float D2=dot(v,v); v/=sqrt(D2); float s=dot(p,v); vec3 q=p-v*s; float a=(length(q)-RP)/14.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(t,vec3(1.0),smoothstep(-60.0,60.0,s))*min(EYE_D2/D2,3.4); }
 /* the cold counterweight: blue that the giant's own air throws back at everything around it */
 vec3 dBlue(vec3 p, vec3 n){ float r=length(p); return vec3(0.0130,0.0370,0.0940)*(0.30+0.70*max(dot(n,-p/r)*0.5+0.5,0.0))*min(l_sq(3200.0/r),2.0)*uIgn; }
 /* what the giant's air leaves of the light of something far behind it */
-vec3 dAir(vec3 ro, vec3 rd){ float s=-dot(ro,rd); if(s<=0.0) return vec3(1.0); float b=length(ro+rd*s)-RP; return exp(-vec3(0.62,1.45,3.4)*exp(-clamp(b,-8.0,900.0)/36.0)-vec3(1.4)*exp(-clamp(b,-8.0,900.0)/13.0)); }
+vec3 dAir(vec3 ro, vec3 rd){ float s=-dot(ro,rd); if(s<=0.0) return vec3(1.0); float b=length(ro+rd*s)-RP; return exp(-vec3(0.62,1.45,3.4)*exp(-clamp(b,-8.0,900.0)/8.5)-vec3(1.4)*exp(-clamp(b,-8.0,900.0)/3.6)); }
 /* bending of a direction seen from ro by the Eye's mass, first order */
 vec3 dBend(vec3 ro, vec3 rd){ vec3 e=uEye.xyz-ro; float D=length(e); e/=D; float c=dot(rd,e); vec3 q=rd-e*c; float s=length(q); if(s<1e-4) return rd; q/=s; float b=D*s/uEye.w; float a=min((1.0+c)/max(b,2.6)*(1.0+1.47*0.5*(1.0+c)/max(b,2.6)),1.2); float ca=cos(a), sa=sin(a); /* rotate towards the mass */ return normalize(e*(c*ca+s*sa)+q*(s*ca-c*sa)); }
 #endif

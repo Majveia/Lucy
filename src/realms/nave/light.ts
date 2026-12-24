@@ -95,7 +95,7 @@ vec4 n_air(vec3 ro,vec3 rd,float m,float jit,out float dist){ vec3 L=vec3(0.0); 
 #ifndef AIR_CHEAP
     d*=0.45+1.1*l_n3(p*vec3(0.021,0.028,0.021)+vec3(0.0,-uTime*0.0035,uTime*0.002)).r;
 #endif
-    vec3 s=vec3(0.0); float lim=11.9; if(p.z<-126.5&&p.z>-152.5) lim=abs(uStar.x+(sign(p.x)*11.9-uStar.x)*(p.z-uStar.z)/(-152.5-uStar.z)); /* in the crossing the light widens past the last pier */ if(ax<lim){ vec3 a=n_star(p,mix(AIR_BL,0.75,uKb.w)); a*=smoothstep(0.004,mix(0.11,0.05,uKb.w),l_luma(a)/max(uKey.x*n_pulse(p.z),1.0))*mix(1.2,0.17,uKb.w); a=mix(a,l_luma(a)*vec3(1.7,1.0,0.42),0.42*day); s+=a*pS*smoothstep(lim,lim-1.0,ax); }
+    vec3 s=vec3(0.0); float lim=11.9; if(p.z<-126.5&&p.z>-152.5) lim=abs(uStar.x+(sign(p.x)*11.9-uStar.x)*(p.z-uStar.z)/(-152.5-uStar.z)); /* in the crossing the light widens past the last pier */ if(ax<lim){ vec3 a=n_star(p,mix(AIR_BL,0.75,uKb.w)); a*=smoothstep(0.004,mix(0.11,0.05,uKb.w),l_luma(a)/max(uKey.x*n_pulse(p.z),1.0))*mix(1.2,0.17,sqrt(uKb.w)); a=mix(a,l_luma(a)*vec3(1.7,1.0,0.42),0.42*day); s+=a*pS*smoothstep(lim,lim-1.0,ax); }
     s+=vec3(0.030,0.022,0.088)*day*(0.25+0.75*far_)*(1.0-0.55*smoothstep(20.0,58.0,p.y));
     float zi=(N_ZW-p.z)/N_BAY; vec2 q=vec2(ax-11.4,(zi-floor(zi+0.5))*N_BAY); float r2=dot(q,q); float cg=n_cand(p.z); if(cg>0.01) s+=vec3(1.0,0.42,0.11)*cg*0.055*exp(-p.y*0.5)/(1.0+r2*0.35);
     vec3 rp=p-uPlayer-vec3(0.0,1.0,0.0); s+=rl/(1.0+dot(rp,rp)*1.4);

@@ -90,8 +90,8 @@ function build(): Strand[] {
   // --- the ramp: one strand that wraps the others, hollowed like a half-pipe ----------------------
   {
     const p: V3[] = [], r: number[] = [], c: number[] = []; const a0 = 44 * deg; const n = 13; for (let k = 0; k < n; k++) { const u = k / (n - 1); const rho = mix(262, 40, Math.pow(u, 0.95)); const a = a0 + 0.17 * Math.sin(u * 4.6 + 0.6) * sst(1, 0.6, u) - 0.10 * (1 - u); const x = Math.cos(a) * rho, z = Math.sin(a) * rho; const rad = mix(3.1, 7.0, sst(0.58, 1, u)); p.push([x, mound(x, z) - TREE_Y + mix(-3.5, 5.3, sst(0.52, 1, u)), z]); r.push(rad); c.push(sst(0.0, 0.12, u)); }
-    const turns = 616 * deg, y0 = 14, y1 = 128, m = 30; for (let k = 1; k <= m; k++) { const u = k / m; const a = a0 - 0.10 - turns * u; const y = mix(y0, y1, u * 0.93 + 0.07 * u * u); const q = trunkR(y) + strandR(y) + mix(5.2, 2.4, sst(0, 0.12, u) * 0.7 + 0.3 * u); p.push([Math.cos(a) * q, y, Math.sin(a) * q]); r.push(mix(6.9, 5.9, u)); c.push(1); }
-    const aE = a0 - 0.10 - turns, tx = Math.sin(aE), tz = -Math.cos(aE); const e = p[p.length - 1]; const D = 176; for (let k = 1; k <= 8; k++) { const u = k / 8; const d = D * u; const swing = 16 * Math.sin(u * 3.0); p.push([e[0] + tx * d + tz * swing, 128 + 92 * (1 - Math.pow(1 - u, 1.55)) + (u > 0.8 ? (u - 0.8) * 12 : 0), e[2] + tz * d - tx * swing]); r.push(mix(5.7, 3.0, u)); c.push(sst(1.02, 0.9, u)); }
+    const turns = 616 * deg, y0 = 14, y1 = 128, m = 30; for (let k = 1; k <= m; k++) { const u = k / m; const a = a0 - 0.10 - turns * u; const y = mix(y0, y1, u * 0.93 + 0.07 * u * u); /* it loses strength as it climbs, and lies closer to the trunk the thinner it gets */ const rc = mix(7.0, 3.3, Math.pow(u, 0.85)); const q = trunkR(y) + strandR(y) + rc * mix(0.72, 0.48, u); p.push([Math.cos(a) * q, y, Math.sin(a) * q]); r.push(rc); c.push(1); }
+    const aE = a0 - 0.10 - turns, tx = Math.sin(aE), tz = -Math.cos(aE); const e = p[p.length - 1]; const D = 176; for (let k = 1; k <= 8; k++) { const u = k / 8; const d = D * u; const swing = 16 * Math.sin(u * 3.0); p.push([e[0] + tx * d + tz * swing, 128 + 92 * (1 - Math.pow(1 - u, 1.55)) + (u > 0.8 ? (u - 0.8) * 12 : 0), e[2] + tz * d - tx * swing]); r.push(mix(3.25, 1.7, u)); c.push(sst(1.02, 0.9, u)); }
     out.push(strand(id++, 'ramp', p, r, c, 0.75, 2.0, (q) => { const h = Math.hypot(q[0], q[2]); const k = sst(60, 36, h) * sst(8, 22, q[1]) * 0.62; const v: V3 = [-q[0] / (h + 1e-6) * k, 1, -q[2] / (h + 1e-6) * k]; const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; }));
   }
   // --- heartwood, three leaders into the dome, and the broken limb ----------------------------------
@@ -101,9 +101,17 @@ function build(): Strand[] {
   return out;
 }
 
-let S: Strand[] | null = null; const CELL = 12; const grid = new Map<number, number[]>(); let segs: Float64Array; let segI: Int32Array;
+let S: Strand[] | null = null; let RAMP = -1; const CELL = 12; const grid = new Map<number, number[]>(); let segs: Float64Array; let segI: Int32Array;
 const key = (x: number, y: number, z: number) => (((x + 64) & 255) << 16) | (((y + 16) & 255) << 8) | ((z + 64) & 255);
-export function strands() { if (S) return S; S = build(); index(); return S; }
+export function strands() { if (S) return S; S = build(); RAMP = S.findIndex(s => s.kind === 'ramp'); index(); const more = creepers(S.length); S.push(...more); grid.clear(); index(); return S; }
+/** roots that have grown over the rim of the medallion and hold the old wood like fingers: each is laid down on the wood that is there */
+function creepers(id: number): Strand[] {
+  const out: Strand[] = [], c = Math.cos(ROSE.ang), s = Math.sin(ROSE.ang), ct = Math.cos(ROSE.tilt), Z: V3 = [c * ct, Math.sin(ROSE.tilt), s * ct], X: V3 = [s, 0, -c], Y: V3 = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]]; const at = (x: number, y: number, h: number): V3 => [c * ROSE.out + X[0] * x + Y[0] * y + Z[0] * h, ROSE.y + X[1] * x + Y[1] * y + Z[1] * h, s * ROSE.out + X[2] * x + Y[2] * y + Z[2] * h];
+  for (const [a0, swing, end, r0] of [[2.55, 0.55, 5.4, 1.05], [2.02, -0.42, 6.3, 0.70], [-0.95, 0.60, 5.0, 1.15], [-1.42, -0.38, 6.2, 0.78], [-2.35, 0.45, 5.9, 0.90], [0.28, -0.40, 6.4, 0.62]]) {
+    const n = 16, q: { x: number; y: number; h: number; r: number }[] = []; for (let k = 0; k <= n; k++) { const v = k / n, lat = mix(17, end, Math.pow(v, 0.85)), a = a0 + swing * Math.sin(v * 2.4) + 0.09 * Math.sin(v * 8 + a0 * 3), x = Math.cos(a) * lat, y = Math.sin(a) * lat; let h = 7, hit = false; for (let i = 0; i < 90; i++) { const p = at(x, y, h), d = sdTree(p[0], p[1], p[2]); if (d < 0.05) { hit = true; break; } h -= Math.min(Math.max(0.04, d * 0.9), 3); if (h < -11) break; } if (!hit) { if (q.length) break; continue; } q.push({ x, y, h, r: mix(r0, 0.16, Math.pow(v, 0.75)) }); }
+    if (q.length < 6) continue; for (let it = 0; it < 2; it++) for (let k = 1; k < q.length - 1; k++) q[k].h = Math.max(q[k].h, (q[k - 1].h + 2 * q[k].h + q[k + 1].h) / 4); const m = q.length - 1; const sp = q.map((e, k) => at(e.x, e.y, e.h + e.r * (k === 0 ? -0.9 : k === m ? -0.8 : 0.30))); const o = strand(id++, 'side', sp, q.map(e => e.r), null, 0.3, 0.8); o.fine = true; o.from = 'pool'; out.push(o); }
+  return out;
+}
 function index() {
   // every segment registers in all cells it can influence (radius + blend margin)
   const a: number[] = [], b: number[] = []; let n = 0; for (const st of S!) for (let i = 0; i < st.p.length - 1; i++) { const p = st.p[i], q = st.p[i + 1]; a.push(p[0], p[1], p[2], q[0], q[1], q[2], st.r[i], st.r[i + 1]); b.push(st.id, i); const m = Math.max(st.r[i], st.r[i + 1]) + 5; const lo = [0, 1, 2].map(k => Math.floor((Math.min(p[k], q[k]) - m) / CELL)), hi = [0, 1, 2].map(k => Math.floor((Math.max(p[k], q[k]) + m) / CELL)); for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const k = key(x, y, z); let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(n); } n++; }
@@ -127,8 +135,11 @@ export function sdTree(x: number, y: number, z: number, h?: Hit): number {
       // the half-pipe: a second, wider tube is taken out of the top
       const ch = st.channel[bseg[i]]; if (ch > 0.01) { const e = c.lat, f = c.ht; const rc = rr * 0.98; const cut = rc - Math.hypot(e, f - rr * 1.16); b = -smin(-b, -(mix(-9, cut, ch)), 0.8); } }
     if (b < w) { w2 = w; id2 = id; w = b; id = i; } else if (b < w2) { w2 = b; id2 = i; } d = d > 900 ? b : smin(d, b, st.kind === 'stub' ? 3.2 : st.fine ? 0.9 : 2.6); }
-  // the wound is sawn flat by time: a plane through the stub, slightly proud, with a worn lip
-  { const c = Math.cos(ROSE.ang), s = Math.sin(ROSE.ang); const nx = c * Math.cos(ROSE.tilt), ny = Math.sin(ROSE.tilt), nz = s * Math.cos(ROSE.tilt); const qx = x - c * ROSE.out, qy = y - ROSE.y, qz = z - s * ROSE.out; const pl = qx * nx + qy * ny + qz * nz; const lat = Math.sqrt(Math.max(qx * qx + qy * qy + qz * qz - pl * pl, 0)); if (lat < 16 && pl > -8) { const dish = pl + 0.9 * sst(9.6, 5.5, lat) - 0.55 * sst(8.2, 10.6, lat); d = -smin(-d, -dish * (lat < 13 ? 1 : 1) - (lat > 13 ? (lat - 13) * 3 : 0), 0.7); } }
+  // where limbs cross the half-pipe, riders and rain have worn a tunnel through them
+  if (y > 40 && RAMP >= 0 && best[RAMP] < 12) { const st = L[RAMP], i = bseg[RAMP]; if (st.channel[i] > 0.5) { const c = coord(st, i, bt[RAMP], x, y, z), rr = st.r[i]; const open = rr * 0.90 - Math.hypot(c.lat, c.ht - rr * 1.09); if (open > -2) d = -smin(-d, -open, 0.7); } }
+  // the wound is sawn flat by time: a plane through the stub, with new bark that has swollen all around it
+  { const c = Math.cos(ROSE.ang), s = Math.sin(ROSE.ang); const nx = c * Math.cos(ROSE.tilt), ny = Math.sin(ROSE.tilt), nz = s * Math.cos(ROSE.tilt); const qx = x - c * ROSE.out, qy = y - ROSE.y, qz = z - s * ROSE.out; const pl = qx * nx + qy * ny + qz * nz; const lat = Math.sqrt(Math.max(qx * qx + qy * qy + qz * qz - pl * pl, 0)); if (lat > 5 && lat < 19 && pl > -9 && pl < 6) { const a = Math.atan2(qy, qx * -s + qz * c); const w = 1.55 + 0.42 * Math.sin(a * 3 + 0.8) + 0.26 * Math.sin(a * 7 + 2.1) + 0.16 * Math.sin(a * 13); d = smin(d, Math.hypot((lat - 10.9) * 0.62, pl + 0.75) - w, 3.4); }
+    if (lat < 16 && pl > -8) { const dish = pl + 0.95 * sst(9.0, 7.4, lat) - 3.4 * sst(7.9, 10.4, lat); d = -smin(-d, -dish * (lat < 13 ? 1 : 1) - (lat > 13 ? (lat - 13) * 3 : 0), 0.7); } }
   if (h) { h.d = d; h.id = id; h.id2 = id2; h.seg = id >= 0 ? bseg[id] : 0; h.t = id >= 0 ? bt[id] : 0; } return d;
 }
 /** value noise that wraps around the strand (m cells per turn) */

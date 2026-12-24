@@ -67,7 +67,7 @@ class Story implements StoryAPI {
     if (!ok) { stage.bench(false); await stage.enter('deep'); return; }
     this.play(new Intro(stage, this.star), 0, false); this.star.set(1); ctx.ui.hint('begin', 86400); stage.prepare('deep'); this.inviting = true;
   }
-  private inviting = false;
+  private inviting = false; private named = false;
   /** any touch: begins, asks to skip, skips */
   private press() {
     const { ctx } = this; if (this.inviting) { this.inviting = false; ctx.audio.unlock().catch(() => {}); ctx.ui.hint('', 0.01); ctx.audio.play('ui'); const f = this.film as Intro; f.begin(this.save.intro); return; }
@@ -82,7 +82,7 @@ class Story implements StoryAPI {
 
   // ------------------------------------------------------------------ worlds
   onRealmReady(r: Realm) {
-    const { ctx } = this; this.epoch++; this.here = 0; this.control = 0; this.lookT = 0; this.gone = 0; if (isSong(r.id) && this.awakened.has(r.id)) { r.awaken = 1; ctx.U.uAwaken.value = 1; try { r.onAwaken(1); } catch (e) { console.error(e); } }
+    const { ctx } = this; this.epoch++; this.named = false; this.here = 0; this.control = 0; this.lookT = 0; this.gone = 0; if (isSong(r.id) && this.awakened.has(r.id)) { r.awaken = 1; ctx.U.uAwaken.value = 1; try { r.onAwaken(1); } catch (e) { console.error(e); } }
     if (r.heart) this.heartD0 = ctx.player.pos.distanceTo(r.heart.position); if (this.film) return; void this.arrive(r, this.epoch);
   }
   private async arrive(r: Realm, e: number) {
@@ -126,7 +126,7 @@ class Story implements StoryAPI {
     const r = ctx.realm; if (!r || dt <= 0) return; this.here += dt; if (this.rite) { this.stepRite(dt); return; } if (this.scene) return; const p = ctx.player; this.control += dt;
     if (r.heart && isSong(r.id) && !this.awakened.has(r.id) && !ctx.shot) { const d = p.pos.distanceTo(r.heart.position); if (d < r.heart.radius) { this.awakenRealm(); return; } const mid = MIDWAY[r.id]; if (mid && !this.said.has(mid) && this.here > 14 && !(r as any).beats && d < Math.max(this.heartD0 * 0.55, r.heart.radius * 3)) void this.say(mid); }
     const beats = (r as any).beats as { id: string; position: THREE.Vector3; radius: number }[] | undefined; if (beats && this.here > 6) for (const b of beats) if (!this.said.has(b.id) && p.pos.distanceTo(b.position) < b.radius) void this.say(b.id);
-    if (r.id === 'eye' && (r as any).done) { this.end(); return; } if (r.id === 'deep') this.deep(dt, r); this.teach(dt);
+    if (r.id === 'eye') { if ((r as any).done) { this.end(); return; } /* the entrance belongs to the ring; the name comes on the first beat of the nave */ const at = (r as any).time ?? this.here; if (!this.named && at > EYE_NAVE && at < EYE_NAVE + 6 && !ctx.shot) { this.named = true; ctx.ui.chapter('Inside the Eye'); } } if (r.id === 'deep') this.deep(dt, r); this.teach(dt);
   }
   private deep(dt: number, r: Realm) {
     const { ctx } = this, p = ctx.player; if (this.awakened.size >= 4) return; if (!this.said.has('deep_1')) { if (this.here > 1.2) void this.say('deep_1'); return; } const at = this.eyeAt(r); if (!at || this.speaking) return; const to = _v.subVectors(at, ctx.camera.position), d = to.length(); to.divideScalar(Math.max(d, 1)); const facing = ctx.rig.gaze.dot(to); this.lookT = facing > 0.965 ? this.lookT + dt : 0; void p;
@@ -142,5 +142,6 @@ class Story implements StoryAPI {
     if (f.name === 'intro') { this.save.intro = true; this.remember(); if (this.awakened.size >= 4 && !this.save.ended && r) void this.open(r, this.epoch); } else { this.save.ended = true; SONGS.forEach(s => this.awakened.add(s)); this.remember(); }
   }
 }
+/** seconds after the fall when the first chamber lights up: eight bars at 112 bpm */ const EYE_NAVE = 17.2;
 const near3 = (d: number) => d < 2600; const _v = new THREE.Vector3();
 export function createStory(ctx: Ctx): StoryAPI { return new Story(ctx); }
