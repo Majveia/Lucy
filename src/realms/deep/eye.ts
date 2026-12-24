@@ -38,10 +38,12 @@ vec3 smoke(float rho, float ph, float y, float px){
     float r1=1.0-abs(2.0*n1-1.0), r2=1.0-abs(2.0*n2-1.0), r3=1.0-abs(2.0*n3-1.0), r4=1.0-abs(2.0*n4-1.0); s+=w*vec3((n1-0.5)*0.55*v.x+(r2-0.62)*0.42*v.y+(r3-0.62)*0.36*v.z+(r4-0.62)*0.26*v.w,n0,r1*0.5+r2*0.5); }
   float n=w0+w1; s/=n; float k=n/sqrt(w0*w0+w1*w1); s.x=0.5+s.x*k*1.35; s.yz=(s.yz-0.5)*k+0.5; return clamp(s,0.0,1.0); }
 
+/* half thickness of the disc: a blade, thickest where it is hottest, nothing at its rim */
+float blade(float rho){ return (0.0125*rho+0.016)*(1.0-0.90*smoothstep(4.2,RO-0.2,rho))+0.0035; }
 /* emission and density of the disc at q; l = direction of the light that will reach us */
 void disc(vec3 q, vec3 l, float px, out vec3 em, out float dn){
   em=vec3(0.0); dn=0.0; float rho=length(q.xz); float ph=atan(q.z,q.x); float env=smoothstep(RI-0.06,RI+0.30,rho)*(1.0-smoothstep(RO-4.2,RO,rho)); if(env<0.002) return;
-  /* a blade: thickest where it is hottest, nothing at its rim, and never even: the rim is drawn in threads of different height */ float hh=(0.0125*rho+0.016)*(1.0-0.90*smoothstep(4.2,RO-0.2,rho))+0.0035, y=q.y/hh, v=exp(-y*y*0.7); if(v<0.01) return;
+  float hh=blade(rho), y=q.y/hh, v=exp(-y*y*0.7); if(v<0.01) return;
   vec3 sm=smoke(rho,ph,y*(1.0+1.4*smoothstep(4.0,8.0,rho)),px); float fil=smoothstep(0.18,0.86,sm.x), hot=fil*fil*fil; /* long bright and empty lanes, so the disc is made of threads and not of paint */ float lane=smoothstep(0.30,0.66,sm.y); env*=mix(1.0,0.35+0.9*lane,smoothstep(3.0,5.0,rho));
   /* the outer edge frays into threads */ env*=smoothstep(0.0,0.35,sm.x-0.75*smoothstep(RO-3.4,RO-0.2,rho)+0.30);
   /* Kepler, Doppler, redshift */
@@ -91,7 +93,7 @@ void view; const { x: X, y: Y, z: Z } = EYE_AXES; this.axis.copy(Y); this.basis.
           float ds=(0.150*r+0.02*max(r-6.0,0.0))*jit; jit=1.0; /* the photon sphere wants patience */ ds*=mix(0.55,1.0,smoothstep(0.0,1.6,abs(r-1.5)));
           vec3 v1=v-p*(0.75*h2*ds/(r2*r2*r)); vec3 pn=p+v1*ds; float n2=dot(pn,pn), nr=sqrt(n2); vec3 v2=v1-pn*(0.75*h2*ds/(n2*n2*nr));
           /* does this stretch of path touch the slab of the disc? */
-          float H=0.060*max(r,nr)+0.03; float y0=p.y, y1=pn.y, lo=min(y0,y1), hi=max(y0,y1);
+          float H=2.3*max(blade(r),blade(nr))+0.003; float y0=p.y, y1=pn.y, lo=min(y0,y1), hi=max(y0,y1);
           if(lo<H&&hi>-H&&min(r,nr)<RO&&max(r,nr)>RI-0.2){ float dy=y1-y0; float a=0.0, c=1.0; if(abs(dy)>1e-4){ float ta=(-H-y0)/dy, tc=(H-y0)/dy; a=clamp(min(ta,tc),0.0,1.0); c=clamp(max(ta,tc),0.0,1.0); }
             if(c>a){ float len=(c-a)*length(pn-p)/float(NSUB); vec3 l=-normalize(v1);
               for(int j=0;j<NSUB;j++){ float t=mix(a,c,(float(j)+fract(bn.y+float(i)*0.618034))/float(NSUB)); vec3 em; float dn; disc(mix(p,pn,t),l,px,em,dn); float tr=exp(-dn*len*4.2); L+=T*em*(1.0-exp(-len*3.6)); T*=tr; } } }

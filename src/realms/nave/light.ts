@@ -10,8 +10,9 @@ export const g1 = (x: number) => { const s = x.toFixed(5); return s; };
 
 /**
  * One light model for stone, floor, glass, air, cloth, dust and rider, and one light in it: a star behind the rose.
- * Its rays carry the picture of the window through the whole building (n_star), at vespers as one slanting shaft, in the club
- * cut by a turning iris into beams that leave the rose on every beat. Everything else is what that light leaves behind, path traced:
+ * Its rays carry the picture of the window through the whole building (n_star): at vespers as one slanting shaft, in the club as the whole
+ * rose, twenty-four metres wide, that wanders over floor, piers and dancers, its rings turning with the rings of the window. Whoever stands in it
+ * throws a shadow (n_cast, see cast.ts). Everything else is what that light leaves behind, path traced:
  * 0 the other windows (faint, cold), 1 candles, 2 columns, 3 the bounces of the shaft, 4 the great rose as glowing glass.
  */
 export const NAVE_LIB = /* glsl */ `
@@ -20,8 +21,10 @@ export const NAVE_LIB = /* glsl */ `
 const float N_BAY=${g1(BAY)}, N_ZW=${g1(ZW)}, N_ZX0=${g1(ZX0)}, N_ZX1=${g1(ZX1)}, N_ZC=${g1(ZC)}, N_ZE=${g1(ZE)}, N_ZG=${g1(ROSE.z)}, N_RY=${g1(ROSE.y)}, N_RR=${g1(ROSE.r)}, N_XG=${g1(HW + CLR.glass)}, N_XA=${g1(AX + AWN.glass)};
 uniform highp sampler2DArray tGlass; uniform sampler2D tRose; uniform vec4 uRoseRot;
 uniform vec3 uGlow, uRoseGlow, uColC;
-uniform vec4 uStar; /* where the star stands, w = turn of the iris */
-uniform vec4 uKey; /* colour and strength of its light, w = how far the iris has closed into petals */
+uniform vec4 uStar; /* where the star stands */
+uniform vec4 uKey; /* colour and strength of its light, w = 1 once it has left its place at vespers */
+uniform highp sampler2D tCast; uniform float uCast;
+uniform vec4 uPool; /* where the pupil of the rose lies on the floor of the club, w = how bright the picture is */
 uniform vec4 uKa; /* day, candle front z, column front z, column level */
 uniform vec4 uKb; /* ribs, star over the club, vault of glass, club */
 uniform vec4 uClock; /* beat phase, bar phase, kick, beats */
@@ -37,13 +40,17 @@ bool n_win(float y,float z,float s,float kind,out vec3 t){ float f,k; t=vec3(0.0
 bool n_lan(vec2 q,out vec3 t){ float i=floor(q.x/${g1(LAN.step)}+0.5); float u=(q.x-i*${g1(LAN.step)})/${g1(LAN.a)}; float v=(q.y-${g1(LAN.sill)})/${g1(LAN.spring + LAN.rise - LAN.sill)}; float j=i+2.0; t=vec3((u*0.5+0.5)*0.5+(mod(j,2.0)>0.5?0.5:0.0),v,${g1(TILES)}+floor(j*0.5+0.01)); return abs(i)<2.5&&abs(u)<1.0&&v>0.0&&v<1.0; }
 /* the picture in the east wall at q (metres in its plane), blurred by b: the rose with its turning rings, the five lancets at its feet */
 vec3 n_east(vec2 q,float b){ vec2 r=(q-vec2(0.0,N_RY))/N_RR; float l=dot(r,r); if(l<1.0) return n_rose(r,log2(max(1.0,b/0.0117)))*smoothstep(1.0,0.965,l); vec3 t; if(q.y<26.0&&n_lan(q,t)) return n_tile(t,log2(max(1.0,b/0.013))); return vec3(0.0); }
-/* two wheels of twelve petals that turn against each other around an open pupil. rgb: the jewel a petal is cut from, a: how open */
-vec4 n_iris(vec2 r,float e){ float l=length(r), a=atan(r.y,r.x)*0.1591549; bool in_=l<0.51; float t=a*12.0+(in_?uStar.w:-uStar.w*0.75), id=floor(t), f=abs(fract(t)-0.5)*2.0, op=in_?0.40:0.31; float m=1.0-smoothstep(op-e,op+e,f); float ring=smoothstep(0.215-e*0.2,0.235+e*0.2,l)*(1.0-smoothstep(0.480-e*0.2,0.495+e*0.2,l))+smoothstep(0.525-e*0.2,0.540+e*0.2,l); float eye=1.0-smoothstep(0.165-e*0.3,0.185+e*0.3,l);
-  float h=in_?mod(id,2.0):mod(id,3.0); vec3 c=in_?(h<0.5?vec3(1.0,0.52,0.13):vec3(1.0,0.07,0.09)):(h<0.5?vec3(0.05,0.20,1.0):(h<1.5?vec3(1.0,0.06,0.10):vec3(0.24,0.10,1.0))); return vec4(mix(c,vec3(1.0,0.62,0.24),eye),max(m*min(ring,1.0),eye)); }
+/* the stone tracery of the rose casts its own shadow: rings, and the spokes between the petals, turning with them. m in metres from the pupil */
+float n_bars(vec2 m,float b){ float r=length(m), w=b*0.8+0.025; float d=min(min(abs(r-1.5),abs(r-4.3)),abs(r-8.3))-0.19; d=min(d,abs(r-10.35)-0.12); if(r>4.3&&r<8.3){ float a=(atan(m.y,m.x)-uRoseRot.y)*1.9098593; d=min(d,abs(fract(a+0.5)-0.5)/1.9098593*r-0.13); } return smoothstep(-w,w,d); }
 /* the beat leaves the rose and runs down the nave */
-float n_pulse(float z){ return mix(1.0,0.34+1.30*exp(-fract(uClock.x-(z-N_ZG)*0.0016)*4.0),uKb.w); }
+float n_pulse(float z){ return mix(1.0,0.60+0.95*exp(-fract(uClock.x-(z-N_ZG)*0.0012)*3.6),uKb.w); }
 /* light of the star where it arrives. soft: blur in metres at the window */
-vec3 n_star(vec3 p,float soft){ float dz=p.z-N_ZG, D=N_ZG-uStar.z; if(dz<0.0||uKey.x<0.001) return vec3(0.0); float k=D/(D+dz); vec2 q=uStar.xy+(p.xy-uStar.xy)*k; if(q.y>50.7||q.y<7.4||abs(q.x)>12.1) return vec3(0.0); vec3 c=n_east(q,dz*0.0009*k+soft); if(uKey.w>0.002){ vec2 r=(q-vec2(0.0,N_RY))/N_RR; if(r.y<-1.0) c*=1.0-0.65*uKey.w; else { vec4 ir=n_iris(r,0.035+soft*0.14); c=mix(c,mix(c,ir.rgb*(0.05+1.5*l_luma(c)),0.80)*ir.a*1.5,uKey.w); } } return c*uKey.rgb*k*n_pulse(p.z); }
+vec3 n_star(vec3 p,float soft){ float dz=p.z-N_ZG, D=N_ZG-uStar.z; if(dz<0.0||uKey.x<0.001) return vec3(0.0); float k=D/(D+dz); vec2 q=uStar.xy+(p.xy-uStar.xy)*k; if(q.y>50.7||q.y<7.4||abs(q.x)>12.1) return vec3(0.0); float bl=dz*0.0009*k+soft; vec3 c=n_east(q,bl); if(bl<0.9&&q.y>26.0) c*=n_bars(q-vec2(0.0,N_RY),bl); if(uKey.w>0.002){ if(q.y<26.0) c*=1.0-0.55*uKey.w; else c=mix(c,c*(0.42+1.05*l_max3(c)),uKey.w); /* jewels: the deep panes deeper, the bright ones brighter */ } return c*uKey.rgb*k*n_pulse(p.z); }
+/* who stands between the window and this place: a soft edge that widens with the distance of the body */
+float n_cast(vec3 p){ if(uCast<0.5) return 1.0; float dz=p.z-N_ZG, D=N_ZG-uStar.z; vec2 q=uStar.xy+(p.xy-uStar.xy)*D/(D+dz); vec2 e=1.0/vec2(25.2,44.4), uv=(q-vec2(0.0,29.0))*e+0.5; if(min(uv.x,uv.y)<0.01||max(uv.x,uv.y)>0.99) return 1.0; float lim=dz-0.45, near_=900.0; float an=l_hash12(p.xz*37.0+p.y*11.0)*6.2832; vec2 u=vec2(cos(an),sin(an)), v=vec2(-u.y,u.x);
+  float a0=textureLod(tCast,uv,0.0).r, a1=textureLod(tCast,uv+u*0.13*e,0.0).r, a2=textureLod(tCast,uv-u*0.13*e,0.0).r, a3=textureLod(tCast,uv+v*0.13*e,0.0).r, a4=textureLod(tCast,uv-v*0.13*e,0.0).r; near_=min(min(min(a0,a1),min(a2,a3)),a4); if(near_>lim) return 1.0; float w=clamp((dz-near_)*0.0075,0.018,0.20); vec2 d1=(u*0.75+v*0.35)*w, d2=(v*0.80-u*0.30)*w; float s=step(lim,a0)+step(lim,textureLod(tCast,uv+d1*e,0.0).r)+step(lim,textureLod(tCast,uv-d1*e,0.0).r)+step(lim,textureLod(tCast,uv+d2*e,0.0).r)+step(lim,textureLod(tCast,uv-d2*e,0.0).r); return s*0.2; }
+/* the picture on the floor is itself a light: it shines back up onto everything that stands around it, and wanders with it */
+vec3 n_glow(vec3 p,vec3 N){ if(uPool.w<0.01) return vec3(0.0); vec3 d=vec3(uPool.x+clamp(p.x-uPool.x,-8.0,8.0),0.0,uPool.z+clamp(p.z-uPool.z,-16.0,20.0))-p; float l2=dot(d,d)+0.5; vec3 u=d/sqrt(l2); float a=(max(-u.y,0.0)+0.10)*(max(dot(N,u),0.0)*0.85+0.15)/(1.0+l2*0.0075); float far_=length(p.xz-uPool.xz)*0.045; return mix(vec3(1.0,0.56,0.30),vec3(0.52,0.26,1.0),clamp(far_,0.0,1.0))*a*uPool.w*n_pulse(p.z); }
 /* a wall that the light only grazes still shows it: stone is rough, and this is a painting */
 float n_rake(float nl){ return nl*1.15/(nl+0.15); }
 /* the same light without the iris and out of focus: what the haze and the far wall of the window spread over the stone */
@@ -69,11 +76,11 @@ export const LM_LIB = /* glsl */ `
 uniform highp sampler2DArray tLm, tLd; uniform float uLmK[5]; uniform vec2 uLmSize;
 vec3 n_dec(vec3 c){ return c*c*c; }
 /* irradiance E, luminance weighted direction D, vis = how much of the star is seen from here (baked for its place at vespers and for both ends of its swing) */
-void n_lm(vec2 px,vec3 w,out vec3 E,out vec3 D,out float vis){ vec2 uv=px/uLmSize; E=vec3(0.0); D=vec3(0.0); vec4 a=textureLod(tLm,vec3(uv,0.0),0.0); vis=a.a; vec3 c=n_dec(a.rgb)*uLmK[0]*(uKa.x+0.05*uKb.w); vec3 d=textureLod(tLd,vec3(uv,0.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c);
-  float k=n_cand(w.z); a=textureLod(tLm,vec3(uv,1.0),0.0); if(uKey.w>0.001) vis=mix(vis,mix(textureLod(tLm,vec3(uv,2.0),0.0).a,a.a,smoothstep(-5.0,5.0,uStar.x)),uKey.w); if(k>0.001){ float fl=1.0+0.05*sin(uTime*7.3+w.z*0.7)*sin(uTime*3.1+w.x*0.4); c=n_dec(a.rgb)*uLmK[1]*k*fl; d=textureLod(tLd,vec3(uv,1.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
+void n_lm(vec2 px,vec3 w,out vec3 E,out vec3 D,out float vis){ vec2 uv=px/uLmSize; E=vec3(0.0); D=vec3(0.0); vec4 a=textureLod(tLm,vec3(uv,0.0),0.0); vis=a.a; vec3 c=n_dec(a.rgb)*uLmK[0]*(uKa.x+0.03*uKb.w); vec3 d=textureLod(tLd,vec3(uv,0.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c);
+  float k=n_cand(w.z); a=textureLod(tLm,vec3(uv,1.0),0.0); if(uKey.w>0.001) vis=mix(vis,mix(textureLod(tLm,vec3(uv,2.0),0.0).a,a.a,smoothstep(-14.0,14.0,uStar.x)),uKey.w); if(k>0.001){ float fl=1.0+0.05*sin(uTime*7.3+w.z*0.7)*sin(uTime*3.1+w.x*0.4); c=n_dec(a.rgb)*uLmK[1]*k*fl; d=textureLod(tLd,vec3(uv,1.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
   k=n_col(w.z); if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,2.0),0.0).rgb)*uLmK[2]*k*uColC; d=textureLod(tLd,vec3(uv,2.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
-  k=uKa.x+uKb.y*n_pulse(w.z)*0.95; if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,3.0),0.0).rgb)*uLmK[3]*k; d=textureLod(tLd,vec3(uv,3.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
-  k=uKa.x+uKb.y*n_pulse(w.z)*(0.8+2.2*clamp((w.z-N_ZE)/224.0,0.0,1.0)); if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,4.0),0.0).rgb)*uLmK[4]*k; d=textureLod(tLd,vec3(uv,4.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); } }
+  k=uKa.x+uKb.y*n_pulse(w.z)*0.44; if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,3.0),0.0).rgb)*uLmK[3]*k; d=textureLod(tLd,vec3(uv,3.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
+  k=uKa.x+uKb.y*n_pulse(w.z)*(0.5+1.0*clamp((w.z-N_ZE)/224.0,0.0,1.0)); if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,4.0),0.0).rgb)*uLmK[4]*k; d=textureLod(tLd,vec3(uv,4.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); } }
 `;
 
 /** air: the shaft of the star with the picture of the window in it, candle warmth, violet dusk far away. Also used for the shafts seen in the floor */
@@ -88,7 +95,7 @@ vec4 n_air(vec3 ro,vec3 rd,float m,float jit,out float dist){ vec3 L=vec3(0.0); 
 #ifndef AIR_CHEAP
     d*=0.45+1.1*l_n3(p*vec3(0.021,0.028,0.021)+vec3(0.0,-uTime*0.0035,uTime*0.002)).r;
 #endif
-    vec3 s=vec3(0.0); float lim=11.9; if(p.z<-126.5&&p.z>-152.5) lim=abs(uStar.x+(sign(p.x)*11.9-uStar.x)*(p.z-uStar.z)/(-152.5-uStar.z)); /* in the crossing the light widens past the last pier */ if(ax<lim){ vec3 a=n_star(p,AIR_BL); float pz=n_pulse(p.z); a*=smoothstep(0.004,mix(0.11,0.075,uKb.w),l_luma(a)/max(uKey.x*pz,1.0))*1.2*mix(1.0,(0.34+0.44*pz)/pz,uKb.w); /* the air breathes with the beat, the stone takes the blow */ a=mix(a,l_luma(a)*vec3(1.7,1.0,0.42),0.42*day); s+=a*pS*smoothstep(lim,lim-1.0,ax); }
+    vec3 s=vec3(0.0); float lim=11.9; if(p.z<-126.5&&p.z>-152.5) lim=abs(uStar.x+(sign(p.x)*11.9-uStar.x)*(p.z-uStar.z)/(-152.5-uStar.z)); /* in the crossing the light widens past the last pier */ if(ax<lim){ vec3 a=n_star(p,mix(AIR_BL,0.75,uKb.w)); a*=smoothstep(0.004,mix(0.11,0.05,uKb.w),l_luma(a)/max(uKey.x*n_pulse(p.z),1.0))*mix(1.2,0.17,uKb.w); a=mix(a,l_luma(a)*vec3(1.7,1.0,0.42),0.42*day); s+=a*pS*smoothstep(lim,lim-1.0,ax); }
     s+=vec3(0.030,0.022,0.088)*day*(0.25+0.75*far_)*(1.0-0.55*smoothstep(20.0,58.0,p.y));
     float zi=(N_ZW-p.z)/N_BAY; vec2 q=vec2(ax-11.4,(zi-floor(zi+0.5))*N_BAY); float r2=dot(q,q); float cg=n_cand(p.z); if(cg>0.01) s+=vec3(1.0,0.42,0.11)*cg*0.055*exp(-p.y*0.5)/(1.0+r2*0.35);
     vec3 rp=p-uPlayer-vec3(0.0,1.0,0.0); s+=rl/(1.0+dot(rp,rp)*1.4);
@@ -153,7 +160,7 @@ export function naveUniforms() {
   return {
     tGlass: { value: null as any }, tRose: { value: null as any }, uRoseRot: { value: new THREE.Vector4() }, uStar: { value: new THREE.Vector4(...STAR_A, 0) }, uKey: { value: new THREE.Vector4() }, uGlow: { value: new THREE.Vector3() }, uRoseGlow: { value: new THREE.Vector3() }, uColC: { value: new THREE.Vector3(1, 0.66, 0.30) },
     uKa: { value: new THREE.Vector4(1, -400, -400, 0) }, uKb: { value: new THREE.Vector4() }, uClock: { value: new THREE.Vector4() },
-    tLm: { value: null as any }, tLd: { value: null as any }, uLmK: { value: [1, 1, 1, 1, 1] }, uLmSize: { value: new THREE.Vector2(1, 1) }, uLow: { value: 0 },
+    tCast: { value: null as any }, uCast: { value: 0 }, uPool: { value: new THREE.Vector4() }, uFig: { value: new THREE.Vector2() }, tLm: { value: null as any }, tLd: { value: null as any }, uLmK: { value: [1, 1, 1, 1, 1] }, uLmSize: { value: new THREE.Vector2(1, 1) }, uLow: { value: 0 },
   };
 }
 export type NU = ReturnType<typeof naveUniforms>;

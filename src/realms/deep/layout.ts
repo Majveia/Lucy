@@ -24,7 +24,7 @@ export const TORN = { r0: 3742, r1: 4520, a0: -0.18, a1: -1.12, a2: -1.64 };
 /** The giant's shadow. The disc is wide, so the edge of the dark could lie anywhere inside a broad twilight; it lies where a
  *  point on the far side of the disc sets behind the limb. That point is chosen so that the rider, who wakes up in the
  *  dark, crosses the edge a few seconds after his first look, just when the Eye has cleared the limb. */
-export const DAWN = LOOK0.clone().add(new THREE.Vector3(6, -34, -150));
+export const DAWN = LOOK0.clone().add(new THREE.Vector3(0, 96, -122));
 export const LAMP = (() => { const p = new THREE.Vector3(), d = new THREE.Vector3(); const miss = (k: number) => { p.copy(EYE).addScaledVector(EYE_AXES.x, -k * RS); d.copy(p).sub(DAWN).normalize(); const s = -DAWN.dot(d); return p.copy(DAWN).addScaledVector(d, s).length() - RP; }; let a = -4, b = 12; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (miss(m) > 0) a = m; else b = m; } return EYE.clone().addScaledVector(EYE_AXES.x, -a * RS); })();
 /** width of the edge in metres of clearance above the cloud tops */
 export const EDGE = 13;
@@ -76,12 +76,12 @@ vec3 ringN(vec2 p, vec3 h){ vec2 er=normalize(p); vec2 es=vec2(-er.y,er.x); vec2
 export const PROF_N = 4096, BANK_N = 2048;
 /** Separate ringlets with true gaps between them: inner and outer radius, optical depth, dust, reflectance, hue (0 warm .. 1 cold), bank (slope). The road is the one under the spawn. */
 export const RINGLETS: [number, number, number, number, number, number, number][] = [
-  [2562, 2580, 0.9, 0.7, 0.6, 0.5, 0.03], [2592, 2700, 0.065, 0.9, 0.7, 0.7, 0], [2712, 2726, 1.3, 0.5, 0.8, 0.45, 0], [2762, 2956, 0.75, 0.7, 0.6, 0.62, 0.05], [2970, 2984, 1.5, 0.5, 0.9, 0.4, 0], [2988, 3050, 0.055, 0.95, 0.8, 0.8, 0],
-  [3060, 3330, 2.2, 0.5, 0.82, 0.6, 0.060], [3338, 3343, 0.9, 0.9, 0.9, 0.7, 0], [3364, 3392, 2.0, 0.45, 0.95, 0.4, 0.05], [3398, 3466, 0.06, 0.95, 0.8, 0.8, 0], [3472, 3642, 1.5, 0.5, 0.75, 0.55, 0.05], [3656, 3660, 0.9, 0.9, 0.9, 0.6, 0], [3682, 3706, 1.6, 0.5, 0.9, 0.7, 0],
-  [3746, 3764, 1.6, 0.5, 0.95, 0.45, 0.02], [3774, 3922, 2.0, 0.5, 0.78, 0.65, 0.02], [3934, 3948, 1.5, 0.5, 0.95, 0.4, 0.02], [3954, 4006, 0.065, 0.95, 0.8, 0.8, 0], [4012, 4252, 1.9, 0.5, 0.78, 0.6, 0.02], [4264, 4275, 1.6, 0.6, 1, 0.45, 0], [4300, 4332, 1.7, 0.5, 0.9, 0.7, 0], [4336, 4386, 0.055, 0.95, 0.8, 0.8, 0], [4392, 4512, 1.7, 0.5, 0.8, 0.62, 0.02],
-  [4562, 4573, 1.2, 0.7, 1, 0.5, 0], [4602, 4902, 0.80, 0.75, 0.7, 0.78, 0.04], [4916, 4934, 1.8, 0.5, 0.95, 0.5, 0], [4980, 5062, 1.5, 0.5, 0.8, 0.8, -0.04], [5068, 5176, 0.05, 0.95, 0.8, 0.9, 0], [5182, 5197, 1.4, 0.6, 1, 0.6, 0], [5322, 5328, 0.9, 0.9, 1, 0.9, 0], [5340, 5349, 1.0, 0.9, 1, 0.9, 0]];
+  [2562, 2580, 0.9, 0.7, 0.6, 0.5, 0.03], [2600, 2690, 0.030, 0.9, 0.7, 0.7, 0], [2712, 2726, 1.3, 0.5, 0.8, 0.45, 0], [2768, 2880, 0.80, 0.7, 0.6, 0.62, 0.05], [2896, 2912, 1.6, 0.5, 0.9, 0.4, 0], [2938, 2968, 1.3, 0.5, 0.85, 0.7, 0.03], [2974, 3030, 0.024, 0.95, 0.8, 0.8, 0], [3040, 3066, 1.6, 0.5, 0.95, 0.42, 0.03],
+  [3096, 3290, 2.2, 0.5, 0.82, 0.6, 0.070], [3303, 3307, 0.9, 0.9, 0.9, 0.7, 0], [3322, 3356, 2.0, 0.45, 0.95, 0.4, 0.05], [3362, 3410, 0.028, 0.95, 0.8, 0.8, 0], [3420, 3434, 1.6, 0.5, 0.95, 0.75, 0], [3466, 3606, 1.6, 0.5, 0.78, 0.5, 0.06], [3624, 3628, 0.9, 0.9, 0.9, 0.6, 0], [3650, 3674, 1.7, 0.5, 0.95, 0.7, 0.02],
+  [3746, 3764, 1.6, 0.5, 0.95, 0.45, 0.02], [3786, 3888, 2.0, 0.5, 0.78, 0.68, 0.02], [3908, 3922, 1.5, 0.5, 0.95, 0.4, 0.02], [3930, 3990, 0.028, 0.95, 0.8, 0.8, 0], [4004, 4212, 1.9, 0.5, 0.78, 0.55, 0.02], [4236, 4248, 1.6, 0.6, 1, 0.45, 0], [4284, 4316, 1.7, 0.5, 0.95, 0.75, 0], [4322, 4378, 0.024, 0.95, 0.8, 0.8, 0], [4392, 4440, 1.6, 0.5, 0.85, 0.42, 0.02], [4460, 4512, 1.7, 0.5, 0.9, 0.72, 0.02],
+  [4562, 4573, 1.2, 0.7, 1, 0.5, 0], [4612, 4820, 0.85, 0.75, 0.7, 0.75, 0.04], [4850, 4866, 1.8, 0.5, 0.95, 0.5, 0], [4900, 4928, 1.5, 0.5, 0.9, 0.8, 0], [4980, 5062, 1.5, 0.5, 0.8, 0.65, -0.04], [5070, 5174, 0.022, 0.95, 0.8, 0.9, 0], [5182, 5197, 1.4, 0.6, 1, 0.6, 0], [5322, 5328, 0.9, 0.9, 1, 0.9, 0], [5340, 5349, 1.0, 0.9, 1, 0.9, 0]];
 /** calm lanes of bright powder between the rubble: radius, half width. The first one runs under the spawn. */
-export const LANES: [number, number][] = [[R0, 19], [2870, 9], [3128, 7], [3556, 10], [3848, 12], [4128, 14], [4452, 10], [4700, 13], [4830, 8], [5020, 9]];
+export const LANES: [number, number][] = [[R0, 19], [2824, 9], [3532, 11], [3836, 10], [4100, 15], [4716, 14], [5020, 9]];
 const fr = f; const N_ = PROF_N;
 /** rgba of the first: optical depth, share of fine dust (forward scattering), reflectance, hue; of the second: bank height, bank slope, kerb, corridor */
 export function ringProfile() {
