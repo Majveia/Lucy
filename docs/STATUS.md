@@ -17,15 +17,15 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 |---|---|---|
 | engine, travel, other visitors | – | done |
 | narration (33 lines) | – | done |
-| The Deep | deep | round 2 preferred blind 4 of 4, 6.2 (critics/deep-2.md); round 3 begun: the planet's hard shadow across the rings, the blade of gold |
-| First Night, intro, story, epilogue | night-story | critic 4.0; round 2 nearly landed: the film never leaves the first watcher, the black hole opens above the lake, title inside its darkness |
-| rider | rider | critic round 1: 4.5 (critics/rider-1.md); round 3 running: the cape becomes the legend, its hem becomes the trail |
+| The Deep | deep | round 3 preferred blind 3 of 4, 6.3 (critics/deep-3.md); round 4 running: the black hole as the only sun, enormous, about 70 % of the frame's width |
+| First Night, intro, story, epilogue | night-story | round 3 preferred blind 7 of 7, 7.0, title 8.3 (critics/film-3.md); round 4 running: light bleeds between the fingers, five long shadows |
+| rider | rider | round 3 preferred blind 4 of 5, but only 4.8 (critics/rider-3.md); round 4 running: pose first, then the cape as the trail, contact, materials |
 | score and sound | audio | landed; to raise: mixer and limiter, codec delay in the bank, nobody has heard it yet |
-| controls, camera, interface | flow-ui | critic 4.7 (critics/ui-1.md); round 2 to start: the halo becomes the interface, menu as a rose window |
+| controls, camera, interface | flow-ui | round 2 preferred blind 8 of 8, 7.1 (critics/ui-2.md); round 3 ordered, barely begun: one astrolabe that is menu mark, menu and focus scale. Open from the rider's critic: at full speed the rider should be at least 110 px high in a 540 px frame |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | round 2 preferred blind 3 of 3, 6.7 (critics/nave-2.md); round 3 begun: geometry changed in the working tree (NOT committed), needs a new bake |
-| The Mirror Sea | sea | critic 6.0; round 2 nearly landed: a leviathan rises through its own ribs and eclipses the moon |
-| The Garden | garden | round 2 running: the woken world is lit by the tree itself |
+| The Nave | nave | round 2: 6.7 (critics/nave-2.md); round 3 committed with its new bake (7a539d4), landing: the whole rose window lies on the floor, dancers light up on its petals |
+| The Mirror Sea | sea | round 2 preferred blind 4 of 4, 6.8, awakened 7.7 (critics/sea-2.md); round 3 landing |
+| The Garden | garden | round 2 preferred blind 3 of 4, 6.7 (critics/garden-2.md); round 3 running: black night, the mandala as the only light |
 | The Dust | dunes | critic 5.2 (critics/dunes-1.md); round 2 begun: one travelling ring of light |
 | Inside the Eye | eye | round 2 preferred blind 6 of 8, 6.4 (critics/eye-2.md); round 3 begun: one light at the heart |
 | sparks, doors, tunnel, light effects | threads | round 2 nearly landed: light paths in the matter of each world, paths to the doors in the Deep, tunnel stretch inside the ring |
@@ -34,7 +34,7 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 Independent critics per world and for the whole journey, integration test of the full arc on desktop, touch and gamepad, performance, README (credits, controls, honest notes on techniques, ElevenLabs free-tier licence and attribution), production build, private artifact for the user (then declare `downloads`, `ui`, `room`), PR text.
 
 ## Critics
-Fresh agent (`model: sonnet`), the prompt of `CRITIC.md` verbatim, neutral file names, frames at 1280x720. Verdicts live in `docs/critics/<part>-<round>.md`. Every awakening should be ONE event: Dust = a ring of light from the queen's heart, Nave = the rose becomes the sun, Garden = the tree becomes the sun, Sea = a leviathan rises, Eye = the people are the light. Not yet judged: rider, interface. Order of the queue: film, garden, sea, dust, then critics' round 2 with blind comparison (round 1 frames are in shots/critic/a-g, git-ignored; render the same views again).
+Fresh agent (`model: sonnet`), the prompt of `CRITIC.md` verbatim, neutral file names, frames at 1280x720. Verdicts live in `docs/critics/<part>-<round>.md`. Every awakening should be ONE event: Dust = a ring of light from the queen's heart, Nave = the rose becomes the sun, Garden = the tree becomes the sun, Sea = a leviathan rises, Eye = the people are the light. Every part has been judged at least once except sound, the threads of light and the render pipeline. Order of the queue: film, garden, sea, dust, then critics' round 2 with blind comparison (round 1 frames are in shots/critic/a-g, git-ignored; render the same views again).
 
 ## Tests worth repeating
 - `tools/check/visit.mjs <base url> shots/visit/desk [390x844t]`: gate, film, both skips, free flight, surge; waits for states, so it works at one frame per second (three minutes).
@@ -43,6 +43,6 @@ Fresh agent (`model: sonnet`), the prompt of `CRITIC.md` verbatim, neutral file 
 - `tools/check/doors.js`: `node tools/shot.mjs deep --with rider --t 0.05 --size 96x54 --acc 1 --out x.png --eval "$(cat tools/check/doors.js)"` flies through every door of a world from both sides.
 
 ## Preview page
-- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey, updated 24 December, 04:49 UTC (5db31d1, with src/realms/eye/{arch,glsl}.ts from 91bb059 because the Eye's round 3 was only half done and too dark). Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night sea nave garden dunes eye`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
-- `src/core/stats.ts`: frame rate, resolution and GPU in the lower left corner of previews (key left of 1), because this container has no GPU.
+- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey, updated 24 December, 15:01 UTC, version `1798124513-0da0` (a227df2, with src/realms/eye/{arch,glsl}.ts from 91bb059 because the Eye's round 3 is only half done and too dark, and src/realms/night/*.ts from 9cc5e54 because the film's round 4 has only begun). Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night sea nave garden dunes eye`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
+- `src/core/stats.ts`: frame rate, resolution and GPU stand in the open menu only (values of the last seconds of play; the key left of 1 pins the line), because this container has no GPU.
 - Preview from HEAD with older parts: build, then `git show <commit>:<file> > <out>/<file>` for parts whose next round is half done, and `npx vite build` again in the out dir. Everything binary must go through `loadBytes()`: a direct `fetch('….bin')` works in dev and is a 404 on the page (check the server log for 404s in every test).
