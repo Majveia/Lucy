@@ -26,7 +26,7 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
 | The Nave | nave | round 3 preferred blind in only 1 of 3, 6.3 (critics/nave-3.md): the floor too loud, the air missing; round 4 to start: the rose as the only light at night |
 | The Mirror Sea | sea | round 3 preferred blind 4 of 4, 6.7, whale 7.3 (critics/sea-3.md); round 4 to start: the whale as weather |
-| The Garden | garden | round 2 preferred blind 3 of 4, 6.7 (critics/garden-2.md); round 3 running: black night, the mandala as the only light |
+| The Garden | garden | round 3 preferred blind 2 of 4, 6.6 (critics/garden-3.md): the woken night finally beats the old one; round 4 to start: the world answers the tree |
 | The Dust | dunes | critic 5.2 (critics/dunes-1.md); round 2 begun: one travelling ring of light |
 | Inside the Eye | eye | round 2 preferred blind 6 of 8, 6.4 (critics/eye-2.md); round 3 begun: one light at the heart |
 | sparks, doors, tunnel, light effects | threads | round 2 nearly landed: light paths in the matter of each world, paths to the doors in the Deep, tunnel stretch inside the ring |
