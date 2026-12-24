@@ -9,7 +9,11 @@ export const NEAR = 2048, FAR = 9216;      // half sizes of the two height maps,
 export const TRAIL = 88;                   // side of the wake map around the rider, metres
 export const TREE_R = 336;                 // half side of the tree's shadow projection
 export const LAMP_Y = TREE_Y + 236;        // where the crown's soft light seems to come from
-export const KEY_Y = TREE_Y + 158;         // the heart of the crown: here the light stands once the tree has become the sun
+export const KEY_Y = TREE_Y + 104;         // where the woken garden's light stands: low, so that it rakes the meadow
+/** the wheel of light: height of its middle, inner ring, outer ring, petals, how far it stands behind the trunk */
+export const WHEEL = { y: TREE_Y + 200, r1: 288, r2: 545, n: 12, back: 40 };
+/** the same rings where they pass through the ground */
+const foot = (r: number) => Math.sqrt(r * r - (WHEEL.y - 14) ** 2);
 
 export class Shared {
   readonly u: Record<string, { value: any }>;
@@ -19,25 +23,40 @@ export class Shared {
       tGH: n(), tGF: n(), tGS: n(), tGT: n(), tGR: n(), tTrail: n(), tLeafSh: n(), tWoodSh: n(), uTreeM: n(new THREE.Matrix4()),
       uAmbUp: V3(), uAmbDn: V3(), uAmbSun: V3(), uLamp: V4(), uLampCol: V3(1, 0.62, 0.24),
       uBloomF: V4(0, 0, 0, 0) /* front radius, front glow, open everywhere, petals rising */, uGoldF: V4(0, 0, 0, 0) /* sap front m, glow, crown ignition, dance */, uNight: n(0), uHush: n(0), uWindD: V4(0.78, 0.62, 1, 0),
-      uKey: V4(0, 0, 0, 1) /* the tree as the sun: on, radiance, how far its light has come (m), depth of the front (m) */, uSpark: V4(0, 0, 0, 0) /* the birds as sparks: how far the rose in the sky has opened, its glow */,
+      uKey: V4(0, 0, 0, 1) /* the tree as the sun: on, radiance, how far its light has come (m), depth of the front (m) */, uSpark: V4(0, 0, 0, 0) /* the birds as sparks: how many have caught fire, their glow */,
+      uWheel: V4(0.2334, 0.9724, 0, 0) /* the wheel of light: which way it faces, how high it has risen (m above ground), its power */,
     };
   }
 }
 
 export const GARDEN = /* glsl */ `
-uniform highp sampler2D tGH,tGF,tGS,tGT,tTrail,tLeafSh,tWoodSh; uniform sampler2D tGR; uniform mat4 uTreeM; uniform vec3 uAmbUp,uAmbDn,uAmbSun,uLampCol; uniform vec4 uLamp,uBloomF,uGoldF,uWindD; uniform float uNight,uHush; uniform vec4 uKey,uSpark;
+uniform highp sampler2D tGH,tGF,tGS,tGT,tTrail,tLeafSh,tWoodSh; uniform sampler2D tGR; uniform mat4 uTreeM; uniform vec3 uAmbUp,uAmbDn,uAmbSun,uLampCol; uniform vec4 uLamp,uBloomF,uGoldF,uWindD; uniform float uNight,uHush; uniform vec4 uKey,uSpark,uWheel;
 const vec2 G_HEART=vec2(${HEART.x.toFixed(3)},${HEART.z.toFixed(3)}); const float G_TREEY=${TREE_Y.toFixed(1)}; const vec3 G_LAMP=vec3(0.0,${LAMP_Y.toFixed(1)},0.0), G_SUN=vec3(0.0,${KEY_Y.toFixed(1)},0.0);
 /* ---- the key light. by day the sun; once the garden is awake the tree itself, seen from wherever you are ---- */
 vec3 kL=vec3(0.0,1.0,0.0), kC=vec3(0.0); float kE=0.0; /* towards it, its colour here, the crest of its first front */
 /* that front is no circle: it runs along the roots first, some of it is always ahead */
 float g_arrive(vec2 p){ float r=length(p), a=atan(p.y,p.x+1e-5)/L_TAU; float n=textureLod(tNoise2,vec2(a*2.0,0.37),0.0).r, m=textureLod(tNoise2,p*0.0037+0.21,0.0).r; return r*(1.20-0.46*smoothstep(0.36,0.66,n))+(m-0.5)*min(r*0.45,70.0); }
 vec2 g_dawn(vec2 p){ if(uKey.z>3.0e4) return vec2(1.0,0.0); float d=uKey.z-g_arrive(p), w=uKey.w; return vec2(smoothstep(0.0,w,d),exp(-l_sq((d-w*0.5)/(w*0.6)))); }
-void g_keyTree(vec3 w){ vec3 d=G_SUN-w; float r=sqrt(dot(d,d)+1.0); kL=d/r; float rh=length(w.xz)+1.0, a=atan(w.z,w.x+1e-5)/L_TAU; /* limbs and masses of leaves stand before it: their shadows fall over the whole land, all away from the trunk */ float lr=log2(rh+40.0)*0.055-uTime*0.0013; float b0=textureLod(tNoise2,vec2(a*3.0,lr),1.0).r, b1=textureLod(tNoise2,vec2(a*11.0+0.37,lr*1.7),1.0).r; float fan=smoothstep(0.38,0.50,b0+0.06)*0.72+0.28; fan*=mix(0.62,1.22,smoothstep(0.40,0.57,b1)); /* limbs and hanging roots are tall: each throws one straight spoke of shadow, out to the horizon */ float sp=abs(textureLod(tNoise2,vec2(a*7.0,0.83+uTime*0.00035),2.6).r-0.5); fan*=mix(0.16,1.0,smoothstep(0.006,0.034,sp)); fan=mix(fan,0.95,smoothstep(130.0,30.0,rh)); vec2 f=g_dawn(w.xz); kE=f.y; float fall=1.0/(1.0+pow(r/1900.0,1.4)); kC=mix(vec3(1.0,0.70,0.33),vec3(1.0,0.55,0.22),smoothstep(300.0,5200.0,r))*(uKey.y*fall*fan*f.x*(1.0+1.7*f.y)); }
+void g_keyTree(vec3 w){ vec3 d=G_SUN-w; float r=sqrt(dot(d,d)+1.0); kL=d/r; float rh=length(w.xz)+1.0, a=atan(w.z,w.x+1e-5)/L_TAU; /* limbs and masses of leaves stand before it: their shadows fall over the whole land, all away from the trunk */ float lr=log2(rh+40.0)*0.055-uTime*0.0013; float b0=textureLod(tNoise2,vec2(a*3.0,lr),1.0).r, b1=textureLod(tNoise2,vec2(a*11.0+0.37,lr*1.7),1.0).r; float fan=smoothstep(0.40,0.50,b0+0.03)*0.86+0.14; fan*=mix(0.45,1.25,smoothstep(0.41,0.56,b1)); /* limbs and hanging roots are tall: each throws one straight spoke of shadow, out to the horizon */ float sp=abs(textureLod(tNoise2,vec2(a*7.0,0.83+uTime*0.00035),2.6).r-0.5); fan*=mix(0.05,1.0,smoothstep(0.006,0.034,sp)); fan=mix(fan,0.8,smoothstep(130.0,30.0,rh)); vec2 f=g_dawn(w.xz); kE=f.y; float fall=1.0/(1.0+pow(r/900.0,2.2)); kC=mix(vec3(1.0,0.63,0.225),vec3(1.0,0.50,0.150),smoothstep(300.0,3000.0,r))*(uKey.y*fall*fan*f.x*(1.0+1.7*f.y)); }
 void g_key(vec3 w){ if(uKey.x<0.5){ kL=uSunDir; kC=uSunCol; } else g_keyTree(w); }
 /* for fragments whose vertex already gathered the colour */
 void g_keyV(vec3 w, inout vec3 lamp){ if(uKey.x<0.5){ kL=uSunDir; kC=uSunCol; } else { kL=normalize(G_SUN-w); kC=lamp; lamp=vec3(0.0); } }
-/* the glow the tree leaves in the air between the eye and a distance d */
-vec3 g_aura(vec3 ro, vec3 rd, float d){ if(uKey.x<0.5) return vec3(0.0); vec3 q=vec3(0.0,G_TREEY+200.0,0.0)-ro; float b=dot(q,rd), h=sqrt(max(dot(q,q)-b*b,0.0)), H=sqrt(h*h+5600.0); float I=(atan((d-b)/H)+atan(b/H))/H; float y=ro.y+rd.y*clamp(b,0.0,d); return mix(vec3(1.0,0.46,0.13),vec3(1.0,0.66,0.32),exp(-h/170.0))*(I*exp(-max(y-80.0,0.0)/420.0)*(0.045+0.955*exp(-h/185.0))*smoothstep(h*0.6,h*1.5+60.0,uKey.z)*uKey.y*1.65); }
+/* ---- the wheel ---- */
+const float W_C=${WHEEL.y.toFixed(1)}, W_1=${WHEEL.r1.toFixed(1)}, W_2=${WHEEL.r2.toFixed(1)}, W_N=${WHEEL.n.toFixed(1)}, W_BACK=${WHEEL.back.toFixed(1)}, W_F1=${foot(WHEEL.r1).toFixed(1)}, W_F2=${foot(WHEEL.r2).toFixed(1)};
+/* a line that is light: x a white hot heart as thin as the eye allows, y what falls off around it */
+vec2 w_ray(float d, float px, float w){ float c=max(w,px*0.80); d=abs(d); return vec2(exp(-d*d/(c*c))*min(1.0,w*1.25/c),0.135/(1.0+l_sq(d/(w*3.6)))+0.026/(1.0+l_sq(d/(w*15.0)))); }
+/* twelve petals between two rings. returns the distance to their edge */
+float w_petal(float r, float a, float r1, float r2){ float x=fract(a*W_N/L_TAU+0.5)*2.0-1.0, u=pow(abs(x),1.7), m=max(1.0-u,0.003); float rho=r1+(r2-r1)*pow(m,0.55); float dr=(r2-r1)*0.55*pow(m,-0.45)*1.7*pow(max(abs(x),1e-3),0.7)*2.0*W_N/L_TAU; return (r-rho)/sqrt(1.0+l_sq(dr/max(r,1.0))); }
+/* q: metres on its plane from the middle; px: metres per pixel */
+vec3 g_wheelAt(vec2 q, float px){ float up=q.y+W_C-26.0; if(up<-60.0||up>uWheel.z+120.0) return vec3(0.0); float r=length(q), a=atan(q.x,q.y+1e-4); float sw=1.0+0.006*uGoldF.w*uBeat.x; r/=sw; if(r>W_2+300.0||r<W_1-190.0) return vec3(0.0);
+  vec2 l1=w_ray(r-W_1,px,2.1)*1.15, l2=w_ray(r-W_2,px,2.5), p=w_ray(w_petal(r,a,W_1,W_2),px,1.7)*0.80;
+  /* it climbs from its feet; what has climbed stays, brightest where it leaves the earth */ float rise=smoothstep(uWheel.z+10.0,uWheel.z-90.0,up), tip=exp(-l_sq((up-uWheel.z+40.0)/46.0))*step(uWheel.z,1400.0); float low=0.50+0.95*exp(-max(up,0.0)/230.0);
+  /* light runs through it like water through a channel */ float s=abs(a); float f1=textureLod(tNoise2,vec2(s*0.55+uTime*0.0150,0.13),1.5).r, f2=textureLod(tNoise2,vec2(s*0.90+uTime*0.0105,0.47),1.5).r, f3=textureLod(tNoise2,vec2(s*1.60+r*0.0012+uTime*0.0200,0.77),1.5).r; l1*=0.62+0.85*f1; l2*=0.55+0.95*f2; p*=0.50+1.05*f3;
+  vec2 o=(l1+l2+p)*low*(rise+tip*2.2); float edge=smoothstep(W_2+300.0,W_2+120.0,r); return (vec3(1.0,0.80,0.47)*o.x*2.6+vec3(1.0,0.43,0.095)*o.y*edge)*uWheel.w*(1.0+uGoldF.w*(0.35*uBeat.x+0.30*uSpectrum.x)); }
+/* the wheel as a ray meets it: for water and metal */
+vec3 g_wheelRay(vec3 ro, vec3 rd, float blur){ if(uWheel.z<1.0) return vec3(0.0); vec2 n=uWheel.xy; float k=dot(rd.xz,n); if(k>-1e-3) return vec3(0.0); float t=(-W_BACK-dot(ro.xz,n))/k; if(t<=0.0) return vec3(0.0); vec3 p=ro+rd*t; return g_wheelAt(vec2(p.x*n.y-p.z*n.x,p.y-W_C),max(t*blur,0.4)); }
+/* the print it leaves on the land: the same rings, the same petals. x heart, y falloff */
+vec2 g_print(vec2 p, float px){ if(uWheel.w<=0.0) return vec2(0.0); float r=length(p); if(r>W_F2+90.0||r<W_F1-70.0) return vec2(0.0); float a=atan(p.x,p.y+1e-4); vec2 o=w_ray(r-W_F1,px,1.25)+w_ray(r-W_F2,px,1.5)+w_ray(w_petal(r,a,W_F1,W_F2),px,1.0)*0.75; float n=0.45+1.1*textureLod(tNoise2,p*0.013+uTime*0.004,0.0).r; return o*n*g_dawn(p).x*smoothstep(W_F2+90.0,W_F2+40.0,r)*uWheel.w; }
 /* the roots go on under the meadow, much further than the wood: light runs out through them ahead of the day, and a little of it stays */
 float g_veins(vec2 p){ if(uKey.x<0.5||uKey.z<1.0) return 0.0; float r=length(p)+1.0, a=atan(p.y,p.x+1e-5)/L_TAU, l=log2(r); vec2 q=vec2(a*4.0+0.10*sin(l*5.0),l*0.55); float n=textureLod(tNoise2,q,3.2).r-0.5, m=textureLod(tNoise2,q*vec2(3.0,1.7)+0.37,3.0).r-0.5; float v=smoothstep(0.016,0.0,abs(n))+0.55*smoothstep(0.022,0.0,abs(m))*smoothstep(0.10,0.02,abs(n)); float d=uKey.z*1.35-g_arrive(p), w=uKey.w*1.6; float ahead=uKey.z>3.0e4?0.0:smoothstep(-0.2,0.4,d/w)*exp(-max(d,0.0)/(w*2.6)); float stay=smoothstep(0.0,w*3.0,d)*exp(-r/420.0)*(0.055+0.05*uGoldF.w*pow(0.5+0.5*sin(l*9.0-uTime*1.6),6.0)*(0.5+uBeat.x)); return v*smoothstep(26.0,60.0,r)*(ahead*1.5+stay); }
 /* behind every tall tuft lies its shadow: strokes that all point away from the tree */
@@ -85,7 +104,7 @@ const vec3 G_LEAF=vec3(0.016,0.074,0.036), G_TIP=vec3(0.075,0.140,0.034), G_TRAN
 /* grass canopy as a turbid medium (Lommel-Seeliger): what the field looks like when blades become smaller than pixels */
 vec3 g_canopy(vec3 w, vec3 n, vec3 V, vec3 vary, float vis, float gust, vec3 lamp, out vec3 alb, out float ambF){
   float mu=max(dot(n,kL)+0.05,0.0), nv=max(dot(n,V),0.03); float f=mu/(mu+nv); vec3 rd=-V; float c=max(dot(rd,kL),0.0); float ph=0.07+0.16*c*c+1.35*pow(c,12.0);
-  float dry=smoothstep(0.50,0.78,vary.x)*0.75+(vary.y-0.5)*0.5; vec3 tr=mix(G_TRANS,G_GOLD,clamp(0.34+dry*0.8+0.35*gust,0.0,1.0)); alb=mix(G_LEAF*1.25,G_TIP*1.05,clamp(0.25+dry*0.7+gust*0.25,0.0,1.0))*(0.72+0.56*vary.z);
+  float dry=smoothstep(0.50,0.78,vary.x)*0.75+(vary.y-0.5)*0.5; vec3 tr=mix(G_TRANS,G_GOLD,clamp(0.34+dry*0.8+0.35*gust,0.0,1.0)); alb=mix(G_LEAF*1.25,G_TIP*1.05,clamp(0.25+dry*0.7+gust*0.25,0.0,1.0))*(0.72+0.56*vary.z); if(uKey.x>0.5){ tr=mix(tr,vec3(0.95,0.56,0.15),0.70); alb=mix(alb,vec3(0.085,0.056,0.020),0.60); }
   vec3 sun=kC*vis*(tr*ph*0.30+alb*0.10)*f*2.0*(0.45+1.0*gust)*(0.45+1.1*vary.z*vary.y*2.0); vec3 amb=g_amb(n)*alb*(0.42+0.30*vary.y+0.25*gust); vec3 lp=lamp*(mix(alb,vec3(0.008,0.070,0.082),0.72)*0.44+mix(tr,G_GOLD,0.6)*0.040*(0.2+1.5*vary.z*vary.y*2.0))*(0.45+0.85*gust)*(0.5+vary.z); vec3 o=sun+amb+lp; ambF=l_luma(amb)/max(l_luma(o),1e-4); return o; }
 `;
 export const LIT = SUN_SHADOW_GLSL + GARDEN;

@@ -94,6 +94,7 @@ export class Input {
   requestLock() {
     if (this.locked || this.device === 'touch' || this.blocked) return; const n = now(); if (n - this.lockTried < 250) return; this.lockTried = n; const el = this.el as any; if (!el.requestPointerLock) { this.lockFail(); return; }
     try { const p = el.requestPointerLock(); p?.catch?.(() => this.lockFail()); } catch { this.lockFail(); }
+    setTimeout(() => { if (!this.locked && !this.cursorSteer && !this.blocked && this.lockTried === n) this.lockFail(); }, 700); // some hosts say neither yes nor no
   }
   releaseLock() { if (!this.locked) return; this.letting = true; try { document.exitPointerLock?.(); } catch { /* already free */ } }
   private lockChange() { const was = this.locked; this.locked = document.pointerLockElement === this.el; if (this.locked) { this.everLocked = true; this.lockFails = 0; this.cursorSteer = false; this.pitchTo = NaN; this.drag = false; } else if (was) { this.lostAt = now(); this.lmb = -1; this.keys.delete('Mouse2'); if (!this.letting) this.menu = true; } this.letting = false; }

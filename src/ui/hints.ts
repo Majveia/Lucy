@@ -39,7 +39,7 @@ export class Hints {
   /** an invitation in the lower third: her halo opens around a star. "begin" */
   prompt(text: string) {
     const old = this.ask; if (!text) { if (old) { this.ask = null; old.classList.remove('on'); old.classList.add('off'); setTimeout(() => old.remove(), 1400); } return; } if (old) { old.querySelector('span')!.textContent = text; return; }
-    const b = (this.ask = el('button', 'ask', this.parent)); b.type = 'button'; svg('-134 -134 268 268', `<g class="turn"><path d="${ticks(120)}" class="cut"/></g><path d="${circle(100)}" class="line"/><g class="crown"><path d="${crosses}"/><path d="${rays}"/></g><circle r="4.500" class="star"/><path d="${circle(100)}" class="wave"/><path d="${circle(100)}" class="wave late"/>`, '', b); el('span', '', b, text); void b.offsetWidth; b.classList.add('on');
+    const b = (this.ask = el('button', 'ask', this.parent)); b.type = 'button'; svg('-134 -134 268 268', `<g class="turn"><path d="${ticks(120)}" class="cut"/></g><path d="${circle(100)}" class="line"/><g class="crown"><path d="${crosses}"/><path d="${rays}"/></g><path d="${circle(100)}" class="wave"/><path d="${circle(100)}" class="wave late"/>`, '', b); el('span', '', b, text); void b.offsetWidth; b.classList.add('on');
     // assistive technology clicks without a pointer: hand that on as the touch everyone is waiting for
     b.addEventListener('click', e => { if (e.detail === 0 && this.ask === b) dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' })); });
   }
