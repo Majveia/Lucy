@@ -9,7 +9,8 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 - Binary assets are loaded only through `loadBytes()` (`src/core/bytes.ts`); the build turns every `.bin`/`.gz` into json because the host serves those as downloads.
 - A surface shader that writes an invalid number is written as black (`lucySafe` in `src/core/gbuffer.ts`). A black object therefore usually means a broken input, not missing light. `lucySky` lets negative numbers through on purpose: mirrors use them.
 
-- Resuming a builder reloads its whole context: better four or five builders that finish than seven that start.
+- **One round = one FRESH builder** (since 24 December, 19:50 UTC): `ROUND.md` is the common handover, the order names brief, notes, last verdict, judged frames and the state of the code. Resumed builders had grown to 600,000-800,000 tokens, and every step re-read all of it. Never resume the old ones; a fresh one that was cut off by the limit may be resumed while its context is small.
+- About five to seven builders at once: the four cores of this container are the other limit.
 - The user's plan also has a weekly limit (hit on 23 December, 01:24 UTC).
 
 ## Parts
@@ -23,8 +24,8 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 | score and sound | audio | landed; to raise: mixer and limiter, codec delay in the bank, nobody has heard it yet |
 | controls, camera, interface | flow-ui | round 2 preferred blind 8 of 8, 7.1 (critics/ui-2.md); round 3 ordered, barely begun: one astrolabe that is menu mark, menu and focus scale. Open from the rider's critic: at full speed the rider should be at least 110 px high in a 540 px frame |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | round 2: 6.7 (critics/nave-2.md); round 3 committed with its new bake (7a539d4), landing: the whole rose window lies on the floor, dancers light up on its petals |
-| The Mirror Sea | sea | round 2 preferred blind 4 of 4, 6.8, awakened 7.7 (critics/sea-2.md); round 3 landing |
+| The Nave | nave | round 3 preferred blind in only 1 of 3, 6.3 (critics/nave-3.md): the floor too loud, the air missing; round 4 to start: the rose as the only light at night |
+| The Mirror Sea | sea | round 3 preferred blind 4 of 4, 6.7, whale 7.3 (critics/sea-3.md); round 4 to start: the whale as weather |
 | The Garden | garden | round 2 preferred blind 3 of 4, 6.7 (critics/garden-2.md); round 3 running: black night, the mandala as the only light |
 | The Dust | dunes | critic 5.2 (critics/dunes-1.md); round 2 begun: one travelling ring of light |
 | Inside the Eye | eye | round 2 preferred blind 6 of 8, 6.4 (critics/eye-2.md); round 3 begun: one light at the heart |
