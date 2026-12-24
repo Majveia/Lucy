@@ -25,11 +25,11 @@ const polar = (R: number, a: number, x = 0, z = 0) => [Math.sin(a) * R + Math.co
 
 /** Astrolabe and rose window: 0 calendar ring, 1 interlaced rose, 2 crown of processional crosses, 3 eccentric zodiac with its rule. */
 export function haloGeometry(level: number) {
-  const W = new Wires(), T = Math.PI * 2, N = level >= 2 ? 120 : 84, k5 = level >= 2 ? 5 : 4, k4 = level >= 2 ? 4 : 3;
+  const W = new Wires(), T = Math.PI * 2, N = level >= 2 ? 108 : 84, k5 = 4, k4 = 3;
   W.sweep(circle(0.300, N), true, band(0.0030, 0.0024, 0.0009), 0, 0.0030); W.rank = 2; W.sweep(circle(0.2885, N), true, round(0.0009, k4), 0, 0.0009);
   for (let i = 0; i < 120; i++) { const a = (i / 120) * T, big = i % 10 === 0, mid = i % 5 === 0; if (level < 2 && !mid) continue; W.sweep([polar(big ? 0.2800 : mid ? 0.2865 : 0.2900, a), polar(0.2965, a)], false, round(big ? 0.0014 : 0.0007, 4), 0, big ? 0.0014 : 0.0007); }
   W.rank = 1; W.sweep(circle(0.2710, N), true, round(0.0011, k5), 1, 0.0011); W.sweep(circle(0.2060, N), true, round(0.0012, k5), 1, 0.0012);
-  const M = 24; for (let i = 0; i < M; i++) { const a = (i / M) * T, c = polar(0.2385, a); W.sweep(circle(0.0318, level >= 2 ? 26 : 16, c[0], c[1], q => 0.0017 * Math.cos(q - a + Math.PI / 2)), true, round(0.00095, k4), 1, 0.00095); if (i % 2 === 0) W.sweep([polar(0.2215, a, 0), polar(0.2385, a, 0.0075), polar(0.2555, a, 0), polar(0.2385, a, -0.0075)], true, round(0.0008, 4), 1, 0.0008); }
+  const M = 24; for (let i = 0; i < M; i++) { const a = (i / M) * T, c = polar(0.2385, a); W.sweep(circle(0.0318, level >= 2 ? 22 : 16, c[0], c[1], q => 0.0017 * Math.cos(q - a + Math.PI / 2)), true, round(0.00095, k4), 1, 0.00095); if (i % 2 === 0) W.sweep([polar(0.2215, a, 0), polar(0.2385, a, 0.0075), polar(0.2555, a, 0), polar(0.2385, a, -0.0075)], true, round(0.0008, 4), 1, 0.0008); }
   /* the glory: sixteen fine rays carry it from afar; from near, every second one turns out to be a processional cross */
   for (let i = 0; i < 16; i++) { const a = (i / 16) * T, long = i % 2 === 0; W.rank = 0; W.sweep([polar(0.3030, a), polar(long ? 0.3480 : 0.3240, a), polar(long ? 0.3930 : 0.3450, a)], false, round(long ? 0.0015 : 0.0011, 5), 2, long ? 0.0015 : 0.0011, t => 1 - 0.9 * t); if (!long) continue;
     W.rank = 1; const bar = band(0.0016, 0.0014, 0.0006), L = (p: number[], q: number[]) => W.sweep([p, q], false, bar, 2, 0.0016); L(polar(0.3440, a, -0.0205), polar(0.3440, a, 0.0205)); W.sweep(circle(0.0118, level >= 2 ? 22 : 12, ...(polar(0.3440, a).slice(0, 2) as [number, number])), true, round(0.0010, k4), 2, 0.0010); // the ring that binds the arms

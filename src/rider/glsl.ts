@@ -14,6 +14,8 @@ export function riderUniforms() {
     /** x speed01, y surge, z |carve|, w flash after a pulse */
     uRide: { value: new THREE.Vector4() },
     /** world to board, and where the two soles stand on it: x, z, heading, height */
+    /** 1 while the player steers: then the mantle turns to gauze where it crosses the point he flies to */
+    uClear: { value: 0 },
     uBlade: { value: new THREE.Matrix4() }, uSole: { value: [new THREE.Vector4(0, -0.3, 2, 0), new THREE.Vector4(0, 0.3, 1.5, 0)] },
   };
 }

@@ -59,7 +59,7 @@ vec3 r_cosmos(vec3 rd, vec3 off, float px){
   return c; }
 `;
 const FRAG = /* glsl */ `${RIDER_GLSL}\n${BUMP_GLSL}\n${CUT_GLSL}\n${COSMOS}
-varying vec2 vCuv; varying float vCord; varying vec3 vPrevW; varying vec2 vFold; uniform vec3 uAnchor; vec3 gAlb,gEmi,gShe; float gRou,gMet,gH,gSpec,gWin,gAO;
+varying vec2 vCuv; varying float vCord; varying vec3 vPrevW; varying vec2 vFold; uniform vec3 uAnchor; uniform float uClear; vec3 gAlb,gEmi,gShe; float gRou,gMet,gH,gSpec,gWin,gAO;
 void capeMat(bool outside, float nv){
   float u=vCuv.x, v=vCuv.y, L=uCut.x, W=r_cut(v); vec2 m=vec2((u-0.5)*W,v*L); float w=max(length(dFdx(m)),length(dFdy(m)))+1e-6, wu=max(fwidth(u),1e-6); float es=(0.5-abs(u-0.5))*W, eb=(1.0-v)*L, F=uCut.y; float glow=r_seam(0.35+m.y*0.5), far=r_far(w);
   vec4 n=l_n3(vec3(m*2.3,0.37)), n2=l_n3(vec3(m*17.0,0.71)); float fo=outside?vFold.x:-vFold.x; /* 1 on the crest of a fold as seen from this side, -1 in its valley */
@@ -85,7 +85,7 @@ export function capeMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<st
     fragmentPars: FRAG,
     albedo: /* glsl */ `vec3 cV=normalize(uCam-vWPos); { float nv=abs(dot(normalize(vWNrm),cV)), px=length(fwidth(cV)); capeMat(gl_FrontFacing,nv); if(gWin>0.003) gEmi+=r_cosmos(-cV,uCam-uAnchor,px)*uCosmos*gWin*(1.0+1.4*uRide.w+0.25*uBeat.x); } gAlb*=1.0-0.8*gWin; gShe*=1.0-0.6*gWin; gSpec*=1.0-0.6*gWin; diffuseColor.rgb=gAlb;`,
     roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;', normal: 'normal=r_bump(normal,vViewPosition,gH*(1.0-gWin),faceDirection);', emissive: 'totalEmissiveRadiance=gEmi*r_glow();', indirect: 'irradiance*=gAO; radiance*=mix(gAO,1.0,0.35);',
-    output: /* glsl */ `{ float zz; vec2 was=r_was(vPrevW,zz); vec3 nV=normalize(normal); float g=pow(1.0-saturate(dot(nV,normalize(vViewPosition))),2.5); outgoingLight+=r_around(nV,was,2.2)*mix(vec3(0.020+0.20*g),R_GOLD*0.75,gMet)*gAO*(1.0-gWin); vec3 wr; vec4 rim=r_rim(vPrevW,nV,0.35,wr); vec3 gl=r_glint(nV,was,mix(26.0,30.0,gMet)); outgoingLight+=(wr*0.055*(1.0-gMet)+gl*mix(vec3(0.050,0.049,0.054),R_GOLD*1.15,gMet))*gAO*(1.0-0.7*gWin); /* no line around the gaps of the torn hem */ outgoingLight+=rim.rgb*rim.w*mix(vec3(0.42,0.41,0.44),R_GOLD*0.85,gMet)*(1.0-0.85*gWin)*smoothstep(-0.12,-0.30,uCut.y>0.02?1.0-(1.0-vCuv.y)*uCut.x/uCut.y:-1.0); }`,
+    output: /* glsl */ `{ /* it never hides the way: in the rare moment when it swings across, the cloth is gauze there */ vec2 e=(gl_FragCoord.xy/uRes-uAhead2)*vec2(uRes.x/uRes.y,1.0); if(uClear*0.58*(1.0-smoothstep(0.040,0.115,length(e)))*smoothstep(0.28,0.42,vCuv.y)>l_blue(gl_FragCoord.xy+vec2(17.0,5.0),uFrame).z) discard; } { float zz; vec2 was=r_was(vPrevW,zz); vec3 nV=normalize(normal); float g=pow(1.0-saturate(dot(nV,normalize(vViewPosition))),2.5); outgoingLight+=r_around(nV,was,2.2)*mix(vec3(0.020+0.20*g),R_GOLD*0.75,gMet)*gAO*(1.0-gWin); vec3 wr; vec4 rim=r_rim(vPrevW,nV,0.35,wr); vec3 gl=r_glint(nV,was,mix(26.0,30.0,gMet)); outgoingLight+=(wr*0.055*(1.0-gMet)+gl*mix(vec3(0.050,0.049,0.054),R_GOLD*1.15,gMet))*gAO*(1.0-0.7*gWin); /* no line around the gaps of the torn hem */ outgoingLight+=rim.rgb*rim.w*mix(vec3(0.42,0.41,0.44),R_GOLD*0.85,gMet)*(1.0-0.85*gWin)*smoothstep(-0.12,-0.30,uCut.y>0.02?1.0-(1.0-vCuv.y)*uCut.x/uCut.y:-1.0); }`,
   });
   finish(mat, { key: 'mantle',
     lights: /* glsl */ `material.specularColorBlended*=mix(gSpec,1.0,gMet); material.specularF90=mix(0.42*min(gSpec,1.0),1.0,gMet); /* satin glows at its edges, it is no window pane */
