@@ -22,7 +22,7 @@ export class Touch {
   /** on an arc around the lower corner, clear of notch and home bar, where a resting thumb already is */
   layout() {
     const c = getComputedStyle(this.probe); this.side = { r: parseFloat(c.paddingRight) || 0, l: parseFloat(c.paddingLeft) || 0, b: parseFloat(c.paddingBottom) || 0 }; const W = innerWidth, H = innerHeight, left = this.ctx.input.lefty, tall = H > W; const mx = tall ? 20 : Math.max(59, (left ? this.side.l : this.side.r) + 14), my = Math.max(tall ? 30 : 24, this.side.b + 10);
-    const P: Record<string, [number, number]> = tall ? { rise: [mx + 40, my + 40], sing: [mx + 28, my + 40 + 78] } : { rise: [mx + 46, my + 28], sing: [mx + 28, my + 28 + 74] };
+    const P: Record<string, [number, number]> = tall ? { rise: [mx + 40, my + 38], sing: [mx + 28, my + 38 + 65] } : { rise: [mx + 49, my + 28], sing: [mx + 28, my + 28 + 61] };
     for (const b of this.btn) { const [dx, dy] = P[b.z.id]; b.z.x = left ? dx : W - dx; b.z.y = H - dy; b.e.style.transform = `translate3d(${b.z.x - 40}px,${b.z.y - 40}px,0)`; b.e.classList.toggle('mirror', left); }
   }
   /** buttons announce themselves for a few seconds */

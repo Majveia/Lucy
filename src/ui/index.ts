@@ -56,7 +56,7 @@ export async function createUI(ctx: Ctx): Promise<LucyUI> {
 
   /** warm white by night, near black at noon; a line that is already being read changes its ink only when it has to */
   const zone = { head: [0.1, 0.16, 0.9, 0.44], foot: [0.2, 0.7, 0.8, 0.96] } as const, noon = { head: false, foot: false }, since = { head: 9, foot: 9 };
-  const ink = (dt: number, free: boolean) => { for (const z of ['head', 'foot'] as const) { since[z] += dt; const r = light.noon(...(zone[z] as unknown as [number, number, number, number])), n = noon[z] ? r > 0.55 : r > (free ? 1.15 : 1.8); if (n !== noon[z] && (free || since[z] > 1.2)) { noon[z] = n; since[z] = 0; root.classList.toggle(z + '-noon', n); } } };
+  const ink = (dt: number, free: boolean) => { for (const z of ['head', 'foot'] as const) { since[z] += dt; const r = light.noon(...(zone[z] as unknown as [number, number, number, number])), n = noon[z] ? r > 0.72 : r > (free ? 1 : 1.25); if (n !== noon[z] && (free || since[z] > 1.2)) { noon[z] = n; since[z] = 0; root.classList.toggle(z + '-noon', n); } } };
 
   const api: LucyUI = {
     caption(id) { captions.show(id); }, clearCaption() { captions.clear(); }, hint(text, seconds) { hints.show(text, seconds); }, prompt(text) { hints.prompt(text); },

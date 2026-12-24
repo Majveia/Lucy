@@ -13,6 +13,8 @@ export function riderUniforms() {
     uCosmos: { value: 1 },
     /** x speed01, y surge, z |carve|, w flash after a pulse */
     uRide: { value: new THREE.Vector4() },
+    /** world to board, and where the two soles stand on it: x, z, heading, height */
+    uBlade: { value: new THREE.Matrix4() }, uSole: { value: [new THREE.Vector4(0, -0.3, 2, 0), new THREE.Vector4(0, 0.3, 1.5, 0)] },
   };
 }
 export type RiderUniforms = ReturnType<typeof riderUniforms>;

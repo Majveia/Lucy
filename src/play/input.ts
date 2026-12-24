@@ -59,6 +59,7 @@ export class Input {
   private post: (() => void)[] = [];
 
   constructor(private el: HTMLElement) {
+    try { if (matchMedia('(hover: none) and (pointer: coarse)').matches) this.device = 'touch'; } catch { /* a mouse, then */ }
     addEventListener('keydown', e => { this.keydown(e); if (this.guard?.(e)) e.stopImmediatePropagation(); }, true); addEventListener('pointerdown', e => { if (this.guard?.(e)) e.stopImmediatePropagation(); }, true); addEventListener('keyup', e => { this.keys.delete(e.code); if (e.code.startsWith('Meta')) this.keys.clear(); });
     addEventListener('blur', () => this.letGo()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.letGo(); });
     el.addEventListener('pointerdown', e => this.down(e)); addEventListener('pointermove', e => this.moveEv(e)); addEventListener('pointerup', e => this.up(e, false)); addEventListener('pointercancel', e => this.up(e, true));
@@ -127,7 +128,7 @@ export class Input {
   private touch(e: PointerEvent) {
     this.device = 'touch'; const x = e.clientX, y = e.clientY, t = when(e); const f: Finger = { id: e.pointerId, x, y, sx: x, sy: y, t, role: 'look', far: 0, path: [t, x, y], zone: null, tx: 0, ty: 0 }; this.glide.set(0, 0);
     if (this.blocked) return; const old = this.fingers.get(f.id); if (old) this.drop(old); const others = [...this.fingers.values()].filter(q => q.role !== 'spent'); this.fingers.set(f.id, f);
-    f.zone = this.zones.find(z => Math.hypot(z.x - x, z.y - y) < z.r) ?? null; if (f.zone) { f.zone.on = true; this.onTouch?.(f.zone.id, f.zone.x, f.zone.y); if (f.zone.id === 'sing') this.pulse = true; else this.jump = true; return; }
+    f.zone = this.zones.reduce<Zone | null>((b, z) => { const d = Math.hypot(z.x - x, z.y - y); return d < z.r && (!b || d < Math.hypot(b.x - x, b.y - y)) ? z : b; }, null); if (f.zone) { f.zone.on = true; this.onTouch?.(f.zone.id, f.zone.x, f.zone.y); if (f.zone.id === 'sing') this.pulse = true; else this.jump = true; return; }
     // two fingers of one hand landing together are a gesture, not two thumbs
     const q = others.find(o => o.zone === null && t - o.t < 170 && o.far < 14 && Math.hypot(o.x - x, o.y - y) < Math.min(330, Math.max(innerWidth, innerHeight) * 0.42)); if (q && others.length === 1) { this.endStick(q); q.role = f.role = 'pair'; this.pair = { d: Math.hypot(q.x - x, q.y - y), t, mode: 'wait' }; return; }
     const wide = innerWidth > innerHeight; const mine = wide ? x < innerWidth * 0.5 !== this.lefty : y > innerHeight * 0.38; if (mine && !others.some(o => o.role === 'stick')) this.startStick(f);

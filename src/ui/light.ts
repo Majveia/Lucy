@@ -13,8 +13,8 @@ export class Light {
     const { L, w, h } = this; if (!L) return [0.02, 0.05]; const v: number[] = []; for (let y = 0; y < h; y++) { const fy = 1 - (y + 0.5) / h; if (fy < y0 - 0.5 / h || fy > y1 + 0.5 / h) continue; for (let x = 0; x < w; x++) { const fx = (x + 0.5) / w; if (fx >= x0 && fx <= x1) v.push(L[y * w + x]); } }
     if (!v.length) return [0.02, 0.05]; v.sort((a, b) => a - b); return [v[Math.floor((v.length - 1) * 0.15)], v[Math.ceil((v.length - 1) * 0.85)]];
   }
-  /** > 1 when dark ink is easier to read there than light ink (ratio of the worst contrasts) */
-  noon(x0: number, y0: number, x1: number, y1: number) { const [lo, hi] = this.range(x0, y0, x1, y1); return ((lo + 0.05) / 0.054) / (0.95 / (hi + 0.05)); }
+  /** how much of a noon it is there: 1 when even the darker parts are bright. Light ink with its shade holds on everything below that */
+  noon(x0: number, y0: number, x1: number, y1: number) { return this.range(x0, y0, x1, y1)[0] / 0.42; }
   update(dt: number, wanted: boolean) {
     this.t -= dt; if (this.busy || this.t > (wanted ? 0 : -0.7)) return; const p = this.ctx.pipeline as any, B: THREE.WebGLRenderTarget[] = p.bloom; const rt = B?.[Math.min(B.length - 2, 8)]; if (!rt || !this.ctx.realm) return; this.t = 0.34; this.busy = true;
     const w = rt.width, h = rt.height, n = w * h * 4; if (!this.buf || this.buf.length !== n) this.buf = new Uint16Array(n); const buf = this.buf, S = this.ctx.realm.look, ex = S.exposure;

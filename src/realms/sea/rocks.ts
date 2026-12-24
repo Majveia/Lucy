@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
 import { gbufferMaterial } from '../../core/scene-kit';
 import { FX, FZ, RX, RZ, at } from './layout';
-import { LEV_LIGHT, loadSculpt } from './leviathan';
+import { LEV_LIGHT } from './leviathan';
+import { loadSculpt } from './sculpt';
 import type { Sky } from './sky';
 
 /** Three masses of real rock (tools/sea/forge.cpp): 0 a slab with a sea arch, 55 m; 1 a slender split tower, 136 m; 2 a jagged blade, 280 m. Never two of a kind in one picture. */

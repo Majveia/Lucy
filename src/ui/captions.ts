@@ -13,7 +13,7 @@ export class Captions {
   get active() { return !!this.live; }
   /** sentences become rows, long ones break where she would breathe; two rows share a page (three on a narrow screen) */
   private pages(L: Line, em: number): Row[][] {
-    const W = innerWidth, tall = innerHeight > W, max = Math.min(W * 0.84, em * 27), cap = tall ? 3 : 2; this.g.font = `700 ${em}px "Lucy Voice",Georgia,serif`; const wide = (t: string) => this.g.measureText(t).width;
+    const W = innerWidth, tall = innerHeight > W, max = Math.min(W * 0.84, em * 27, !tall && this.ctx.input.device === 'touch' ? W - 312 : 1e9) /* between the two thumbs */, cap = tall ? 3 : 2; this.g.font = `700 ${em}px "Lucy Voice",Georgia,serif`; const wide = (t: string) => this.g.measureText(t).width;
     const say: { w: string[]; at: number }[] = []; let cur: string[] = [], at = 0; L.words.forEach((w, i) => { if (!cur.length) at = w.s; cur.push(w.w); const next = L.words[i + 1]?.w ?? ''; if (!next || /[.?!]["”’]?$/.test(w.w) || (/…$/.test(w.w) && /^["“‘]?\p{Lu}/u.test(next) && next !== 'I')) { say.push({ w: cur, at }); cur = []; } });
     const out: Row[][] = []; let page: Row[] = [];
     for (const s of say) {

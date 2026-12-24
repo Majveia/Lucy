@@ -45,7 +45,7 @@ export abstract class Film {
 
 /** What a film may touch: the engine behind the story, the camera, the look of the realm on stage. */
 export class Stage {
-  private base = new WeakMap<Realm, { exposure: number; letterbox: number; bloom: number }>(); readonly cam: CineState = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 45, roll: 0, dof: 0, focus: 10 }; private give = 0; private active = false; /** what goes on for a while after a film has let go; called every frame until it returns false */ tails: ((dt: number) => boolean)[] = [];
+  private base = new WeakMap<Realm, { exposure: number; letterbox: number; bloom: number; saturation: number }>(); readonly cam: CineState = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 45, roll: 0, dof: 0, focus: 10 }; private give = 0; private active = false; /** what goes on for a while after a film has let go; called every frame until it returns false */ tails: ((dt: number) => boolean)[] = [];
   constructor(public ctx: Ctx, public say: (id: string) => void) {}
   get engine(): any { return (window as any).__LUCY__?.engine ?? null; }
   has(id: RealmId) { return !!this.engine?.has(id); }
@@ -62,7 +62,7 @@ export class Stage {
   burst(k: number, opening: boolean, color?: [number, number, number]) { const e = this.engine, T = this.ctx.pipeline?.transition; if (!e || !T || typeof e.transV !== 'number') return false; if (color) T.uTransCol.value.setRGB(...color); e.transV = clamp(k); e.transGoal = opening || k <= 0 ? 0 : 1; e.transRate = 1e-6; if (k <= 0) { e.transV = 0; e.transRate = 1; } return true; }
   free() { if (this.active) { this.active = false; this.ctx.rig.override = null; } }
   cut() { this.ctx.rig.cut = true; }
-  look(o: { exposure?: number; letterbox?: number; black?: number; tint?: [number, number, number]; bloom?: number }) { const r = this.ctx.realm; if (!r) return; let b = this.base.get(r); if (!b) this.base.set(r, (b = { exposure: r.look.exposure, letterbox: r.look.letterbox, bloom: r.look.bloom })); r.look.exposure = b.exposure * (o.exposure ?? 1); r.look.letterbox = o.letterbox ?? b.letterbox; r.look.bloom = b.bloom * (o.bloom ?? 1); for (let i = 0; i < 3; i++) r.look.fade[i] = o.tint?.[i] ?? 0; r.look.fade[3] = o.black ?? 0; }
+  look(o: { exposure?: number; letterbox?: number; black?: number; tint?: [number, number, number]; bloom?: number; saturation?: number }) { const r = this.ctx.realm; if (!r) return; let b = this.base.get(r); if (!b) this.base.set(r, (b = { exposure: r.look.exposure, letterbox: r.look.letterbox, bloom: r.look.bloom, saturation: r.look.saturation })); r.look.saturation = b.saturation * (o.saturation ?? 1); r.look.exposure = b.exposure * (o.exposure ?? 1); r.look.letterbox = o.letterbox ?? b.letterbox; r.look.bloom = b.bloom * (o.bloom ?? 1); for (let i = 0; i < 3; i++) r.look.fade[i] = o.tint?.[i] ?? 0; r.look.fade[3] = o.black ?? 0; }
   /** the rider waits outside the picture */
   bench(on: boolean) { const { player, rider, input } = this.ctx; player.frozen = on; rider.setVisible(!on); input.enabled = !on; if (on) { player.pos.set(0, -4000, 0); player.prevPos.copy(player.pos); player.body.copy(player.pos); player.vel.set(0, 0, 0); player.accel.set(0, 0, 0); } }
 }

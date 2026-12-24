@@ -108,7 +108,7 @@ export class Player {
     // --- under water and out again: pressing slips below, and what goes down comes up
     if (water !== undefined) {
       if (!this.submerged && gr?.kind === 'water' && h < 0.9 && (press > 0.5 || (vel.y < -17 && rig.pitch < -0.35))) { this.submerged = true; this.mode = 'dive'; vel.y = Math.min(vel.y * 0.8, -7 - this.speed * 0.12); ctx.audio.play('plunge', { pos }); ctx.events.emit('land', { speed: 14, kind: 'water' }); }
-      else if (this.submerged && pos.y > water + 0.2 && vel.y > 0) { this.submerged = false; this.mode = 'air'; this.airTime = 0; this.aid = 1; vel.y = Math.max(vel.y, 4) * 1.16 + 2.2; ctx.audio.play('ripple', { pos }); this.addFlow(0.12); rig.kick(0.2); }
+      else if (this.submerged && pos.y > water + 0.2 && vel.y > 0) { this.submerged = false; this.mode = 'air'; this.airTime = 0; this.aid = 1; vel.y = Math.max(vel.y, 4) * 0.9 + 1.4; ctx.audio.play('ripple', { pos }); this.addFlow(0.12); rig.kick(0.2); }
     }
     const wet = this.submerged, c = gr && !wet ? (1 - smooth(0.12, 1.1, h)) * heavy : 0; this.contact = c; if (c > 0) N.copy(UP).lerp(gr!.n, c).normalize(); else N.copy(UP);
     // --- speed and direction, in the plane of the surface
@@ -125,7 +125,7 @@ export class Player {
     // --- how much the gaze's pitch commands: all of it in the open, near a surface only when it is meant
     const climb = heavy * T * smooth(0.15, 0.42, rig.pitch), stoop = heavy * (1 - c) * T * smooth(0.32, 0.8, -rig.pitch), kp = wet ? 1 : Math.max(free, climb, stoop); let S = Math.hypot(s, kp * vn), f = Math.atan2(vn, Math.max(s, 1e-6));
     const top = lerp(P.cruise, P.surge, this.surge) * (wet ? 0.66 : 1) * (1 + 0.08 * this.flow), go = Math.max(T, (free || wet ? 1 : 0) * Math.abs(rise) * 0.6);
-    if (kp > 0) { let want = go > T + 0.05 ? Math.sign(rise) * 1.35 : clamp(rig.pitch + rise * (wet ? 0.75 : 0.6 * free), -1.45, 1.45); if (lid < 1e8) want = Math.min(want, Math.asin(clamp(lid / Math.max(S, 1), -0.5, 1))); if (S < 0.6 && go > 0.02) f = want; else f += clamp((want - f) * damp(dt, 0.12), -2.3 * dt, 2.3 * dt) * kp * (go > T ? 1 : q); }
+    if (kp > 0) { let want = go > T + 0.05 ? Math.sign(rise) * 1.35 : clamp(rig.pitch + rise * (wet ? 0.75 : 0.6 * free) + (wet ? 0.62 * (1 - press) * smooth(-0.5, -0.15, rig.pitch) : 0), -1.45, 1.45); if (lid < 1e8) want = Math.min(want, Math.asin(clamp(lid / Math.max(S, 1), -0.5, 1))); if (S < 0.6 && go > 0.02) f = want; else f += clamp((want - f) * damp(dt, 0.12), -2.3 * dt, 2.3 * dt) * kp * (go > T ? 1 : q); }
     // --- the engine: strong at first, gentle towards its goal; above it speed fades slowly, because it was earned
     const S0 = S; if (go > 0.02 && !back) { const goal = Math.max(top * go, 0.5), tau = lerp(0.62, 1.12, this.surge) * lerp(1.35, 1, Math.max(c, free)); if (S < goal) S = goal * Math.tanh(Math.atanh(Math.min(S / goal, 0.9999)) + dt / tau); else S = goal + (S - goal) * Math.exp(-dt / lerp(4.4, 5.2, c)); }
     else if (!back) { S *= Math.exp(-dt / (wet ? 1.8 : free > 0.5 ? 6.5 : lerp(7, 5.5, c))); if (c > 0.5 && S < 1.3 && Math.abs(this.hand) < 0.05 && N.y > 0.86) S *= Math.exp(-dt / 0.16); }
@@ -135,7 +135,7 @@ export class Player {
     // --- slopes push down more than they hold back; whoever presses on the way down is paid for it
     if (c > 0) { const rest = T < 0.02 && B < 0.02 && s < 1.5 && gr!.n.y > 0.86 && Math.abs(this.hand) < 0.05; if (!rest) { t0.set(0, -g, 0).addScaledVector(N, g * N.y); const along = t0.dot(dir), k = along > 0 ? lerp(1, 1.22, T) + 2 * press : lerp(1, 0.45, T) + 0.45 * press; vel.addScaledVector(dir, along * k * c * dt); vel.addScaledVector(t0.addScaledVector(dir, -along), lerp(0.9, 0.16, will) * c * dt); } }
     // --- up and down: gravity, suspension, wings
-    const hang = 1 - 0.3 * Math.exp(-(vn * vn) / 9) * (1 - c), tall = 1 + (1 - c) * (1.05 * smooth(1.3, 2.5, s01) + 0.7 * smooth(3, 15, h < 1e5 ? h : 0)), fall = lerp(0.95, 0.57, T) * hang * tall * lerp(this.aid, 1, c) + 1.75 * press + 0.45 * stoop; let G = g * (wet ? -0.34 * (1 - press) : fall * (1 - 0.9 * Math.max(climb, up))); if (free > 0.99 && !wet) G = 0;
+    const hang = 1 - 0.3 * Math.exp(-(vn * vn) / 9) * (1 - c), tall = 1 + (1 - c) * (0.95 * smooth(1.3, 2.5, s01) + 0.7 * smooth(3, 15, h < 1e5 ? h : 0) + 1.1 * smooth(8, 20, vn) * smooth(1.6, 0.5, s01)), fall = lerp(0.95, 0.57, T) * hang * tall * lerp(this.aid, 1, c) + 1.75 * press + 0.45 * stoop; let G = g * (wet ? -0.34 * (1 - press) : fall * (1 - 0.9 * Math.max(climb, up))); if (free > 0.99 && !wet) G = 0;
     let an = -G * N.y; if (up > 0 && !wet && heavy > 0) an += heavy * up * clamp((Math.min(0.3 * P.cruise + 2.5, lid) - vn) / 0.3, 0, 26); if (climb > 0 && c > 0) an += climb * 14 * c; const loose = an;
     if (c > 0) { const d = h * gr!.n.y, w = d < 0 ? 25 * (1 + 1.4 * clamp(-d / 0.35, 0, 1)) : 15, z = d < 0 ? 0.82 : 0.95; let as = -w * w * d - 2 * z * w * vn; if (d > 0.05 && as > 22) as = 22; an = Math.max(as, an); }
     vn += an * dt; if (heavy > 0 && c < 0.01 && vn < -54) vn = -54; this.load += ((c > 0 ? (an - loose) / Math.max(g, 1) : 0) - this.load) * damp(dt, 0.1); vel.addScaledVector(N, vn);

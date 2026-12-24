@@ -15,18 +15,18 @@ export const DECK = 0.012; const ANKLE = 0.0925;
  * Arms: h = hand from the shoulder, e = elbow pole, n = back of the hand; (out, up, front) in the chest's frame, arm length = 1. */
 type A3 = [number, number, number];
 interface Arm { h: A3; e: A3; n: A3; /** finger curl, spread, wrist flex */ c: A3 }
-interface Key { p: A3; P: A3; C: A3; H?: A3; L: Arm; R: Arm; cl?: [number, number]; b?: [number, number, number, number]; fl?: A3; fr?: A3 }
-const NP = 54, I = { p: 0, P: 3, C: 6, H: 9, L: 12, R: 24, fl: 36, fr: 42, cl: 48, b: 50 };
-function key(k: Key) { const o = new Float64Array(NP); o.set(k.p, I.p); o.set(k.P, I.P); o.set(k.C, I.C); o.set(k.H ?? [0, 0, 0], I.H); for (const [a, i] of [[k.L, I.L], [k.R, I.R]] as [Arm, number][]) { o.set(a.h, i); o.set(a.e, i + 3); o.set(a.n, i + 6); o.set(a.c, i + 9); } o.set([-0.012, 0, -0.345, 122, 0, 0], I.fl); o.set([0.018, 0, 0.315, 84, 0, 0], I.fr); if (k.fl) o.set(k.fl, I.fl); if (k.fr) o.set(k.fr, I.fr); o.set(k.cl ?? [0, 0], I.cl); o.set(k.b ?? [0, 0, 0, 0], I.b); return o; }
+interface Key { p: A3; P: A3; C: A3; H?: A3; L: Arm; R: Arm; cl?: [number, number]; b?: [number, number, number, number]; /** feet: x, height, z, heading, heel lifted, toes bent */ fl?: number[]; fr?: number[]; /** 1 = the rear hand rests on the sash */ sash?: number }
+const NP = 55, I = { p: 0, P: 3, C: 6, H: 9, L: 12, R: 24, fl: 36, fr: 42, cl: 48, b: 50, sash: 54 };
+function key(k: Key) { const o = new Float64Array(NP); o.set(k.p, I.p); o.set(k.P, I.P); o.set(k.C, I.C); o.set(k.H ?? [0, 0, 0], I.H); for (const [a, i] of [[k.L, I.L], [k.R, I.R]] as [Arm, number][]) { o.set(a.h, i); o.set(a.e, i + 3); o.set(a.n, i + 6); o.set(a.c, i + 9); } o.set([-0.012, 0, -0.345, 122, 0, 0], I.fl); o.set([0.018, 0, 0.315, 84, 0, 0], I.fr); if (k.fl) o.set(k.fl, I.fl); if (k.fr) o.set(k.fr, I.fr); o.set(k.cl ?? [0, 0], I.cl); o.set(k.b ?? [0, 0, 0, 0], I.b); o[I.sash] = k.sash ?? 0; return o; }
 
-/** standing on the hovering blade: weight on the back leg, open hands, a saint in a doorway */
-const IDLE = key({ b: [10, 0, 0, 0], p: [-0.020, 0.930, 0.040], P: [106, -1, 1], C: [130, -3, 0], L: { h: [0.46, -0.82, 0.06], e: [0.4, 0.0, -1], n: [0.72, 0.12, -0.55], c: [0.26, 0.15, 0.1] }, R: { h: [0.36, -0.84, 0.26], e: [0.4, 0.0, -1], n: [0.80, 0.12, -0.40], c: [0.30, 0.12, 0.1] } });
-/** cruising: knees soft, chest open to the line, arms loose and wide */
-const RIDE = key({ b: [10, 0, 0, 0], p: [-0.040, 0.868, 0.030], P: [114, 6, 5], C: [141, 13, 7], L: { h: [0.76, -0.54, 0.20], e: [0.1, -0.25, -1.0], n: [0.12, 0.95, -0.12], c: [0.16, 0.35, -0.15] }, R: { h: [0.64, 0.02, 0.42], e: [0.3, -0.45, -0.9], n: [0.08, 0.95, -0.10], c: [0.20, 0.4, -0.22] } });
+/** standing: contrapposto. The rear leg carries him, the hip above it stands high, the shoulders answer the other way, the free foot touches with its ball; one hand hangs, the other rests on the sash */
+const IDLE = key({ b: [10, 0, 0, 0], p: [-0.012, 0.985, 0.155], P: [104, 10, -4], C: [126, -8, 1], L: { h: [0.24, -0.94, 0.10], e: [0.45, 0.0, -1], n: [0.92, 0.10, -0.15], c: [0.30, 0.10, 0.12] }, R: { h: [0.40, -0.70, 0.20], e: [1, 0.05, -0.12], n: [0.55, 0.55, 0.60], c: [0.34, 0.12, 0.30] }, fl: [0.070, 0.040, -0.165, 142, 24, 24], fr: [-0.005, 0, 0.262, 80, 0, 0], sash: 1 });
+/** cruising: one line from the rear hand through the shoulders into the mantle; hips low and forward, spine curved over them, the leading hand feels for the way */
+const RIDE = key({ b: [10, 0, 0, 0], p: [-0.062, 0.822, 0.005], P: [116, 9, 9], C: [146, 21, 6], L: { h: [0.62, -0.46, 0.50], e: [0.35, -0.55, -0.8], n: [0.15, 0.95, 0.05], c: [0.18, 0.30, -0.20] }, R: { h: [0.76, 0.10, -0.06], e: [0.12, -1.0, -0.45], n: [0.10, 0.97, -0.05], c: [0.24, 0.35, 0.30] }, cl: [0, 4] });
 /** surging on a surface: downhill tuck, back arm swept like a wing */
 const SURGE = key({ b: [9, 0, 0, 0], p: [-0.090, 0.675, 0.085], P: [124, 32, 10], C: [150, 58, 12], L: { h: [0.44, -0.44, 0.62], e: [0.8, -0.5, -0.2], n: [0.45, 0.75, 0.25], c: [0.40, 0.1, 0.05] }, R: { h: [0.46, 0.06, -0.80], e: [0.5, 0.1, -0.6], n: [0.35, 0.92, 0.05], c: [0.14, 0.12, -0.12] }, cl: [0, 6] });
-/** airborne: legs drawn up, arms thrown open */
-const AIR = key({ p: [-0.035, 0.700, 0.000], P: [114, 3, 4], C: [140, 7, 2], L: { h: [0.84, 0.30, 0.20], e: [0.0, -0.8, -0.5], n: [0.05, 0.80, -0.45], c: [0.06, 0.6, -0.25] }, R: { h: [0.82, 0.46, -0.06], e: [0.0, -0.8, -0.5], n: [0.05, 0.80, -0.40], c: [0.06, 0.6, -0.25] }, cl: [5, 7], b: [18, 5, 0, 0] });
+/** airborne: legs drawn up, a diagonal from the high rear hand to the low leading one, the chest open to the fall */
+const AIR = key({ p: [-0.045, 0.690, 0.015], P: [116, 5, 6], C: [146, 14, 3], L: { h: [0.60, -0.10, 0.70], e: [0.55, -0.60, -0.3], n: [0.10, 0.96, 0.05], c: [0.08, 0.40, -0.20] }, R: { h: [0.70, 0.60, -0.30], e: [0.35, -0.85, -0.3], n: [0.25, 0.75, -0.50], c: [0.12, 0.45, -0.10] }, cl: [2, 10], b: [18, 5, 0, 0] });
 /** open space, slow: hanging in the dark with open palms */
 const HOVER = key({ b: [11, 0, 0, 0], p: [-0.022, 0.926, 0.020], P: [110, -2, 0], C: [137, -5, -1], L: { h: [0.74, -0.50, 0.06], e: [0.2, -0.3, -0.9], n: [0.30, -0.25, -0.88], c: [0.12, 0.35, -0.1] }, R: { h: [0.54, -0.48, 0.48], e: [0.2, -0.3, -0.9], n: [0.36, -0.25, -0.86], c: [0.12, 0.35, -0.1] } });
 /** open space, cruising */
@@ -69,7 +69,7 @@ export class Rig {
       const hd = V().set(0.615 * sg, -0.715, 0.335).normalize(), hb = V().set(0.80 * sg, 0.60, 0.12); hb.addScaledVector(hd, -hb.dot(hd)).normalize(); this.hDir.push(hd); this.hBack.push(hb); this.hAx.push(V().crossVectors(hd, hb).normalize()); this.bHA.push(basis(hd, hb, Q()).invert()); this.footYaw[s] = Math.atan2(0.16 * sg, 1);
     }
     // each part has its own temper: hips answer first, chest follows, hands arrive last
-    const fr = (a: number, n: number, f: number, z: number) => { for (let i = a; i < a + n; i++) { this.k[i] = f; this.fz[i] = z; } }; fr(0, NP, 3, 0.8); fr(I.p, 3, 3.6, 0.72); fr(I.P, 3, 3.3, 0.78); fr(I.C, 3, 2.5, 0.66); fr(I.L, 12, 2.05, 0.58); fr(I.R, 12, 1.85, 0.55); fr(I.L + 9, 3, 3, 0.8); fr(I.R + 9, 3, 3, 0.8); fr(I.fl, 12, 7, 1); fr(I.cl, 2, 3, 0.8); fr(I.b, 4, 3.2, 0.7);
+    const fr = (a: number, n: number, f: number, z: number) => { for (let i = a; i < a + n; i++) { this.k[i] = f; this.fz[i] = z; } }; fr(0, NP, 3, 0.8); fr(I.p, 3, 3.6, 0.72); fr(I.P, 3, 3.3, 0.78); fr(I.C, 3, 2.5, 0.66); fr(I.L, 12, 2.05, 0.58); fr(I.R, 12, 1.85, 0.55); fr(I.L + 9, 3, 3, 0.8); fr(I.R + 9, 3, 3, 0.8); fr(I.fl, 12, 7, 1); fr(I.cl, 2, 3, 0.8); fr(I.b, 4, 3.2, 0.7); fr(I.sash, 1, 1.7, 1);
     ctx.events.on('pulse', () => { this.pulseT = 0; });
   }
   teleport() { this.snap = true; this.acc.set(0, 0, 0); this.acc0.set(0, 0, 0); this.pulseT = 9; }
@@ -131,7 +131,7 @@ export class Rig {
     const { x, X, R, bind } = this, B = BONE; this.boardP.set(0, x[I.b + 3], 0); this.boardQ.setFromAxisAngle(EY, x[I.b] * D).multiply(q0.setFromAxisAngle(EX, x[I.b + 1] * D)).multiply(q0.setFromAxisAngle(EZ, -x[I.b + 2] * D));
     /* pelvis, kept within reach of both ankles */
     tilt(x[I.P], x[I.P + 1], x[I.P + 2], R[0]); X[0].set(x[I.p], DECK + Math.max(0.40, x[I.p + 1]), x[I.p + 2]);
-    for (let s = 0; s < 2; s++) { const o = s ? I.fr : I.fl, yaw = x[o + 3] * D, r = R[B.FOOT + s * RL].setFromAxisAngle(EY, yaw - this.footYaw[s]).multiply(q1.setFromAxisAngle(EX, x[o + 4] * D)).premultiply(this.boardQ); void r; X[B.FOOT + s * RL].set(x[o] - Math.sin(yaw) * 0.062, DECK + ANKLE + x[o + 1], x[o + 2] - Math.cos(yaw) * 0.062).applyQuaternion(this.boardQ).add(this.boardP); }
+    for (let s = 0; s < 2; s++) { const o = s ? I.fr : I.fl, yaw = x[o + 3] * D, r = R[B.FOOT + s * RL].setFromAxisAngle(EY, yaw - this.footYaw[s]).multiply(q1.setFromAxisAngle(EX, x[o + 4] * D)).premultiply(this.boardQ); void r; /* a foot that changes its place is lifted, not dragged */ const step = Math.min(0.045, 0.10 * Math.hypot(this.v[o], this.v[o + 2])); X[B.FOOT + s * RL].set(x[o] - Math.sin(yaw) * 0.062, DECK + ANKLE + x[o + 1] + step, x[o + 2] - Math.cos(yaw) * 0.062).applyQuaternion(this.boardQ).add(this.boardP); }
     for (let it = 0; it < 3; it++) for (let s = 0; s < 2; s++) { const h = B.THIGH + s * RL; this.child(h, 0); a0.copy(X[B.FOOT + s * RL]).sub(X[h]); const d = a0.length(), m = (this.leg[s][0] + this.leg[s][1]) * 0.988; if (d > m) X[0].addScaledVector(a0, (d - m) / d); }
     /* spine */
     tilt(x[I.C], x[I.C + 1], x[I.C + 2], R[B.CHEST]); R[1].slerpQuaternions(R[0], R[3], 0.30); R[2].slerpQuaternions(R[0], R[3], 0.68); this.child(1, 0); this.child(2, 1); this.child(3, 2);
@@ -144,6 +144,7 @@ export class Rig {
       const raise = (x[I.cl + s] + 24 * smooth(-0.15, 1.0, up)) * D; R[Cv].copy(R[3]).multiply(q0.setFromAxisAngle(EZ, sg * raise)).multiply(q0.setFromAxisAngle(EY, -sg * clamp(fw, -1, 1) * 15 * D)); this.child(Cv, 3); this.child(S, Cv);
       const la = this.len[s][0], lb = this.len[s][1]; a0.set(sg * x[i], up, fw).multiplyScalar(ARM_LEN).applyQuaternion(frame).add(X[S]); // wrist
       if (g > 0.001) { if (s) this.gT[1].set(0.205, DECK + 0.035, 0.03); else this.gT[0].set(0.150, DECK + 0.030, -0.52); a1.copy(this.gT[s]).applyQuaternion(this.boardQ).add(this.boardP); a0.lerp(a1.addScaledVector(EY, 0.10), g); }
+      if (s && x[I.sash] > 0.001) a0.lerp(a1.set(-0.252, 1.092, 0.024).sub(bind[0]).applyQuaternion(R[0]).add(X[0]), clamp(x[I.sash]) * (1 - g));
       a1.copy(a0).sub(X[S]); let d = a1.length(); const mx = (la + lb) * 0.992, mn = 0.17; if (d < 1e-4) { a1.set(0, -1, 0); d = mn; } a1.divideScalar(a1.length() || 1); d = clamp(d, mn, mx); a0.copy(X[S]).addScaledVector(a1, d);
       a2.set(sg * x[i + 3], x[i + 4], x[i + 5]).applyQuaternion(frame); a2.addScaledVector(a1, -a2.dot(a1)); if (a2.lengthSq() < 1e-5) a2.set(0, -1, 0).addScaledVector(a1, a1.y); a2.normalize(); const al = (la * la - lb * lb + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, la * la - al * al)); X[E].copy(X[S]).addScaledVector(a1, al).addScaledVector(a2, hh); X[H].copy(a0);
       a3.crossVectors(a2, a1).normalize(); a4.copy(X[E]).sub(X[S]).normalize(); basis(a4, a3, q0).multiply(this.bUA[s]); a5.copy(this.dUA[s]).applyQuaternion(R[Cv]); q1.setFromUnitVectors(a5, a4).multiply(R[Cv]); R[S].slerpQuaternions(q1, q0, 0.25); R[B.ARMTW + o].slerpQuaternions(q1, q0, 0.92); X[B.ARMTW + o].copy(X[S]).lerp(X[E], 0.5);
@@ -152,6 +153,7 @@ export class Rig {
       a5.copy(this.hBack[s]).applyQuaternion(R[E]); a5.addScaledVector(a4, -a5.dot(a4)).normalize(); a2.set(sg * x[i + 6], x[i + 7], x[i + 8]).applyQuaternion(frame); a2.addScaledVector(a4, -a2.dot(a4)); if (a2.lengthSq() < 1e-5) a2.copy(a5); a2.normalize(); let tw = Math.atan2(a3.crossVectors(a5, a2).dot(a4), a5.dot(a2)); tw = clamp(tw, -1.75, 1.75);
       q0.setFromAxisAngle(a4, tw); a2.copy(a5).applyQuaternion(q0); q0.setFromAxisAngle(a4, tw * 0.80); R[B.FORETW + o].copy(q0).multiply(R[E]); X[B.FORETW + o].copy(X[E]).lerp(X[H], 0.5);
       const fx = clamp(x[i + 11], -0.9, 0.9); a5.copy(a4).addScaledVector(a2, -Math.tan(fx)).normalize(); basis(a5, a2, R[H]).multiply(this.bHA[s]);
+      /* the palm lies on the sash, the fingers follow its curve */ if (s && x[I.sash] > 0.001) { a5.set(0.44, -0.34, 0.83).applyQuaternion(R[0]).normalize(); a2.set(-0.86, 0.12, 0.48).applyQuaternion(R[0]); basis(a5, a2, q1).multiply(this.bHA[s]); R[H].slerp(q1, clamp(x[I.sash]) * (1 - g)); }
       const cu = lerp(clamp(x[i + 9], 0, 1), 0.75, g), sp = x[i + 10]; for (let k = 0; k < 4; k++) { const j = B.IX1 + o + k * 2; this.child(j, H); const cc = cu * (0.9 + 0.12 * k) + 0.02 * k; R[j].copy(R[H]).multiply(q0.setFromAxisAngle(this.hBack[s], -sg * (1.4 - k) * 0.13 * sp)).multiply(q0.setFromAxisAngle(this.hAx[s], -cc * 1.35)); this.child(j + 1, j); R[j + 1].copy(R[j]).multiply(q0.setFromAxisAngle(this.hAx[s], -cc * 1.55)); }
       const t1 = B.TH1 + o; this.child(t1, H); R[t1].copy(R[H]).multiply(q0.setFromAxisAngle(this.hBack[s], sg * (0.35 * cu - 0.30 * sp))).multiply(q0.setFromAxisAngle(this.hAx[s], -0.35 * cu)); this.child(t1 + 1, t1); R[t1 + 1].copy(R[t1]).multiply(q0.setFromAxisAngle(this.hBack[s], -sg * 0.5 * cu));
     }
@@ -170,6 +172,8 @@ export class Rig {
     /* skin matrices, rows of 3x4 */
     const M = this.data; M.copyWithin(NB * 12, 0, NB * 12); for (let i = 0; i < NB; i++) { const q = R[i], b = bind[i], p = X[i]; const x2 = q.x + q.x, y2 = q.y + q.y, z2 = q.z + q.z, xx = q.x * x2, xy = q.x * y2, xz = q.x * z2, yy = q.y * y2, yz = q.y * z2, zz = q.z * z2, wx = q.w * x2, wy = q.w * y2, wz = q.w * z2; const r0 = 1 - yy - zz, r1 = xy - wz, r2 = xz + wy, r3 = xy + wz, r4 = 1 - xx - zz, r5 = yz - wx, r6 = xz - wy, r7 = yz + wx, r8 = 1 - xx - yy; const o = i * 12; M[o] = r0; M[o + 1] = r1; M[o + 2] = r2; M[o + 3] = p.x - (r0 * b.x + r1 * b.y + r2 * b.z); M[o + 4] = r3; M[o + 5] = r4; M[o + 6] = r5; M[o + 7] = p.y - (r3 * b.x + r4 * b.y + r5 * b.z); M[o + 8] = r6; M[o + 9] = r7; M[o + 10] = r8; M[o + 11] = p.z - (r6 * b.x + r7 * b.y + r8 * b.z); }
   }
+  /** where the soles stand on the deck, for their shadows: x, z, heading, height, in board space */
+  soles(o: THREE.Vector4[]) { q0.copy(this.boardQ).invert(); for (let s = 0; s < 2; s++) { const A = BONE.FOOT + s * RL, T = BONE.TOE + s * RL; a0.copy(this.X[A]).sub(this.boardP).applyQuaternion(q0); a1.copy(this.X[T]).sub(this.boardP).applyQuaternion(q0); const yaw = Math.atan2(a1.x - a0.x, a1.z - a0.z); a2.copy(a0).lerp(a1, 0.40); o[s].set(a2.x, a2.z, yaw, Math.max(0, Math.min(a0.y - ANKLE, a1.y - 0.026) - DECK)); } }
   /** skins a point of the garment (bind space) into the root frame */
   skin(p: THREE.Vector3, b: number[], w: number[], out: THREE.Vector3, dir = false) { const M = this.data; let x = 0, y = 0, z = 0; const k = dir ? 0 : 1; for (let i = 0; i < b.length; i++) { const o = b[i] * 12, q = w[i]; x += q * (M[o] * p.x + M[o + 1] * p.y + M[o + 2] * p.z + k * M[o + 3]); y += q * (M[o + 4] * p.x + M[o + 5] * p.y + M[o + 6] * p.z + k * M[o + 7]); z += q * (M[o + 8] * p.x + M[o + 9] * p.y + M[o + 10] * p.z + k * M[o + 11]); } return out.set(x, y, z); }
 }

@@ -10,7 +10,7 @@ void r_skin(int row, out vec4 a, out vec4 b, out vec4 c){ a=vec4(0.0); b=a; c=a;
 const FRAG = /* glsl */ `
 ${RIDER_GLSL}
 ${BUMP_GLSL}
-uniform mat3 uHeadInv;
+uniform mat3 uHeadInv; uniform mat4 uBlade;
 varying vec3 vRest; varying vec3 vRestN; varying vec4 vFd; varying vec3 vMi; varying vec2 vUvm; flat varying float vMat; varying vec3 vPrevW;
 vec3 gAlb, gEmi, gShe; float gRou, gMet, gCC, gCCR, gSheR, gSpec, gH, gFar;
 /* gold leaf poured into a groove; from far away only the long lines of light stay, the ornament rests */
@@ -83,7 +83,7 @@ export function bodyMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<st
     roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;',
     normal: 'normal=r_bump(normal,vViewPosition,gH,1.0);',
     emissive: 'totalEmissiveRadiance=gEmi*r_glow();',
-    output: /* glsl */ `{ float zz; vec2 was=r_was(vPrevW,zz); vec3 nV=normalize(normal); float fr=pow(1.0-saturate(dot(nV,normalize(vViewPosition))),3.5); outgoingLight+=r_around(nV,was,1.5+4.5*gRou)*((0.05+0.95*fr)*(0.75*gCC+0.8*gMet*R_GOLD)+gShe*1.6*fr)*(0.35+0.65*vMi.x); outgoingLight+=gAlb*(1.0-gMet)*r_back(vec2(0.5,0.6),4.5)*0.85*uRim.w*vMi.x; vec3 wr; vec4 rim=r_rim(vPrevW,nV,0.0,wr); outgoingLight+=wr*(gMet>0.5?R_GOLD:vec3(0.20+0.55*gCC+3.0*gShe.g+1.1*gAlb.g))*(0.3+0.7*vMi.x); outgoingLight=mix(outgoingLight,outgoingLight*0.45+rim.rgb*(gMet>0.5?R_GOLD*1.15:mix(vec3(0.92),vec3(1.06,1.02,0.95),saturate(gAlb.r*2.0))),rim.w); }`,
+    output: /* glsl */ `{ float zz; vec2 was=r_was(vPrevW,zz); vec3 nV=normalize(normal); float fr=pow(1.0-saturate(dot(nV,normalize(vViewPosition))),3.5); outgoingLight+=r_around(nV,was,1.5+4.5*gRou)*((0.05+0.95*fr)*(0.75*gCC+0.8*gMet*R_GOLD)+gShe*1.6*fr)*(0.35+0.65*vMi.x); outgoingLight+=gAlb*(1.0-gMet)*r_back(vec2(0.5,0.6),4.5)*0.85*uRim.w*vMi.x; vec3 wr; vec4 rim=r_rim(vPrevW,nV,0.0,wr); outgoingLight+=wr*(gMet>0.5?R_GOLD:vec3(0.20+0.55*gCC+3.0*gShe.g+1.1*gAlb.g))*(0.3+0.7*vMi.x); /* the blade lights the legs from below */ { vec3 bp=(uBlade*vec4(vWPos,1.0)).xyz, bn=mat3(uBlade)*(mat3(uInvView)*nV); float E=exp(-max(bp.y-0.02,0.0)/0.26)*(0.30+0.70*saturate(0.45-0.55*bn.y)); outgoingLight+=uGoldE*vec3(1.0,0.92,0.75)*E*(0.035+gAlb*(1.0-gMet)*1.5+gMet*0.35)*(0.42+0.30*uRide.x+0.40*uRide.y+0.10*uBeat.x+1.2*uRide.w)*mix(1.0,0.55,r_noon())*vMi.x; } outgoingLight=mix(outgoingLight,outgoingLight*0.45+rim.rgb*(gMet>0.5?R_GOLD*1.15:mix(vec3(0.92),vec3(1.06,1.02,0.95),saturate(gAlb.r*2.0))),rim.w); }`,
     indirect: /* glsl */ `{ float ao=vMi.x; float nv=saturate(dot(normal,normalize(vViewPosition))); float so=saturate(pow(nv+ao,exp2(-16.0*gRou-1.0))-1.0+ao); irradiance*=ao; radiance*=so;
       #ifdef USE_CLEARCOAT
         clearcoatRadiance*=saturate(ao*1.35);

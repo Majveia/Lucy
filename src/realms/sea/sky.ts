@@ -24,8 +24,8 @@ export const SKY_GLSL = ATMOSPHERE_GLSL + /* glsl */ `
 uniform sampler2D tCloudA,tCloudB,tMoon; uniform vec3 uMoonE,uDawnC,uBolt,uMoonL; uniform vec4 uSkyP; /* stars, aurora, dawn, night air */
 vec3 moonDisc(vec3 d, float px, out float cov){ cov=0.0; vec3 M=uMoonD.xyz, r=vec3(uAx.z,0.0,uAx.w), u=cross(r,M); if(dot(d,M)<0.8) return vec3(0.0); vec2 p=vec2(dot(d,r),dot(d,u))/uMoonD.w;
   float low=exp(-max(d.y,0.0)*34.0); p.x+=low*0.05*(textureLod(tNoise2,vec2(d.y*3.1+uTime*0.004,uTime*0.011),0.0).r-0.5); float r2=dot(p,p); float aa=px/uMoonD.w; cov=clamp((1.0-sqrt(r2))/max(aa*1.4,1e-4)+0.5,0.0,1.0); if(cov<=0.0) return vec3(0.0);
-  vec4 m=textureLod(tMoon,p*0.5+0.5,max(0.0,log2(aa*512.0))); vec2 g=(m.yz-0.5)*1.7; float z=sqrt(max(1.0-r2,0.0)); vec3 n=normalize(vec3(p+g*(0.35+0.65*z),z+0.02)); float m0=max(dot(n,uMoonL),0.0), mu=max(z,0.06); float ls=2.0*m0/(m0+mu)*smoothstep(-0.02,0.10,dot(vec3(p,z),uMoonL)+0.03);
-  vec3 T=exp(-vec3(0.016,0.034,0.072)*min(airmass(d.y+0.012),30.0)); return m.x*m.x*1.5*(ls*vec3(1.0,0.955,0.87)*1.25+vec3(0.010,0.017,0.030))*T; }
+  /* baked with the shadows its craters throw; it turns full as she wakes */ vec4 m=textureLod(tMoon,p*0.5+0.5,max(0.0,log2(aa*512.0))); m*=m; float lit=mix(m.x,m.y*0.92,uMoonL.x)*1.61;
+  vec3 T=exp(-vec3(0.016,0.034,0.072)*min(airmass(d.y+0.012),30.0)); return (lit*vec3(1.0,0.955,0.87)*1.55+m.z*vec3(0.010,0.017,0.030)*(1.0-uMoonL.x))*T; }
 vec3 starLayer(vec3 d, float n, float px, float seed){ vec3 a=abs(d); vec2 f; float k; if(a.x>a.y&&a.x>a.z){ f=d.yz/a.x; k=d.x>0.0?0.0:1.0; } else if(a.y>a.z){ f=d.xz/a.y; k=d.y>0.0?2.0:3.0; } else { f=d.xy/a.z; k=d.z>0.0?4.0:5.0; }
   vec2 g=(f*0.5+0.5)*n, c=floor(g); vec3 h=l_hash33(vec3(c,k*7.0+seed)); float m=pow(h.z,26.0); float s=max(px*0.62,3.5e-4), r=length(g-c-0.2-0.6*h.xy)*2.0/n; float tw=0.82+0.18*sin(uTime*(1.4+3.0*h.x)+h.y*40.0); float hue=fract(h.x*7.3+h.y*3.1); return mix(vec3(0.62,0.78,1.0),vec3(1.0,0.86,0.68),hue*hue)*(m*tw*min(1.2e-6/(s*s),4.0)*exp(-r*r/(s*s))); }
 vec3 stars(vec3 d, float px){ return starLayer(d,40.0,px,11.0)*5.0+starLayer(d,96.0,px,37.0)*1.7+starLayer(d,210.0,px,71.0)*0.55; }
@@ -62,7 +62,7 @@ export class Sky {
   }
   /** a: 0..1 awakening */
   update(dt: number, a: number) {
-    const ss = THREE.MathUtils.smoothstep, U = this.uniforms, t = this.ctx.U.uTime.value; this.full = ss(a, 0.3, 0.6); this.el = THREE.MathUtils.lerp(MOON.el, 11.5 * RAD, ss(a, 0.05, 0.34)); this.place(); (U.uMoonL.value as THREE.Vector3).set(0.62 * (1 - this.full), -0.18 * (1 - this.full), 0.76 + 0.24 * this.full).normalize();
+    const ss = THREE.MathUtils.smoothstep, U = this.uniforms, t = this.ctx.U.uTime.value; this.full = ss(a, 0.3, 0.6); this.el = THREE.MathUtils.lerp(MOON.el, 11.5 * RAD, ss(a, 0.05, 0.34)); this.place(); (U.uMoonL.value as THREE.Vector3).set(this.full, 0, 0);
     const hush = 1 - 0.45 * ss(a, 0, 0.05) * (1 - ss(a, 0.2, 0.36)), dawn = 0.30 * ss(a, 0.84, 1), au = 0; this.gain = hush; U.uMoonE.value.setRGB(1.62, 1.44, 1.16).multiplyScalar(hush * (1 - 0.25 * dawn)); U.uDawnC.value.setRGB(1.5, 0.62, 0.42).multiplyScalar(dawn); U.uSkyP.value.set(0.9 + 0.6 * ss(a, 0.1, 0.3), au, dawn, 0.75 * hush + 0.25);
     const calm = 1 - ss(a, 0.02, 0.12); for (let i = 0; i < 3; i++) { let q = t - this.boltT[i]; if (q > 3.4) { this.boltT[i] = t + 2.5 + ((Math.abs(Math.sin(t * 12.9898 + i * 78.233)) * 43758.5453) % 1) * (i === 1 ? 13 : 8); q = -1; } let v = 0; if (q > 0) { const n = 0.62 + 0.38 * Math.sin(q * 17 + i * 2) * Math.sin(q * 31 + i); v = ss(q, 0, 0.16) * Math.exp(-q * 1.5) * n; if (dt > 0 && q < 0.05 && this.thunder < t && calm > 0.5) this.thunder = t + 4.5; } this.bolt.setComponent(i, v * calm * [0.55, 0.16, 0.6][i]); }
   }

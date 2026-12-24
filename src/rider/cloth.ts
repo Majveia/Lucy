@@ -46,7 +46,7 @@ export class GridCloth {
       const w = s / S; for (let i = 0; i < nx * 3; i++) p[i] = pin0[i] + (pin[i] - pin0[i]) * w;
       for (let k = nx * 3; k < n * 3; k += 3) { let x = (v[k] + a[k] * h) * kd, y = (v[k + 1] + a[k + 1] * h) * kd, z = (v[k + 2] + a[k + 2] * h) * kd; const l = x * x + y * y + z * z; if (l > vm * vm) { const m = vm / Math.sqrt(l); x *= m; y *= m; z *= m; } q[k] = p[k]; q[k + 1] = p[k + 1]; q[k + 2] = p[k + 2]; p[k] += x * h; p[k + 1] += y * h; p[k + 2] += z * h; }
       for (let j = 1; j < ny; j++) { const row = j * nx, L = lh[j], L1 = (lh[j] + lh[j - 1]) * 0.5; const wa = j === 1 ? 0 : 0.42 * ks, wb = j === 1 ? 1 : 0.58 * ks;
-        for (let i = 0; i < nx; i++) { const b = (row + i) * 3, t = b - nx * 3; const lj = lv[i] * ln; link(p, t, b, lj, wa, wb); if (i > 0) { const Ls = Math.sqrt(L1 * L1 + lj * lj); pull(p, t - 3, b, Ls, j === 1 ? 0 : 0.5 * sh, (j === 1 ? 1 : 0.5) * sh); pull(p, t, b - 3, Ls, j === 1 ? 0 : 0.5 * sh, (j === 1 ? 1 : 0.5) * sh); } }
+        for (let i = 0; i < nx; i++) { const b = (row + i) * 3, t = b - nx * 3; const lj = lv[i] * ln; pull(p, t, b, lj, wa, wb); if (i > 0) { const Ls = Math.sqrt(L1 * L1 + lj * lj); pull(p, t - 3, b, Ls, j === 1 ? 0 : 0.5 * sh, (j === 1 ? 1 : 0.5) * sh); pull(p, t, b - 3, Ls, j === 1 ? 0 : 0.5 * sh, (j === 1 ? 1 : 0.5) * sh); } }
         if (s & 1) for (let i = 1; i < nx; i++) pull(p, (row + i - 1) * 3, (row + i) * 3, L, 0.5, 0.5); else for (let i = nx - 1; i > 0; i--) pull(p, (row + i - 1) * 3, (row + i) * 3, L, 0.5, 0.5);
         if (be > 0) { if (j > 1) for (let i = 0; i < nx; i++) prop(p, (row + i - 2 * nx) * 3, (row + i) * 3, 2 * lv[i] * ln, j === 2 ? 0 : 0.5 * be, (j === 2 ? 1 : 0.5) * be); }
       }
