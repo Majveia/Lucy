@@ -68,8 +68,8 @@ export class Input {
     const stop = (e: Event) => { if (e.cancelable) e.preventDefault(); }; const NP = { passive: false } as AddEventListenerOptions;
     for (const k of ['touchstart', 'touchmove', 'contextmenu', 'dblclick', 'dragstart', 'selectstart']) el.addEventListener(k, stop, NP); for (const k of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(k, stop, NP);
     document.addEventListener('gesturechange', (e: any) => { if (e.scale && this.device !== 'touch') { this.zoom -= Math.log(e.scale / (this.scale0 || 1)); this.scale0 = e.scale; } }); document.addEventListener('gesturestart', () => { this.scale0 = 1; });
-    // browsers sometimes swallow a pointerup: when no finger is left on the glass, none is left here
-    const none = (e: any) => { if (e.touches && e.touches.length === 0) setTimeout(() => { for (const f of [...this.fingers.values()]) this.drop(f); }, 0); }; addEventListener('touchend', none, { passive: true }); addEventListener('touchcancel', none, { passive: true });
+    // browsers sometimes swallow a pointerup: when no finger is left on the glass, none is left here. Only those that were known at that moment: on a busy page the next one may land before the timer runs
+    const none = (e: any) => { if (!e.touches || e.touches.length) return; const ghosts = [...this.fingers.values()]; if (ghosts.length) setTimeout(() => { for (const f of ghosts) if (this.fingers.get(f.id) === f) this.drop(f); }, 0); }; addEventListener('touchend', none, { passive: true }); addEventListener('touchcancel', none, { passive: true });
     document.addEventListener('pointerlockchange', () => this.lockChange()); document.addEventListener('pointerlockerror', () => this.lockFail()); document.addEventListener('mouseleave', () => { this.cursor.set(0, 0); this.moved = false; });
   }
   private scale0 = 1;
