@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Contact sheet of a cinematic: one page load, many seeks.
- *   node tools/night/film.mjs intro|epilogue [--from 0 --to 66 --every 2.5 | --at 3,5,8] [--size 480x270] [--acc 3] [--cols 5] [--label] [--out sheet.png] [--each prefix-] [--eval 'r.film.hole']
+ *   node tools/night/film.mjs intro|epilogue [--from 0 --to 66 --every 2.5 | --at 3,5,8] [--size 480x270] [--acc 3] [--cols 5] [--label] [--out sheet.png] [--each prefix-] [--eval 'r.film.hole'] [--calm] (reduced motion)
  */
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -18,7 +18,7 @@ const browser = await chromium.launch({ args: ['--use-angle=gl-egl', '--use-gl=a
 let bad = 0; const seen = new Map();
 const times = opt.at ? String(opt.at).split(',').map(Number) : (() => { const o = []; for (let t = +(opt.from ?? 0); t <= +(opt.to ?? 66) + 1e-6; t += +(opt.every ?? 2.5)) o.push(t); return o; })();
 try {
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }); page.setDefaultTimeout(900000);
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1, ...(opt.calm ? { reducedMotion: 'reduce' } : {}) }); page.setDefaultTimeout(900000);
   page.on('console', m => { const t = m.text(); if (/GPU stall|swiftshader|Automatic fallback|DevTools|\[vite\]/i.test(t)) return; const e = m.type() === 'error' || m.type() === 'warning'; if (!e && !opt.verbose) return; const k = t.slice(0, 200); const n = (seen.get(k) ?? 0) + 1; seen.set(k, n); if (n === 1) console.log(`[${m.type()}] ${t.slice(0, 3000)}`); if (m.type() === 'error') bad++; }); page.on('pageerror', e => { bad++; console.log('[pageerror]', String(e.stack ?? e).slice(0, 2000)); });
   const q = new URLSearchParams({ shot: '1', q: String(opt.q ?? 'high'), scale: String(opt.scale ?? 1), without: 'audio,ui' }); await page.goto(`http://localhost:${port}/?${q}`, { waitUntil: 'load' }); await page.waitForFunction(() => window.__LUCY__?.booted || document.getElementById('oops'), null, { polling: 100 }); if (await page.$('#oops')) throw new Error('boot failed');
   await page.evaluate(async ([w, h]) => { const L = window.__LUCY__; L.size(w, h); await L.load('night'); L.size(w, h); }, [W, H]); console.log('ready', ((Date.now() - t0) / 1000).toFixed(1) + 's'); const shots = [];
