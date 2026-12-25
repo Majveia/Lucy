@@ -1,0 +1,14 @@
+# Inside the Eye, independent critic, round 3 (eight blind pairs: 6, 22, 38, 52, 98.3, 102.6, 113, 137 s; old side round 2, at 38 and 52 s the round 1 frames that had won; 960x540)
+Result of the blind test: the new version was preferred in 5 of 8 pairs (the older one: 98.3, 102.6, 113).
+Scores of the preferred images: 6 s 6.7, 22 s 6.9, 38 s 6.5, 52 s 6.8, 98 s 7.4, 103 s 6.0, 113 s 5.9, 137 s 6.5; average 6.6 (rounds 1 and 2: 5.3, 6.4), lowest craft 5.8, WOWED: no.
+
+1. **113 s (the older, line-carved faces won as "an authored idea"; the new ones "two puppets from a children's film"):** in the older frame fingers like sausages slice across the rider. No centre hand, no black head; the right hand at most 12 % of the frame's width; the rider with a 3 px warm rim and 120 px of clear space; engraving stripes at least 4 px with 4 px gaps, no shimmer.
+2. **38 s, right door and walls:** the door a flat black slab with a gold diagram; the walls a stretched streak texture; the arch halves meet in a mirror seam at the top centre; the foam edge torn paper. Door 30 % smaller with 40 px of stone reveal that catches the sun, the glyph cut into the stone with its glow at 40 %, no mirror symmetry, three scales of wave normal, soft spray on the crests.
+3. **103 s, centre disc and outer ring:** the middle 35 % empty brown, the rider a smudge of 80 px, no depth between the rings. The rider 1.8 times larger with the blue cape, the disc open onto a receding shaft of at least four rings, each 35 % dimmer and cooler, the dancers overlapping the stone and casting light on it.
+4. **52 and 22 s, the people:** identical white-green or lilac paper dolls, evenly sprinkled, attached to nothing. Six poses, three body types, standing or kneeling on ledges, capitals and roots with contact light, from 90 px down to 12 px.
+5. **52, 22, 38 s, door icons and tether:** neon signage; the yellow cable a debug spline. Icons as gold leaf or leaded glass lit by the key. The tether from 4 px to 1 px, its near end fading to zero, out of the bottom left corner.
+6. **6 and 137 s:** at 6 s the lower third near dead, the board a grey scrap: the hero 25 % larger. At 137 s uniform dashes of one width and colour: three widths (1, 2.5, 6 px), the far ones towards blue-violet, 5 % of them resolving into tiny figures.
+
+**Protect:** the gold spiral at 98 s: feather, scale and window carving in a near-monochrome palette falling into one white heart. The signature of rider, halo and ultramarine cape aimed at a single warm light (22, 38, 52 s): "never lose that blue".
+
+**The one bold move:** make the cathedral OUT OF THE PEOPLE. In every chapter the ribs, window leading, spiral arms and star streaks resolve on a second look into thousands of bodies holding one another up, all turned toward the light and lit only by it. No floating dolls, no neon signs. "Then at 113 s, when two faces emerge, the audience realises the whole building has been looking at them."
