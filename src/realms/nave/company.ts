@@ -20,7 +20,7 @@ function unpack(b: ArrayBuffer): Pack | null {
 
 /** who stands where: x, z, dance, beats ahead, size, turn from the window, tone of the cloth. The axis from the door to the altar stays free */
 type Spot = [x: number, z: number, clip: number, ahead: number, size: number, yaw: number, tone: number];
-const NEAR: Spot[] = [[-2.75, -61.4, 0, 2, 1.12, 0.25, 0.10], [3.05, -62.6, 3, 2, 1.10, -0.35, 0.30], [-3.1, -98.4, 0, 0, 1.10, 0.3, 0.15], [2.9, -96.4, 0, 4, 1.12, -0.25, 0.05]];
+const NEAR: Spot[] = [[-3.05, -62.6, 1, 4, 1.12, 0.10, 0.10], [3.35, -63.2, 3, 2, 1.10, -0.20, 0.30], [-2.15, -99.2, 1, 5, 1.12, 0.10, 0.05], [3.55, -100.0, 3, 3, 1.10, -0.18, 0.15], [0.75, -106.5, 1, 1, 1.08, 0, 0.12]];
 const FIRST: Spot[] = [[-6.4, -72.5, 1, 0, 1.08, 0, 0.55], [2.5, -74.5, 2, 3, 1.06, 0.4, 0.8], [-2.6, -79.5, 0, 4, 1.10, -0.2, 0.2], [8.3, -71.0, 4, 1, 1.05, -0.3, 0.4], [-8.2, -82.0, 3, 6, 1.10, 0.35, 0.05], [1.9, -87.0, 1, 5, 1.08, 0, 0.12], [-4.9, -89.5, 4, 2, 1.04, 0.1, 0.92]];
 function company(n: number): Spot[] {
   const out: Spot[] = [...NEAR, ...FIRST]; let s = 7; const r = () => ((s = (s * 48271) % 2147483647) / 2147483647); const wreck = (x: number, z: number) => RAMPS.some(q => Math.abs(x - q.x) < q.w / 2 + 1.3 && z < q.z + 1.6 && z > q.z - q.l - 2.2);
@@ -45,19 +45,19 @@ float c_hem(float d,float a,float px){ float w=0.0035+px; float l=max(max(1.0-sm
 void main(){
   vec3 V=uCam-vW; float dist=length(V); V/=dist; vec3 N=normalize(vN+1e-6); float side=dot(N,V)<0.0?-1.0:1.0; N*=side; float cav=smoothstep(0.04,0.80,-vI.y*side*1.5); int m=int(vU.z+0.5); float fly=vU.w, tone=vI.x, px=dist*0.0012, near=1.0-smoothstep(5.0,13.0,dist);
   bool cloth=m>=2&&m<=4; vec2 uv=vU.xy; vec3 alb; float ro=0.72, me=0.0, thin=0.0;
-  if(m==0||m==5){ alb=mix(vec3(0.085,0.044,0.027),vec3(0.150,0.080,0.048),fract(tone*7.3)); ro=0.40; }
+  if(m==0||m==5){ alb=mix(vec3(0.150,0.080,0.050),vec3(0.240,0.135,0.082),fract(tone*7.3)); ro=0.38; }
   else { /* undyed cotton, now and then a cloth that has seen indigo or madder */
     alb=mix(vec3(0.60,0.565,0.50),vec3(0.46,0.40,0.32),fract(tone*3.7)); if(tone>0.76) alb=vec3(0.050,0.070,0.150); else if(tone>0.66) alb=vec3(0.235,0.045,0.034); if(m==1) alb*=0.62; vec2 sz=m==2?vec2(3.4,1.0):(m==3?vec2(0.6,0.7):vec2(1.0,2.6)); vec2 q=uv*sz; vec4 n1=texture(tNoise2,q*0.9+tone*3.1), n2=texture(tNoise2,q*vec2(9.0,2.3)+tone); alb*=0.74+0.52*n1.r; alb*=1.0-0.30*smoothstep(0.55,0.85,n1.g)*smoothstep(0.55,0.05,vI.z); /* the hem has swept many floors */
     if(near>0.01){ vec2 th=q*vec2(420.0,420.0); vec3 up=normalize(cross(N,vec3(0.31,0.05,0.95))+1e-4), si=cross(up,N); N=normalize(N+(si*(n2.r-0.5)+up*(n2.b-0.5))*0.34*near); alb*=1.0-0.16*near*(0.5+0.5*sin(th.x))*(0.5+0.5*sin(th.y))*smoothstep(0.0022,0.0006,px); }
     float d=9.0,a=0.0; if(m==2){ d=(1.0-uv.y)*1.0; a=uv.x*3.4; } else if(m==3){ d=(1.0-uv.y)*0.72; a=uv.x*0.6; } else if(m==4){ d=(1.0-uv.y)*2.5; a=uv.x*1.1; float e=min(uv.x,1.0-uv.x)*1.05+0.012; if(e<d){ d=e*2.6; a=uv.y*2.5; } } float h=(m==1?0.0:c_hem(d,a,px*1.4))*(1.0-smoothstep(12.0,30.0,dist)); h*=0.55+0.45*n2.g; alb=mix(alb,vec3(0.95,0.60,0.20),h); me=h*0.85; ro=mix(ro,0.36,h);
-    thin=cloth?mix(0.10,1.0,smoothstep(0.05,0.75,fly))*(1.0-0.7*h)*(1.0-0.55*cav):0.0; }
-  alb*=1.0-0.55*cav;
-  float nv=max(dot(N,V),0.02); vec3 col=vec3(0.0), amb=vec3(0.0); vec3 L=normalize(uStar.xyz-vW); float nl=dot(N,L);
-  { vec3 s=n_star(vW,0.03); if(s.r+s.g+s.b>0.0005) s*=n_castb(vW,0.24); float g=pow(1.0-nv,3.0);
-    vec3 a=alb*(1.0-me)/L_PI*max(nl,0.0)*s*0.80;
+    thin=cloth?mix(0.05,1.0,smoothstep(0.08,0.62,fly))*(1.0-0.7*h)*(1.0-0.25*cav):0.0; }
+  alb*=1.0-0.20*cav;
+  float nv=max(dot(N,V),0.02); thin*=mix(1.0,0.30,smoothstep(0.25,0.95,nv)); vec3 col=vec3(0.0), amb=vec3(0.0); vec3 L=normalize(uStar.xyz-vW); float nl=dot(N,L);
+  { vec3 s=n_star(vW,0.03); if(s.r+s.g+s.b>0.0005) s*=n_castb(vW,1.5); float g=pow(1.0-nv,3.0);
+    vec3 a=alb*(1.0-me)/L_PI*max(nl*0.84+0.16,0.0)*s*0.80; /* cloth scatters: it never goes black between front and back light */
     /* light that comes through: the thread keeps the deep half of the colour, every fold is a second and a third layer */
-    a+=alb*mix(vec3(1.0),alb*1.5,0.55)/L_PI*thin*pow(max(-nl,0.0),0.7)*s*1.10;
-    a+=l_brdf(N,V,L,mix(vec3(0.04),alb,me),max(ro,0.30),me)*s*(cloth||m==1?0.65:1.1)*smoothstep(-0.10,0.06,nl);
+    a+=alb*mix(vec3(1.0),alb*1.5,0.55)/L_PI*thin*pow(clamp(0.24-nl*0.82,0.0,1.0),0.7)*s*1.05;
+    a+=l_brdf(N,V,L,mix(vec3(0.04),alb,me),max(ro,0.30),me)*s*(cloth||m==1?0.65:1.5)*smoothstep(-0.10,0.06,nl);
     /* the nap of the cloth and the down on the skin catch it along every edge */
     a+=(alb*0.55+0.05)*g*smoothstep(-0.95,0.10,nl)*s*0.34; col+=a/(1.0+l_max3(a)*0.62); }
   amb=(alb*(1.0-me)/L_PI+0.02*pow(1.0-nv,4.0))*(n_glow(vW,N)*1.15+uRoseGlow*0.010*(0.25+0.75*max(dot(N,normalize(vec3(0.0,N_RY,N_ZG)-vW)),0.0))*n_pulse(vW.z))*(1.0-0.6*cav); col+=amb;

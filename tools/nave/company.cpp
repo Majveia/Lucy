@@ -58,30 +58,30 @@ static vector<Clip> clips() {
     Pose d{-.05f, .95f, .02f, 5, -7, -5, 10, -17, 8, -8, -26, -6, {{166, 34, .93f, .6f, 24, .12f}, {140, -2, .98f, .7f, 30, .10f}}, {{-.13f, .06f, 0, -14, 20}, {.13f, -.04f, 0, 14, 48}}};
     Pose e{.00f, .70f, -.10f, 0, 26, 0, 0, 34, 0, 0, 20, 0, {{58, -56, .98f, .2f, 10, .25f}, {58, -56, .98f, .2f, 10, .25f}}, {{-.19f, .05f, 0, -28, 0}, {.19f, .03f, 0, 28, 0}}};
     Pose f{.06f, .84f, -.02f, -6, 6, 4, -8, 4, -5, 6, -8, 4, {{88, -8, .95f, .6f, 24, .22f}, {92, 6, .95f, .6f, 24, .22f}}, {{-.19f, .12f, 0, -26, 24}, {.17f, -.01f, 0, 24, 0}}};
-    C.push_back({"offering", {a, b, flip(a), flip(b), c, d, e, f}, 0, .99f, 3.3f, 2.70f, .95f, .035f, 1}); }
+    C.push_back({"offering", {a, b, flip(a), flip(b), c, d, e, f}, 0, .99f, 3.1f, 2.60f, .42f, .035f, 1}); }
   { // the turn: one palm takes, one palm gives. The skirt stands out like a bell and the mantle flies behind
     Pose a{.02f, .93f, .00f, 0, -2, 3, 0, -6, 5, 12, -8, 13, {{98, 4, .97f, .5f, -14, .20f}, {118, 12, .97f, .6f, 30, .12f}}, {{-.06f, .00f, 0, -10, 4}, {.13f, .06f, 0, 24, 30}}};
     Pose b{-.01f, .90f, .01f, 0, 0, -2, 0, -3, -2, 10, -4, 9, {{90, 14, .95f, .5f, -14, .22f}, {126, 18, .95f, .6f, 30, .14f}}, {{-.06f, .02f, .05f, -10, 24}, {.12f, .02f, 0, 24, 6}}};
     Pose c = a, d = b; c.a[1].raise = 150; c.a[1].az = 24; d.a[1].raise = 158; d.a[1].reach = .9f; c.cp = -12; d.cp = -10; c.hp = -18;
-    C.push_back({"turn", {a, b, a, b, c, d, a, b}, 2, 1.00f, 4.6f, 2.25f, .80f, .02f, 1}); }
+    C.push_back({"turn", {a, b, a, b, c, d, a, b}, 2, 1.00f, 4.6f, 2.20f, .45f, .02f, 1}); }
   { // the stamp: low, wide, on the drum. The knee comes up between the beats, the foot comes down on them, the elbows lead
     Pose a{.09f, .70f, .02f, -16, 17, 5, -20, 16, -8, 12, 2, 4, {{124, -22, .86f, 1.f, 8, .55f}, {52, 58, .82f, .9f, -8, .60f}}, {{-.30f, .08f, 0, -34, 26}, {.27f, .05f, 0, 34, 0}}};
     Pose b{.10f, .80f, -.02f, 6, 12, 9, 12, 8, -10, -4, -4, 6, {{92, 40, .70f, 1.f, 10, .55f}, {96, -30, .74f, 1.f, 10, .55f}}, {{-.17f, .30f, .40f, -20, 34}, {.20f, -.03f, 0, 34, 0}}};
     Pose c{.00f, .66f, -.06f, 0, 24, 0, 0, 26, 0, 0, 6, 0, {{78, -34, .92f, 1.f, 6, .4f}, {78, -34, .92f, 1.f, 6, .4f}}, {{-.33f, .06f, 0, -38, 0}, {.33f, .06f, 0, 38, 0}}};
     Pose d{.00f, .90f, .03f, 0, -2, 0, 0, -12, 0, 0, -18, 0, {{148, 16, .94f, .9f, 26, .2f}, {148, 16, .94f, .9f, 26, .2f}}, {{-.24f, .06f, 0, -30, 34}, {.24f, .06f, 0, 30, 34}}};
     vector<Pose> k; for (int i = 0; i < 6; i++) { k.push_back(i & 1 ? flip(a) : a); k.push_back(i & 1 ? flip(b) : b); } k.push_back(c); k.push_back(d); k.push_back(c); k.push_back(flip(b));
-    C.push_back({"stamp", k, 0, .60f, 2.7f, 1.50f, .30f, .0f, 2}); }
+    C.push_back({"stamp", k, 0, .60f, 2.7f, 1.45f, .15f, .0f, 2}); }
   { // the lunge: the whole body one diagonal, from the edge of the back foot to the fingertips, then over the top to the other side
     Pose a{.30f, .63f, .06f, 24, 6, 15, 10, -2, 17, 26, -16, 8, {{74, -30, 1.0f, .5f, 16, .16f}, {134, 16, 1.0f, .6f, 24, .08f}}, {{-.62f, -.12f, 0, -22, 30}, {.46f, .10f, 0, 48, 0}}};
     Pose b{.33f, .60f, .07f, 26, 8, 17, 14, 2, 19, 20, -10, 10, {{84, -40, 1.0f, .6f, 24, .16f}, {124, 6, 1.0f, .6f, 30, .10f}}, {{-.62f, -.12f, 0, -22, 36}, {.46f, .10f, 0, 48, 0}}};
     Pose c{.02f, .90f, .00f, 4, -4, 2, 0, -10, 2, 0, -18, 0, {{158, 40, .92f, .8f, 20, .16f}, {160, 40, .92f, .8f, 20, .16f}}, {{-.20f, .02f, .10f, -14, 30}, {.18f, .02f, 0, 16, 26}}};
     Pose d{-.13f, .82f, .03f, -12, 4, -8, -6, 4, -8, -14, -4, -6, {{128, 40, .90f, .8f, 14, .2f}, {104, 10, .92f, .7f, 14, .2f}}, {{-.36f, .08f, 0, -36, 0}, {.32f, -.03f, 0, 20, 34}}};
-    C.push_back({"lunge", {a, b, c, d, flip(a), flip(b), flip(c), flip(d)}, 0, .97f, 3.7f, 2.85f, .95f, .0f, 1}); }
+    C.push_back({"lunge", {a, b, c, d, flip(a), flip(b), flip(c), flip(d)}, 0, .97f, 3.5f, 2.70f, .45f, .0f, 1}); }
   { // the crowd: weight from side to side, hands together over the head, open again
     Pose a{.08f, .88f, .00f, -6, 2, 6, -8, -4, -7, 6, -14, 5, {{166, 52, .84f, 1.f, 16, .2f}, {166, 52, .84f, 1.f, 16, .2f}}, {{-.15f, .08f, 0, -20, 34}, {.14f, .00f, 0, 20, 0}}};
     Pose b{.00f, .92f, .01f, 0, 0, 0, 0, -8, 0, 0, -18, 0, {{140, 14, .94f, .9f, 24, .15f}, {140, 14, .94f, .9f, 24, .15f}}, {{-.14f, .04f, 0, -20, 12}, {.14f, .04f, 0, 20, 12}}};
     Pose c = flip(a), d = b; d.a[0].raise = 122; d.a[0].az = 4; d.cr = 6; d.hy = -12; Pose e = a; e.a[0] = {96, -6, .95f, .6f, 20, .2f}; e.cr = -11; Pose f = flip(d), g = flip(e);
-    C.push_back({"crowd", {a, b, c, d, e, b, g, f}, 0, .98f, 3.0f, 2.30f, .30f, .03f, 1}); }
+    C.push_back({"crowd", {a, b, c, d, e, b, g, f}, 0, .98f, 2.9f, 2.20f, .12f, .03f, 1}); }
   return C;
 }
 /** the pose at a beat: hits on the beat, rests on it for a moment, then swings on. Hands and head follow a little later than the hips */
@@ -153,11 +153,11 @@ struct Sim {
     for (int col = 0; col < 2; col++) for (int j = col; j + 1 < P.nv; j += 2) for (int i = 0; i < P.nu; i++) link(id(p, i, j), id(p, i, j + 1), lv(U(i), W(j + .5f)), 0);
     for (int j = 0; j + 1 < P.nv; j++) for (int i = 0; i < (P.closed ? P.nu : P.nu - 1); i++) { F a = lu(U(i + .5f), W(j + .5f)), b = lv(U(i + .5f), W(j + .5f)), d = sqrtf(a * a + b * b); link(id(p, i, j), id(p, i + 1, j + 1), d, soft); link(id(p, i + 1, j), id(p, i, j + 1), d, soft); }
     for (int j = 0; j < P.nv; j++) for (int i = 0; i < (P.closed ? P.nu : P.nu - 2); i++) link(id(p, i, j), id(p, i + 2, j), 2 * lu(U(i + 1), W(j)), bend); for (int j = 0; j + 2 < P.nv; j++) for (int i = 0; i < P.nu; i++) link(id(p, i, j), id(p, i, j + 2), 2 * lv(U(i), W(j + 1)), bend); }
-  static V3 hoodRim(const Skel &s, F u) { F a = (u - .5f) * 2 * 152 * DEG; F r = 1 + .10f * expf(-powf(a * 1.4f, 2)); return s.head + s.H * V3{sinf(a) * .122f, cosf(a) * .150f * r + .002f, .098f - .030f * fabsf(sinf(a * .5f))}; }
+  static V3 hoodRim(const Skel &s, F u) { F a = (u - .5f) * 2 * 152 * DEG; F r = 1 + .10f * expf(-powf(a * 1.4f, 2)); return s.head + s.H * V3{sinf(a) * .113f, cosf(a) * .139f * r + .002f, .080f - .026f * fabsf(sinf(a * .5f))}; }
   static V3 armAt(const Skel &s, int m, F t) { return t < .5f ? mix(s.sh[m], s.el[m], t * 2) : mix(s.el[m], s.wr[m], t * 2 - 1); }
   void targets(const Skel &s, vector<V3> &t) const {
     { const Piece &P = PC[0]; for (int j = 0; j < 2; j++) for (int i = 0; i < P.nu; i++) { F a = 2 * PI * i / P.nu; t[id(0, i, j)] = s.pel + s.P * V3{cosf(a) * (.138f + .010f * j), .120f - .034f * j, sinf(a) * (.110f + .010f * j)}; } }
-    for (int m = 0; m < 2; m++) { const Piece &P = PC[1 + m]; for (int i = 0; i < P.nu; i++) t[id(1 + m, i, 0)] = armAt(s, m, mixf(.04f, .985f, F(i) / (P.nu - 1))); }
+    for (int m = 0; m < 2; m++) { const Piece &P = PC[1 + m]; for (int i = 0; i < P.nu; i++) t[id(1 + m, i, 0)] = armAt(s, m, mixf(.06f, .93f, F(i) / (P.nu - 1))); }
     { const Piece &P = PC[3]; for (int i = 0; i < P.nu; i++) { F u = F(i) / (P.nu - 1); t[id(3, i, 0)] = hoodRim(s, u); } for (int m = 0; m < 2; m++) for (int j = 10; j < 12; j++) t[id(3, m ? P.nu - 1 : 0, j)] = s.chest + s.C * V3{(m ? 1 : -1) * (.098f + .012f * (j - 10)), .126f - .022f * (j - 10), .098f + .010f * (j - 10)}; }
   }
   void init(const Skel &s) {
@@ -165,9 +165,9 @@ struct Sim {
     // skirt: a cone of cloth, belted at the waist
     { F L = c.skirt, C1 = c.hem; const Piece &P = PC[0]; auto R = [=](F t) { return mixf(.80f, C1, t * (.65f + .35f * t)); }; grid(0, [=](F, F t) { return R(t) / P.nu; }, [=](F, F) { return L / (P.nv - 1); }, 2e-6f, 3e-3f); for (int j = 0; j < P.nv; j++) for (int i = 0; i < P.nu; i++) { F a = 2 * PI * i / P.nu, t = F(j) / (P.nv - 1), r = mixf(.13f, .46f, t) + .015f * sinf(a * 9 + j * .3f) * t; int k = id(0, i, j); x[k] = s.pel + V3{cosf(a) * r, .12f - t * L * .9f, sinf(a) * r}; th[k] = .013f; den[k] = .17f; if (j < 2) im[k] = 0; } }
     // sleeves: a curtain from the shoulder to the wrist, longest at the hand
-    for (int m = 0; m < 2; m++) { const Piece &P = PC[1 + m]; auto Lv = [](F u) { return mixf(.34f, .86f, ss(0, 1, u)); }; grid(1 + m, [=](F, F t) { return .525f * mixf(1.f, 1.5f, t) / (P.nu - 1); }, [=](F u, F) { return Lv(u) / (P.nv - 1); }, 2e-6f, 4e-3f); for (int j = 0; j < P.nv; j++) for (int i = 0; i < P.nu; i++) { F u = F(i) / (P.nu - 1), t = F(j) / (P.nv - 1); int k = id(1 + m, i, j); x[k] = armAt(s, m, mixf(.04f, .985f, u)) + V3{0, -t * Lv(u), -.03f * t + .01f * sinf(i * 1.3f) * t}; th[k] = .015f; den[k] = .085f; if (j == 0) im[k] = 0; } }
+    for (int m = 0; m < 2; m++) { const Piece &P = PC[1 + m]; auto Lv = [](F u) { return mixf(.20f, .56f, ss(0, 1, u)); }; grid(1 + m, [=](F, F t) { return .525f * mixf(1.f, 1.28f, t) / (P.nu - 1); }, [=](F u, F) { return Lv(u) / (P.nv - 1); }, 2e-6f, 4e-3f); for (int j = 0; j < P.nv; j++) for (int i = 0; i < P.nu; i++) { F u = F(i) / (P.nu - 1), t = F(j) / (P.nv - 1); int k = id(1 + m, i, j); x[k] = armAt(s, m, mixf(.06f, .93f, u)) + V3{0, -t * Lv(u), -.03f * t + .01f * sinf(i * 1.3f) * t}; th[k] = .015f; den[k] = .085f; if (j == 0) im[k] = 0; } }
     // the mantle: a hood deep enough to hide a face, a clasp on the breast, then down the back to the ground and beyond it
-    { const Piece &P = PC[3]; F L = c.mantle; const F wide = c.wide; auto Wd = [wide](F t) { return mixf(.66f, .58f, ss(.02f, .16f, t)) + .55f * wide * ss(.16f, .80f, t); }; /* a veil, not a blanket: the back, the waist and the arms stay readable */ grid(3, [=](F, F t) { return Wd(t) / (P.nu - 1); }, [=](F u, F t) { F e = fabsf(2 * u - 1); return L / (P.nv - 1) * mixf(1.f, .72f, e * e * ss(.0f, .2f, .2f - t * .8f) + 0.f) * mixf(1.f, .82f, e * e * ss(.3f, 1.f, t)); }, 2e-6f, 3e-3f);
+    { const Piece &P = PC[3]; F L = c.mantle; const F wide = c.wide; auto Wd = [wide](F t) { return mixf(.61f, .52f, ss(.02f, .16f, t)) + .55f * wide * ss(.16f, .80f, t); }; /* a veil, not a blanket: the back, the waist and the arms stay readable */ grid(3, [=](F, F t) { return Wd(t) / (P.nu - 1); }, [=](F u, F t) { F e = fabsf(2 * u - 1); return L / (P.nv - 1) * mixf(1.f, .72f, e * e * ss(.0f, .2f, .2f - t * .8f) + 0.f) * mixf(1.f, .82f, e * e * ss(.3f, 1.f, t)); }, 2e-6f, 3e-3f);
       for (int j = 0; j < P.nv; j++) for (int i = 0; i < P.nu; i++) { F u = F(i) / (P.nu - 1), t = F(j) / (P.nv - 1), arc = t * L, a = (u - .5f) * 2; V3 p; F hood = .42f; V3 rim = hoodRim(s, u); if (arc < hood) { F f = arc / hood, ph = f * 125 * DEG; F side = sinf(a * 152 * DEG * mixf(1, .62f, f)), top = cosf(a * 152 * DEG * mixf(1, .62f, f)); V3 back = s.head + s.H * V3{side * .165f, (top * .5f + .5f) * .165f * cosf(ph) - .14f * f, -.02f - .165f * sinf(ph)}; p = mix(rim, back, ss(0, .35f, f)); } else { F f = (arc - hood) / (L - hood); F w = mixf(.19f, .19f + .16f * wide, sat(f * 2)); F an = a * mixf(80, 66, f) * DEG; p = s.neck + V3{sinf(an) * w, .02f - (arc - hood), -cosf(an) * mixf(.19f, .30f, f) - .02f}; if (p.y < .03f) { p.z -= (.03f - p.y); p.y = .03f + .004f * (i % 3); } } int k = id(3, i, j); x[k] = p; th[k] = .024f; den[k] = .075f; if (j == 0 || ((i == 0 || i == P.nu - 1) && (j == 10 || j == 11))) im[k] = 0; } }
     q = x; pin = x; targets(s, pin); for (int i = 0; i < N; i++) if (im[i] == 0) x[i] = q[i] = pin[i];
   }

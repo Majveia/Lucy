@@ -106,7 +106,7 @@ void main(){
   vec3 rf=n_refl(vW+Ng*0.05,R,ro)*occ; vec3 dif=alb*(1.0-me)*E/L_PI; vec3 amb=dif+Fe*(base+rf); vec3 col=amb;
   { /* the star, seen through the window from here */ if(uKey.w>0.5&&abs(vW.x)>14.9&&vW.y<23.0&&vW.z>N_ZX0) vis=n_arcade(vW); if(vis>0.004&&uKey.x>0.001){ vec3 s=n_star(vW,0.02+0.02*uKb.w); if(uKb.w>0.01) s=mix(s,s*1.5+n_wash(vW)*0.45,uKb.w); s*=vis; if(s.r+s.g+s.b>0.0005){ if(!low) s*=n_cast(vW+Ng*0.02); vec3 L=normalize(uStar.xyz-vW); float nl=max(dot(N,L),0.0)*smoothstep(-0.02,0.06,dot(Ng,L)); vec3 a_=alb*(1.0-me)/L_PI*n_rake(nl)*s+l_brdf(N,V,L,alb*me,max(ro,0.20+0.08*uKb.w),me)*s*mix(1.0,mix(0.16,0.8,me),uKb.w); col+=a_/(1.0+l_max3(a_)*mix(0.95,1.0,uKb.w)); /* a soft shoulder: stone never burns, in no colour */ } } }
   { vec3 l=uPlayer+vec3(0.0,1.1,0.0)-vW; float r2=dot(l,l); float w=clamp(1.0-r2/(uRiderLight.w*uRiderLight.w),0.0,1.0); if(w>0.0) col+=l_brdf(N,V,l/sqrt(r2+1e-4),alb,max(ro,0.14),me)*uRiderLight.rgb*(w*w/(r2+0.6))*3.0; }
-  if(uPool.w>0.01) col+=(alb*(1.0-me)/L_PI+Fe*0.10)*n_glow(vW,N)*occ;
+  if(uPool.w>0.01){ /* the lit floor shines up under the fallen slabs: that is what sets them on the ground */ float rub=step(vW.y,4.6)*step(abs(vW.x),10.7); col+=(alb*(1.0-me)/L_PI+Fe*0.10)*n_glow(vW,N)*mix(occ,1.0-0.35*cav,rub)*(1.0+(2.6-1.2*clamp(N.y,0.0,1.0))*rub); }
   float pl=l_pulse(vW,34.0,1.3); if(pl>0.002) col+=(alb+Fe*0.6)*vec3(1.0,0.62,0.26)*pl*1.4;
   col+=emi; lucyOut(col,clamp(l_luma(amb)/max(l_luma(col),1e-5),0.0,1.0),N,alb,ro,me);
 }`;
