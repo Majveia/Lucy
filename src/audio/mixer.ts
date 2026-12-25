@@ -22,17 +22,34 @@ const ROOMS: Record<string, Room> = {
   eye: { lo: 7.6, hi: 4.0, x: 1500, pre: 0.03, build: 0.11, cut: 10500, er: [[0.037, 0.18, 0.05], [0.061, 0.05, 0.18]] },
   night: { lo: 2.4, hi: 0.9, x: 800, pre: 0.09, build: 0.1, cut: 5200, er: [[0.42, 0.1, 0.05], [0.66, 0.02, 0.07]] },
 };
-export function makeRoom(ac: BaseAudioContext, id: string, cap = 9): AudioBuffer {
-  const R = ROOMS[id] ?? ROOMS.deep, sr = ac.sampleRate, k = Math.min(1, cap / R.lo), T = Math.min(cap, R.lo), n = Math.ceil((T + R.pre) * sr), b = ac.createBuffer(2, n, sr); let s = 0x2f6e2b1 + id.length * 7919; const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s | 0) / 2147483648; };
-  let sum = 0; const p0 = Math.floor(R.pre * sr), ax = 1 - Math.exp((-2 * Math.PI * R.x) / sr);
-  for (let c = 0; c < 2; c++) {
-    const d = b.getChannelData(c); let l1 = 0, l2 = 0, l3 = 0; const rl = Math.exp(-6.91 / (R.lo * k * sr)), rh = Math.exp(-6.91 / (R.hi * k * sr)); let gl = 1, gh = 1, bu = 0; const kb = 1 - Math.exp(-1 / (R.build * sr)); let ac1 = 0;
-    for (let i = p0; i < n; i++) { if (((i - p0) & 255) === 0) { const f = R.cut * (0.35 + 0.65 * Math.exp((-(i - p0) / sr) * 1.1)); ac1 = 1 - Math.exp((-2 * Math.PI * f) / sr); } const x = rnd() + rnd(); l1 += (x - l1) * ax; const h = x - l1; l2 += (h - l2) * ac1; l3 += (l1 - l3) * 0.0052; bu += (1 - bu) * kb; gl *= rl; gh *= rh; d[i] = ((l1 - l3) * gl * 1.25 + l2 * gh * 0.62) * bu; }
-    const fo = Math.floor(sr * 0.25); for (let i = 0; i < fo; i++) d[n - 1 - i] *= i / fo; for (let i = 0; i < n; i++) sum += d[i] * d[i];
+
+/**
+ * The same rooms without convolution. A convolver hands its long tail to a background thread; on a machine that is too busy that work
+ * piles up without limit (gigabytes, measured). Here eight delays feed one another through an orthonormal matrix: every loop loses exactly
+ * what the room's two decay times ask for, two pairs of allpasses build the field, four of the delays drift a little so nothing rings.
+ */
+export class Hall {
+  readonly input: GainNode; readonly output: GainNode; private all: AudioNode[] = []; private lfo: OscillatorNode[] = [];
+  constructor(ac: BaseAudioContext, id: string, level = 1) {
+    const R = ROOMS[id] ?? ROOMS.deep, S = SIZE[id] ?? 1; const keep = <T extends AudioNode>(n: T) => { this.all.push(n); return n; }; const G = (v: number) => { const g = keep(ac.createGain()); g.gain.value = v; g.channelCount = 1; g.channelCountMode = 'explicit'; return g; }; const D = (t: number) => { const d = keep(ac.createDelay(Math.max(0.2, t + 0.02))); d.delayTime.value = Math.max(130 / ac.sampleRate, t); d.channelCount = 1; d.channelCountMode = 'explicit'; return d; };
+    this.input = keep(ac.createGain()); this.input.channelCount = 2; this.input.channelCountMode = 'explicit'; this.output = keep(ac.createGain()); this.output.gain.value = level; const split = keep(ac.createChannelSplitter(2)), mix = keep(ac.createChannelMerger(2)); this.input.connect(split);
+    const cut = keep(ac.createBiquadFilter()); cut.type = 'lowpass'; cut.frequency.value = R.cut; cut.Q.value = 0.4; const low = keep(ac.createBiquadFilter()); low.type = 'highpass'; low.frequency.value = 40; low.Q.value = 0.6; mix.connect(cut).connect(low).connect(this.output);
+    // the field: pre-delay, then allpasses (the last one long: how slowly the room answers)
+    const field = [0, 1].map(c => { const pre = D(R.pre + c * 0.0013); split.connect(pre, c); let n: AudioNode = pre; for (const [t, g] of [[0.0047 + c * 0.0006, 0.68], [0.0089 + c * 0.0011, 0.66], [0.0213 + c * 0.0032, 0.6], [Math.min(0.17, 0.012 + R.build * 0.42) * (1 + c * 0.13), 0.58]] as [number, number][]) { const sum = G(1), d = D(t), fb = G(g), ff = G(-g), out = G(1); n.connect(sum); sum.connect(d); d.connect(fb).connect(sum); sum.connect(ff).connect(out); d.connect(out); n = out; } return n; });
+    // the loops
+    const bus = G(-0.25), lines = [31.1, 36.7, 41.9, 47.3, 53.9, 61.1, 68.3, 77.7].map(ms => (ms / 1000) * S); lines.forEach((t, i) => {
+      const into = G(1), d = D(t), sh = keep(ac.createBiquadFilter()), loss = G(Math.pow(10, (-3 * t) / R.lo)); sh.type = 'highshelf'; sh.frequency.value = R.x; sh.gain.value = -60 * t * (1 / R.hi - 1 / R.lo);
+      field[i & 1].connect(into); into.connect(d); d.connect(sh).connect(loss); loss.connect(into); loss.connect(bus); bus.connect(into); const tap = G((i >> 1) & 1 ? -1 : 1); loss.connect(tap); tap.connect(mix, 0, i & 1); const cross = G((i & 4 ? -1 : 1) * 0.32); loss.connect(cross); cross.connect(mix, 0, (i + 1) & 1);
+      if (i % 2 === (i >> 2)) { const o = ac.createOscillator(), a = G(0.00016 + 0.00007 * i * S); o.frequency.value = 0.11 + i * 0.053; o.connect(a).connect(d.delayTime); o.start(); this.lfo.push(o); }
+    });
+    // the first echoes, a little dull, straight to the ear
+    if (R.er.length) { const mono = keep(ac.createGain()); mono.channelCount = 1; mono.channelCountMode = 'explicit'; const dull = keep(ac.createBiquadFilter()); dull.type = 'lowpass'; dull.frequency.value = 4200; dull.Q.value = 0.3; this.input.connect(mono); mono.connect(dull); for (const [t, L, Rr] of R.er) { const d = D(t), l = G(L * 0.8 / level), r = G(Rr * 0.8 / level); dull.connect(d); d.connect(l); l.connect(mix, 0, 0); d.connect(r); r.connect(mix, 0, 1); } }
   }
-  const g = 1 / Math.sqrt(sum / 2); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] *= g; for (const [t, L, Rr] of R.er) { const a = (c ? Rr : L) * 0.8, i0 = Math.floor(t * sr); let y = 0; for (let j = 0; j < 90 && i0 + j < n; j++) { y += ((j === 0 ? 1 : 0) - y) * 0.42; d[i0 + j] += y * a; } } }
-  return b;
+  free() { for (const o of this.lfo) { try { o.stop(); o.disconnect(); } catch { /* already gone */ } } for (const n of this.all) { try { n.disconnect(); } catch { /* already gone */ } } this.all = []; this.lfo = []; }
 }
+/** how large the loops are, and the level that gives every room the loudness of its measured counterpart (tools/audio/rooms.mjs) */
+const SIZE: Record<string, number> = { nave: 1.35, sea: 1.3, garden: 0.55, dunes: 1.2, deep: 1.6, eye: 1.4, night: 1 };
+export const LEVEL: Record<string, number> = { nave: 0.203, sea: 0.215, garden: 0.42, dunes: 0.218, deep: 0.214, eye: 0.214, night: 0.278 };
 
 /**
  *  tonal layers -> pump (kick breath) -> tone (air high-pass, dive low-pass) -> music -> duck -> carve -> gate -> glue -> limiter -> master
@@ -42,9 +59,9 @@ export function makeRoom(ac: BaseAudioContext, id: string, cap = 9): AudioBuffer
  */
 export class Mixer {
   readonly pump: GainNode; readonly tone: GainNode; readonly over: GainNode; readonly music: GainNode; readonly duck: GainNode; readonly sfx: GainNode; readonly amb: GainNode; readonly voice: GainNode; readonly send: GainNode; readonly echo: GainNode; readonly pre: GainNode; readonly gate: GainNode; readonly master: GainNode; readonly air: BiquadFilterNode; readonly dive: BiquadFilterNode; readonly wetPump: GainNode; readonly sfxDuck: GainNode; readonly ambDuck: GainNode; readonly carve: BiquadFilterNode; readonly analyser: AnalyserNode; readonly noise: AudioBuffer;
-  private room: { id: string; conv: ConvolverNode; g: GainNode } | null = null; private irs = new Map<string, AudioBuffer>(); cap: number;
+  private room: { id: string; hall: Hall; g: GainNode } | null = null;
   constructor(readonly ac: BaseAudioContext, readonly level: number, beat: number) {
-    const G = (v = 1) => { const g = ac.createGain(); g.gain.value = v; return g; }; this.cap = level <= 0 ? 2.6 : level === 1 ? 4.5 : 9;
+    const G = (v = 1) => { const g = ac.createGain(); g.gain.value = v; return g; };
     this.pump = G(); this.wetPump = G(); this.tone = G(); this.over = G(); this.music = G(); this.duck = G(); this.sfx = G(); this.amb = G(); this.voice = G(); this.send = G(); this.echo = G(); this.pre = G(); this.gate = G(); this.master = G(0.9); this.sfxDuck = G(); this.ambDuck = G();
     this.air = ac.createBiquadFilter(); this.air.type = 'highpass'; this.air.frequency.value = 18; this.air.Q.value = 0.6; this.dive = ac.createBiquadFilter(); this.dive.type = 'lowpass'; this.dive.frequency.value = 20000; this.dive.Q.value = 0.5;
     this.pump.connect(this.tone); this.tone.connect(this.air).connect(this.dive).connect(this.music); this.wetPump.connect(this.over); this.over.connect(this.music); this.carve = ac.createBiquadFilter(); this.carve.type = 'peaking'; this.carve.frequency.value = 2300; this.carve.Q.value = 0.6; this.carve.gain.value = 0; this.music.connect(this.duck).connect(this.carve).connect(this.gate); this.sfx.connect(this.sfxDuck).connect(this.gate); this.amb.connect(this.ambDuck).connect(this.gate); this.gate.connect(this.pre); this.voice.connect(this.pre);
@@ -69,10 +86,9 @@ export class Mixer {
   sweep(now: number) { if (this.trash.length && this.trash.some(t => t.at <= now)) { const due = this.trash.filter(t => t.at <= now); this.trash = this.trash.filter(t => t.at > now); for (const t of due) { try { t.f(); } catch { /* already gone */ } } } }
   /** walk into another space; the old one rings out behind you */
   space(id: RealmId | string, now: number, fadeS = 1.6) {
-    if (this.room?.id === id) return; let ir = this.irs.get(id); if (!ir) { ir = makeRoom(this.ac, id, this.cap); this.irs.set(id, ir); if (this.irs.size > 2) for (const k of this.irs.keys()) if (k !== id && k !== this.room?.id) { this.irs.delete(k); break; } }
-    const conv = this.ac.createConvolver(); conv.normalize = false; conv.buffer = ir; const g = this.ac.createGain(); g.gain.value = 0; this.send.connect(conv).connect(g).connect(this.wetPump); g.gain.setValueAtTime(this.room ? 0 : 1, now); g.gain.linearRampToValueAtTime(1, now + fadeS);
-    const old = this.room; if (old) { try { this.send.disconnect(old.conv); } catch { /* already gone */ } old.g.gain.setTargetAtTime(0, now + fadeS * 0.5, fadeS); this.later(now + fadeS * 5 + 1, () => { old.conv.disconnect(); old.g.disconnect(); }); } this.room = { id, conv, g };
+    if (this.room?.id === id) return; const hall = new Hall(this.ac, id, LEVEL[id] ?? LEVEL.deep), g = this.ac.createGain(); g.gain.value = 0; this.send.connect(hall.input); hall.output.connect(g).connect(this.wetPump); g.gain.setValueAtTime(this.room ? 0 : 1, now); g.gain.linearRampToValueAtTime(1, now + fadeS);
+    const old = this.room; if (old) { try { this.send.disconnect(old.hall.input); } catch { /* already gone */ } old.g.gain.setTargetAtTime(0, now + fadeS * 0.5, fadeS); this.later(now + fadeS * 5 + 1, () => { old.hall.free(); old.g.disconnect(); }); } this.room = { id, hall, g };
   }
   /** silence that is really silent: forget every tail */
-  flush(now: number) { const r = this.room; if (!r) return; try { this.send.disconnect(r.conv); } catch { /* fine */ } r.g.gain.cancelScheduledValues(now); r.g.gain.setTargetAtTime(0, now, 0.012); const dead = r; this.later(now + 0.4, () => { dead.conv.disconnect(); dead.g.disconnect(); }); const id = r.id; this.room = null; this.space(id, now, 0.01); }
+  flush(now: number) { const r = this.room; if (!r) return; try { this.send.disconnect(r.hall.input); } catch { /* fine */ } r.g.gain.cancelScheduledValues(now); r.g.gain.setTargetAtTime(0, now, 0.012); const dead = r; this.later(now + 0.4, () => { dead.hall.free(); dead.g.disconnect(); }); const id = r.id; this.room = null; this.space(id, now, 0.01); }
 }
