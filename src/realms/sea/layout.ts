@@ -20,8 +20,10 @@ export const glass = new THREE.Vector4(0, 60, 0.05, 0.02);
 export const rise = new THREE.Vector4(0, 0, 0, 38); const EC = Math.cos(20 * RAD), ES = Math.sin(20 * RAD); export const AXIS = { x: FX * EC + RX * ES, z: FZ * EC + RZ * ES };
 /** rings from her breathing: height, wave number, frequency */
 export const ring = new THREE.Vector4(0, Math.PI * 2 / 82, Math.sqrt(9.81 * Math.PI * 2 / 82), 0);
-export function seaRise(x: number, z: number, t = 0): number { if (!rise.x && !rise.z && !ring.x) return 0; const dx = x - HEART.x, dz = z - HEART.z, al = (dx * AXIS.x + dz * AXIS.z - 60) / 190, cr = (dx * -AXIS.z + dz * AXIS.x) / 105; let y = rise.x * Math.exp(-al * al - cr * cr); const d = Math.hypot(dx, dz), q = (d - rise.y) / rise.w; y += rise.z * Math.exp(-q * q); if (ring.x) y += ring.x * Math.cos(ring.y * d - ring.z * t) * Math.exp(-d / 560) * ss(70, 150, d); return y; }
-export const layoutUniforms = { uRise: { value: rise }, uRing: { value: ring }, uAx: { value: new THREE.Vector4(FX, FZ, RX, RZ) }, uHeartP: { value: new THREE.Vector4(HEART.x, HEART.z, HEART_A, 0) }, uGlass: { value: glass } };
+/** the swell she sends to him: direction xz, half length of its peak, share of its height that runs all around her. A ring (`rise` y z w) steeper in front than behind */
+export const swell = new THREE.Vector4(0, 1, 44, 1);
+export function seaRise(x: number, z: number, t = 0): number { if (!rise.x && !rise.z && !ring.x) return 0; const dx = x - HEART.x, dz = z - HEART.z, al = (dx * AXIS.x + dz * AXIS.z - 60) / 190, cr = (dx * -AXIS.z + dz * AXIS.x) / 105; let y = rise.x * Math.exp(-al * al - cr * cr); const d = Math.hypot(dx, dz); if (rise.z) { const q = (d - rise.y) / (rise.w * (d > rise.y ? 0.84 : 1.3)), k = (dx * swell.y - dz * swell.x) / swell.z; y += rise.z * Math.exp(-q * q) * (swell.w + (1 - swell.w) * (dx * swell.x + dz * swell.y > 0 ? Math.exp(-k * k) : 0)); } if (ring.x) y += ring.x * Math.cos(ring.y * d - ring.z * t) * Math.exp(-d / 560) * ss(70, 150, d); return y; }
+export const layoutUniforms = { uRise: { value: rise }, uSwl: { value: swell }, uRing: { value: ring }, uAx: { value: new THREE.Vector4(FX, FZ, RX, RZ) }, uHeartP: { value: new THREE.Vector4(HEART.x, HEART.z, HEART_A, 0) }, uGlass: { value: glass } };
 
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function seaAmp(x: number, z: number): number {
@@ -41,8 +43,9 @@ float seaGlassK(float dh){ return 1.0-smoothstep(uGlass.x-uGlass.y,uGlass.x,dh);
 /* x swell gain, y chop gain */
 vec2 seaAmp(vec2 p){ float a=dot(p,uAx.xy), c=dot(p,uAx.zw), dh=distance(p,uHeartP.xy); float eye=smoothstep(210.0,470.0,dh); float storm=exp(-l_sq((dh-570.0)/180.0)), leap=exp(-l_sq((a-820.0)/210.0));
   float can=smoothstep(960.0,1080.0,a)*(1.0-smoothstep(1540.0,1660.0,a))*(1.0-smoothstep(90.0,190.0,abs(c))); float s=(0.78+0.8*leap+1.15*storm)*eye*(1.0-0.86*can); float g=seaGlassK(dh); return mix(vec2(s,0.10+0.9*eye),uGlass.zw,g); }
-uniform vec4 uRise,uRing;
-float seaRise(vec2 p){ vec2 d=p-uHeartP.xy, e=uAx.xy*0.9396926+uAx.zw*0.3420201; float al=(dot(d,e)-60.0)/190.0, cr=dot(d,vec2(-e.y,e.x))/105.0; float r=length(d); return uRise.x*exp(-al*al-cr*cr)+uRise.z*exp(-l_sq((r-uRise.y)/uRise.w))+uRing.x*cos(uRing.y*r-uRing.z*uTime)*exp(-r/560.0)*smoothstep(70.0,150.0,r); }
+uniform vec4 uRise,uRing,uSwl;
+float seaSwell(vec2 d, float r){ float k=(d.x*uSwl.y-d.y*uSwl.x)/uSwl.z; return uRise.z*exp(-l_sq((r-uRise.y)/(uRise.w*(r>uRise.y?0.84:1.3))))*(uSwl.w+(1.0-uSwl.w)*(dot(d,uSwl.xy)>0.0?exp(-k*k):0.0)); }
+float seaRise(vec2 p){ vec2 d=p-uHeartP.xy, e=uAx.xy*0.9396926+uAx.zw*0.3420201; float al=(dot(d,e)-60.0)/190.0, cr=dot(d,vec2(-e.y,e.x))/105.0; float r=length(d); return uRise.x*exp(-al*al-cr*cr)+(uRise.z>0.001?seaSwell(d,r):0.0)+uRing.x*cos(uRing.y*r-uRing.z*uTime)*exp(-r/560.0)*smoothstep(70.0,150.0,r); }
 /* xyz displacement, w = 0..1 height inside the wall */
 vec4 seaCanyon(vec2 p, float t){ float a=dot(p,uAx.xy); float w=smoothstep(1040.0,1200.0,a)*(1.0-smoothstep(1470.0,1600.0,a)); if(w<=0.0) return vec4(0.0); float c=dot(p,uAx.zw)-7.0*sin((a-1040.0)*0.0105), r=abs(c), k=(r-33.0)/(r<33.0?15.0:52.0);
   float f=smoothstep(5.0,27.0,r)/(1.0+k*k); float open=seaGlassK(uHeartP.z-a); float H=22.0*w*(0.88+0.12*sin(a*0.019+t*0.31))*(1.0-0.72*open); float f2=f*f, lip=-sign(c)*6.5*w*f2*f2*(1.0-open); return vec4(uAx.z*lip,H*f,uAx.w*lip,f*w*(1.0-0.85*open)); }

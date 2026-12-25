@@ -2,7 +2,7 @@ import type { Ctx, RealmId } from '../core/types';
 import { clamp, damp } from '../core/math';
 import { HANDS } from './glyphs';
 import { PETAL, at, leaf, petal } from './halo';
-import { disc } from './icons';
+import { exit } from './icons';
 import type { Ring } from './ring';
 import { edges, el, svg } from './dom';
 import type { Settings, QualityMode } from './settings';
@@ -24,7 +24,7 @@ export class Veil {
     const hub = el('button', 'hub', w); hub.type = 'button'; hub.tabIndex = -1; hub.setAttribute('aria-label', 'continue'); hub.addEventListener('click', () => this.close(true));
     const wrap = el('div', 'panels', r); const sec = (t: string) => { const s = el('section', 'panel ' + t, wrap); s.setAttribute('aria-label', t); (s as any).inert = true; el('h2', '', s, t); this.panels.set(t, s); return s; };
     this.sound(sec('sound')); this.quality(sec('quality')); this.controls(sec('controls')); this.travel(sec('travel'));
-    this.corner = el('button', 'corner', r); this.corner.type = 'button'; svg('-34 -34 68 68', disc('back', 25), 'key', this.corner); el('span', '', this.corner, 'play'); el('kbd', '', this.corner, 'esc'); this.corner.addEventListener('click', () => this.back(true));
+    this.corner = el('button', 'corner', r); this.corner.type = 'button'; svg('-34 -34 68 68', exit(), 'key', this.corner); /* a key goes back one step, a cross closes everything */ this.corner.addEventListener('click', () => (this.ctx.input.device === 'mouse' ? this.back(true) : this.close(true)));
     const share = document.createElement('claude-share'); share.hidden = true; const sb = el('button', '', share, 'share'); sb.type = 'button'; r.appendChild(share); addEventListener('resize', () => this.layout()); this.layout();
   }
   /** one petal: the glass that is touched, a word and how things stand */
@@ -40,7 +40,7 @@ export class Veil {
   private layout() {
     const W = innerWidth, H = innerHeight, tall = H > W * 1.05, e = edges(), px = (k: string, v: number) => this.root.style.setProperty(k, v.toFixed(1) + 'px'); const R = Math.min(Math.min(W, H) < 520 ? 155 : 190, (H - 78) / 2, (W - e.l - e.r) / 2 - 14), y = tall ? H * 0.47 : Math.min(H / 2, H - 49 - R); this.root.classList.toggle('tall', tall); this.ring.dim.classList.toggle('tall', tall); px('--R', R); this.ring.place('menu', W / 2, y - R, R);
     if (tall) { const r = R * clamp((H * 0.36) / (2 * R + 32), 0.6, 0.86), top = e.t + 22; this.ring.place('page', W / 2, top, r); px('--pl', Math.max(e.l, W * 0.075)); px('--pt', top + 2 * r + 26); px('--pw', Math.min(W * 0.85, W - 2 * e.l)); }
-    else { const T = R + 18, gap = clamp(W * 0.045, 28, 72), pw = Math.min(440, W - 2 * T - gap - e.l - e.r), x = Math.max(T + e.l, (W - (2 * T + gap + pw)) / 2 + T); this.ring.place('page', x, y - R, R); px('--pl', x + T + gap); px('--pt', y); px('--pw', pw); } this.seat();
+    else { const T = R + 18, gap = clamp(W * 0.045, 28, 72), pw = Math.min(440, W - 2 * T - gap - e.l - Math.max(e.r, e.sr + 74)) /* clear of the way out in the corner */, x = Math.max(T + e.l, (W - (2 * T + gap + pw)) / 2 + T); this.ring.place('page', x, y - R, R); px('--pl', x + T + gap); px('--pt', y); px('--pw', pw); } this.seat();
   }
   /** the glass to touch stands where the rose is going to be, not where it is just now: nobody has to wait for it */
   private seat() { const p = this.ring.at[this.panel ? 'page' : 'menu'], d = this.ring.dim.style; this.wheel.style.transform = `translate3d(${p.x}px,${p.top + p.r}px,0)`; this.wheel.style.setProperty('--r', p.r + 'px'); d.setProperty('--x', p.x + 'px'); d.setProperty('--y', p.top + p.r + 'px'); d.setProperty('--R', p.r + 'px'); }
@@ -73,7 +73,7 @@ export class Veil {
   private gaugeOf(t: string) { const s = this.host.settings; return t === 'sound' ? s.master : t === 'quality' ? { light: 0.25, balanced: 0.5, auto: 0.75, full: 1 }[s.quality] : t === 'controls' ? (s.sens - 0.3) / 2.2 : t === 'travel' ? (this.ctx.story.awakened as Set<string>).size / 4 : 0; }
   // ------------------------------------------------------------------ behaviour
   private show(t: string) {
-    if (this.panel === t) return; const old = this.panels.get(this.panel); if (old) { old.classList.remove('on'); (old as any).inert = true; } const last = this.items.get(this.panel as Light); last?.b.setAttribute('aria-expanded', 'false'); this.panel = t; this.root.classList.toggle('deep', !!t); this.ring.dim.classList.toggle('deep', !!t); if (this.open) { this.ring.go(t ? 'page' : 'menu'); this.tick(); } this.seat(); this.corner.querySelector('span')!.textContent = t ? 'back' : 'play'; this.corner.setAttribute('aria-label', t ? 'back to the menu' : 'back to the world'); this.ring.gauge = this.gaugeOf(t); const p = this.panels.get(t);
+    if (this.panel === t) return; const old = this.panels.get(this.panel); if (old) { old.classList.remove('on'); (old as any).inert = true; } const last = this.items.get(this.panel as Light); last?.b.setAttribute('aria-expanded', 'false'); this.panel = t; this.root.classList.toggle('deep', !!t); this.ring.dim.classList.toggle('deep', !!t); if (this.open) { this.ring.go(t ? 'page' : 'menu'); this.tick(); } this.seat(); this.corner.setAttribute('aria-label', t && this.ctx.input.device === 'mouse' ? 'back to the menu' : 'back to the world'); this.ring.gauge = this.gaugeOf(t); const p = this.panels.get(t);
     if (p) { const it = this.items.get(t as Light)!; it.b.setAttribute('aria-expanded', 'true'); this.point(it.i); if (t === 'travel') this.drawMap(); p.classList.add('on'); p.scrollTop = 0; (p as any).inert = false; if (this.root.classList.contains('kb')) this.list(p)[0]?.focus({ preventScroll: true }); } else if (last && this.open) last.b.focus({ preventScroll: true });
   }
   /** `back`: the way back from a photo, so the hand stays on that petal */

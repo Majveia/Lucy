@@ -71,7 +71,7 @@ export class Flowers {
             else if(kind>1.5){ alb=mix(vec3(0.42,0.36,0.14),vec3(0.80,0.46,0.06),vA.z); tr=vec3(1.0,0.62,0.14); ao=0.65; em=vec3(1.0,0.55,0.12)*vA.z*(0.05+0.7*vE*vA.w); } else if(kind>0.2){ float x=abs(vA.z); alb=mix(vec3(0.022,0.062,0.026),vec3(0.055,0.100,0.026),vA.w)*(1.0+0.6*(1.0-smoothstep(0.04,0.14,x))); tr*=0.8+0.2*cos(vA.w*50.0-x*18.0); ao=0.12+0.5*vA.y; }
             float reach=kind>0.5?1.0:exp(-(1.0-vC.w)*2.6); vec3 H=normalize(L+V); vec3 sun=kC*vis*reach*(alb/L_PI*max(nl,0.0)+tr*(0.05+0.075*max(-nl,0.0)+0.055*mu*mu+0.26*pow(mu,8.0))*(kind>0.5?1.0:0.6)+vec3(0.035)*pow(max(dot(N,H),0.0),28.0)); vec3 amb=g_amb(normalize(N*0.6+vec3(0.0,0.7,0.0)))*(alb+tr*0.05)*ao*mix(1.0,0.45,uNight); vec3 c=sun+amb+lamp*(alb*0.5+tr*0.08)*ao+em; if(vB.w<44.0) c*=g_tread(vW); c+=(vB.w<44.0?(l_riderGlow(vW,N)+g_board(vW,N))*(alb+tr*0.1)*0.8:vec3(0.0)); c+=mix(vec3(1.0,0.60,0.22),tr,0.5)*vC.x*1.2*(kind>0.5?1.0:0.35); 
             if(uFl.w>1.5){ float duk=mix(0.05,1.0,vD); c*=duk; alb*=duk; amb*=duk; }
-            lucyOut(c,l_luma(amb)/max(l_luma(c),1e-4)*0.7,N,alb,rough,0.0); }` });
+            if(uKey.x>0.5) c=mix(c,l_luma(c)*vec3(1.45,0.90,0.36),0.88); /* the woken garden knows one colour */ lucyOut(c,l_luma(amb)/max(l_luma(c),1e-4)*0.7,N,alb,rough,0.0); }` });
         const F = new Plants(g, mt, { ...l, up: 2.2 }, K.name + li, S, takes); this.fields.push(F); this.group.add(F.mesh); });
     }
   }

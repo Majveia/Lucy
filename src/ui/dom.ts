@@ -5,6 +5,6 @@ export function svg(vb: string, body: string, cls = '', parent?: Element | null)
 export function sheet(w: number, h: number, cls: string, parent: Element) { const c = el('canvas', cls, parent); const g = c.getContext('2d')!; const o = { c, g, w, h, size(nw: number, nh: number) { const d = Math.min(devicePixelRatio || 1, 3); o.w = nw; o.h = nh; c.width = Math.round(nw * d); c.height = Math.round(nh * d); c.style.width = nw + 'px'; c.style.height = nh + 'px'; g.setTransform(d, 0, 0, d, 0, 0); }, clear() { g.clearRect(0, 0, o.w, o.h); } }; o.size(w, h); return o; }
 let probe: HTMLElement | null = null;
 /** how far everything keeps from the edges: notch, home bar, and the room a thumb needs in any case (--it, --ir, --ib, --il in ui.css) */
-export function edges() { probe ??= el('div', 'probe', document.getElementById('ui')); const c = getComputedStyle(probe), v = (s: string) => parseFloat(s) || 0; return { t: v(c.paddingTop), r: v(c.paddingRight), b: v(c.paddingBottom), l: v(c.paddingLeft) }; }
+export function edges() { probe ??= el('div', 'probe', document.getElementById('ui')); const c = getComputedStyle(probe), v = (s: string) => parseFloat(s) || 0; return { t: v(c.paddingTop), r: v(c.paddingRight), b: v(c.paddingBottom), l: v(c.paddingLeft), /** notch and home bar alone */ st: v(c.marginTop), sr: v(c.marginRight), sb: v(c.marginBottom), sl: v(c.marginLeft) }; }
 export const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 export const INK = '255,243,221', GOLD = '255,201,131';

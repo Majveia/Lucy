@@ -26,7 +26,7 @@ export class Captions {
   show(id: string) {
     const L = LINES[id]; this.clear(); if (!L?.words?.length || !this.enabled) return; const p = el('div', 'cap', this.box); this.live = p; const em = parseFloat(getComputedStyle(p).fontSize) || 24, P = this.pages(L, em), last = Math.max(L.dur, L.words[L.words.length - 1].e) + 0.7;
     P.forEach((rows, i) => {
-      const e = el('p', 'page', p); rows.forEach((r, k) => { const s = el('span', 'ln', e, r.text); s.animate([{ opacity: 0 }, { opacity: 1 }], { delay: Math.max(0, r.at - 0.12) * 1000, duration: 400, easing: 'ease-out', fill: 'both' }); void k; });
+      const e = el('p', 'page', p), under = el('span', 'under', e); under.setAttribute('aria-hidden', 'true'); /* all shades first, then all words: a shade must never lie on the line above it */ for (const cls of ['ls soft', 'ln']) for (const r of rows) el('span', cls, cls === 'ln' ? e : under, r.text).animate([{ opacity: 0 }, { opacity: 1 }], { delay: Math.max(0, r.at - 0.12) * 1000, duration: 400, easing: 'ease-out', fill: 'both' });
       const end = i < P.length - 1 ? Math.max(rows[rows.length - 1].at + 0.5, P[i + 1][0].at - 0.4) : last; const a = e.animate([{ opacity: 1 }, { opacity: 0 }], { delay: end * 1000, duration: i < P.length - 1 ? 240 : calm() ? 300 : 600, easing: 'ease-in', fill: 'forwards' }); a.onfinish = () => { if (i < P.length - 1) { e.remove(); return; } p.remove(); if (this.live === p) this.live = null; };
     });
     this.place(p);

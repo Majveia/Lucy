@@ -32,7 +32,7 @@ export async function createUI(ctx: Ctx): Promise<LucyUI> {
   const root = el('div', '', document.body); root.id = 'ui'; if (calm()) root.classList.add('calm'); const S = loadSettings(), i = ctx.input, shot = ctx.shot;
   const F = (f: string, t?: string) => document.fonts.load(f, t).catch(() => []); await Promise.race([Promise.all([F('600 30px "Lucy Voice"'), F('700 24px "Lucy Voice"'), F('italic 700 20px "Lucy Voice"'), F('500 13px "Lucy Tools"'), F('400 20px "Lucy Geez"', '፩')]), new Promise(r => setTimeout(r, 1600))]);
 
-  const light = new Light(ctx), freeze = new Freeze(ctx), flow = new Flow(root, ctx), captions = new Captions(root, ctx), chapter = new Chapter(root, ctx); const busy = () => captions.active || chapter.active; const hints = new Hints(root, ctx, busy), touch = new Touch(root, ctx, S);
+  const light = new Light(ctx), freeze = new Freeze(ctx), flow = new Flow(root, ctx), captions = new Captions(root, ctx), chapter = new Chapter(root, ctx); const busy = () => captions.active || chapter.active; const touch = new Touch(root, ctx, S), hints = new Hints(root, ctx, busy, a => touch.seat(a));
   const reticle = el('i', 'reticle', root); svg('-120 -120 240 240', mini(100), '', reticle); const ring = new Ring(root, ctx), dot = ring.mark; dot.addEventListener('click', () => open());
   const hold = (on: boolean) => { if (on) freeze.hold(photo.open ? 0 : 0.2); else freeze.release(0.5); captions.hold(on); chapter.hold(on); };
 
@@ -45,8 +45,8 @@ export async function createUI(ctx: Ctx): Promise<LucyUI> {
   };
   const photo: Photo = new Photo(root, ctx, { settings: S, hold, menu: () => { root.classList.add('swap'); veil.enter(true); }, menuOpen: () => veil.open, label: () => ({ deep: 'the deep', nave: 'the nave', sea: 'the mirror sea', garden: 'the garden', dunes: 'the dust', eye: 'the eye', night: 'first night' } as Record<string, string>)[ctx.realm?.id ?? ''] ?? 'somewhere' }, ring);
   const veil: Veil = new Veil(root, ctx, { settings: S, apply, photo: () => { root.classList.add('swap'); photo.enter(true); }, hold, canTravel: () => !ctx.story.busy && ctx.realm?.id !== 'between' && ctx.pipeline.transition.uTrans.value.x < 0.01 }, ring);
-  const open = () => { if (!veil.open && !photo.on && ctx.realm && !hints.asking) { root.classList.remove('swap'); veil.enter(); } };
-  apply();
+  const open = () => { if (!veil.open && !photo.on && ctx.realm && !hints.asking) { root.classList.remove('swap'); veil.enter(); /* opened once, it needs no name any more */ ring.call = 0; if (!S.known.includes('menu')) { S.known.push('menu'); if (!shot) saveSettings(S); } } };
+  if (S.known.includes('menu')) ring.call = 0; apply();
 
   // ---------------------------------------------------------------- the page around it
   // whatever the interface uses, nobody else gets to see: a press on the menu must not skip a film
@@ -67,7 +67,7 @@ export async function createUI(ctx: Ctx): Promise<LucyUI> {
       if (ctx.audio !== audio) apply(); freeze.update(dt); if (i.device !== hand) { hand = i.device; root.dataset.device = hand; }
       if (i.photo) { if (photo.on) photo.close(false, false); else if (!hints.asking) { const m = veil.open; if (m) veil.close(false, false); photo.enter(m); } } else if (i.menu) { if (photo.on) photo.close(); else if (veil.open) veil.back(); else open(); } else if (veil.open && !photo.on && i.nav.back) veil.back();
       const o = veil.open || photo.open; if (o !== over) { over = o; root.classList.toggle('over', o); } const g = o ? 0 : dt, play = visible && !o && i.enabled && !ctx.story.busy && !!ctx.realm;
-      chapter.update(g); hints.update(g); touch.update(dt, play, hints.calling); flow.update(dt, visible && !o); photo.update(dt); ring.update(dt); veil.update(dt);
+      chapter.update(g); touch.update(dt, play, hints.asked); hints.update(g); flow.update(dt, visible && !o); photo.update(dt); ring.update(dt); veil.update(dt);
       // words carry only as much shade as the picture behind them asks for
       const talk = captions.active; if (talk !== talking) { talking = talk; root.classList.toggle('talk', talk); } const words = busy() || hints.active; light.update(dt, words); ink(dt, !words); const [, hi] = light.range(0.2, 0.72, 0.8, 0.96), want = 0.4 + 0.6 * smooth(0.02, 0.3, hi); if (Math.abs(want - k) > 0.05) { k += clamp(want - k, -0.2, 0.2); root.style.setProperty('--k', k.toFixed(2)); }
       // the cursor is only there while it is needed
