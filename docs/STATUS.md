@@ -18,18 +18,19 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 |---|---|---|
 | engine, travel, other visitors | – | done |
 | narration (33 lines) | – | done |
-| The Deep | deep | round 4: 3 of 4, 7.0 (critics/deep-4.md); round 5 running since 25 December 10:50: everything pays for the one light, shadows hundreds of metres long |
-| First Night, intro, story, epilogue | night-story | round 5 won only 3 of 8 (7, 56, 64 s), 6.6 (critics/film-5.md); the page keeps round 4 (9e2a902); round 6 to start: one unbroken close-up of her eye in which the sky, the child and the ring happen; keep 7, 56 and 64 s of round 5, 17 s on the axis |
-| rider | rider | round 4: 4 of 5, 5.1 (critics/rider-4.md); round 5 running: the cloak is the character |
+| The Deep | deep | round 5 (in the tree) preferred blind 2 of 4 (rings, eyeClose), its first look and whale lost against round 4 (6.7, critics/deep-5.md); the page keeps round 4 (ec0f522); round 6 to start: air between road and hole, the first look and whale of round 4, the shadows of round 5 |
+| First Night, intro, story, epilogue | night-story | the page keeps round 4 (9e2a902); round 6 running since 25 December 15:46: one unbroken close-up of her eye |
+| rider | rider | round 5 lost 0 of 5 (critics/rider-5.md) and is out of the tree again (f223d3a); round 6 running from round 4: one heavy asymmetric mantle from the left shoulder |
 | score and sound | audio | landed, nobody has heard it yet, no notes file yet. 25 December: the convolution reverb is gone (it piled up gigabytes on a busy machine), the rooms are an exact processor now (`Hall` in src/audio/mixer.ts, measured with tools/audio/rooms.mjs). Round 2 to start: sync with the film's beats (hand over the light 55-58 s) and the new awakenings, mix, limiter, codec delay in the bank, `cue('pause',{on})`, a guard that lowers HRTF and voice count when the audio clock falls behind |
 | controls, camera, interface | flow-ui | round 4 preferred blind 6 of 8, 6.9 (critics/ui-4.md); round 5 to start: one living astrolabe, one kit for desktop and phone |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | round 4: 3 of 3, 7.0 (critics/nave-4.md); round 5 running: the rose as an event, hundreds of dancers in rings |
-| The Mirror Sea | sea | round 5 preferred blind 4 of 4, 6.7 (critics/sea-5.md); notes still describe round 3 (read `git diff 81b6839 4b25646 -- src/realms/sea`); round 6 to start: a true mirror, shattered by something the size of weather |
-| The Garden | garden | round 4 preferred blind 4 of 4, 7.0 (critics/garden-4.md); notes describe round 3 (read `git diff ccf47fe 4b25646 -- src/realms/garden`); round 5 to start: the tree is the only light and its scale undeniable |
-| The Dust | dunes | round 2: 4 of 4, 6.2 (critics/dunes-2.md); round 3 running: the sand answers the giants |
-| Inside the Eye | eye | round 3: 5 of 8, 6.6 (critics/eye-3.md); round 4 running: a cathedral made of people |
-| sparks, doors, tunnel, light effects | threads | round 3 cut off half way: living paths (src/play/fx/shoal.ts) are there, the new doors look like paper flowers (the page keeps gates.ts of 8fda084), the tunnel is untouched; first verdict in critics/threads-1.md |
+| The Nave | nave | round 5 preferred blind 3 of 3, 6.8 (critics/nave-5.md), on the page; round 6 to start: one physically coherent projection of the rose that paints the whole congregation |
+| The Mirror Sea | sea | round 5: 4 of 4, 6.7 (critics/sea-5.md), on the page; round 6 running: a true mirror |
+| The Garden | garden | round 4: 4 of 4, 7.0 (critics/garden-4.md), on the page; round 5 running: the tree lights the world, its scale undeniable |
+| The Dust | dunes | round 3 preferred blind 3 of 4, 6.9 (critics/dunes-3.md), on the page; round 4 to start: the colossi displace the world |
+| Inside the Eye | eye | round 4 preferred blind 5 of 8, 6.6 (critics/eye-4.md), on the page; round 5 to start: the thousands turn their faces to the traveller |
+| paths of light, song | threads | round 4 running: the ground itself is the path, the player writes on each world |
+| doors, tunnel | threads | round 4 running (own notes file docs/notes/doors.md): the tunnel is the departed world unrolled, doors grow out of the holiest thing; the page keeps gates.ts of 8fda084 |
 
 ## After the waves
 Independent critics per world and for the whole journey, integration test of the full arc on desktop, touch and gamepad, performance, README (credits, controls, honest notes on techniques, ElevenLabs free-tier licence and attribution), production build, private artifact for the user (then declare `downloads`, `ui`, `room`), PR text.
@@ -46,6 +47,6 @@ Fresh agent (`model: sonnet`), the prompt of `CRITIC.md` verbatim, neutral file 
 - `tools/check/memory.mjs <base url> start,deep,nave,… --q high`: graphics memory per world (25 December: 150 to 470 MB at 1280x720, high). `tools/check/heap.mjs <base url> 150 1280 720`: main memory while the film runs.
 
 ## Preview page
-- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey, updated 25 December, 11:41 UTC, version `1798198884-c8cb` (4a5cae7 with src/realms/night, src/story/intro.ts and public/night/her.bin from 9e2a902, the film's round 4, and src/play/gates.ts from 8fda084, the older doors). Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night sea nave garden dunes eye`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
+- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey, updated 25 December, 16:03 UTC (fd63d3a with src/realms/night, src/story/intro.ts and public/night/her.bin from 9e2a902, src/play/gates.ts from 8fda084, src/realms/deep from ec0f522). Build it with `LUCY_ABOUT="…" tools/preview.sh <out dir> deep night sea nave garden dunes eye`, compare hashes with `list_files`, send only what changed to the same slug and remove stale files.
 - `src/core/stats.ts`: frame rate, resolution and GPU stand in the open menu only (values of the last seconds of play; the key left of 1 pins the line), because this container has no GPU.
 - Preview from HEAD with older parts: build, then `git show <commit>:<file> > <out>/<file>` for parts whose next round is half done, and `npx vite build` again in the out dir. Everything binary must go through `loadBytes()`: a direct `fetch('….bin')` works in dev and is a 404 on the page (check the server log for 404s in every test).
