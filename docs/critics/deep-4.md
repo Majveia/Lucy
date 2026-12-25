@@ -1,5 +1,5 @@
 # The Deep, independent critic, round 4 (four blind pairs, round 3 against round 4: play, rings, eyeClose, whale; 1280x720)
-RESULT_LINE
+Result of the blind test: the new version was preferred in 3 of 4 pairs (the older one: eyeClose).
 Scores of the preferred images: play 6.8, rings 7.1, eyeClose 6.8, whale 7.3; average 7.0 (rounds 1-3: 5.1, 6.2, 6.3), lowest material truth, atmosphere and craft 6.25, WOWED: no.
 
 1. **play (x 380-900, y 440-650), rings (thin circle, x 400-860, y 420-660), whale (x 540-730, y 480-720):** the lower lensed ring draws over the near road and floor, everything reads as stacked transparencies. Hidden fully behind any near surface with more than 50 % coverage, showing only through real gaps.
