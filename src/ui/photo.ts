@@ -6,7 +6,7 @@ import { edges, el, svg } from './dom';
 import { circle, hand, leaf, mini, ticks } from './halo';
 import { disc, type Icon } from './icons';
 import type { Ring } from './ring';
-import type { Settings } from './settings';
+import { saveSettings, type Settings } from './settings';
 
 const RAD = Math.PI / 180; const mmOf = (fov: number) => 12 / Math.tan((fov * RAD) / 2), fovOf = (mm: number) => (2 * Math.atan(12 / mm)) / RAD; const lg = Math.log2;
 interface Film { name: string; ev?: number; contrast?: number; sat?: number; gain?: [number, number, number]; lift?: [number, number, number]; gamma?: [number, number, number]; grain?: number; vignette?: number; bloom?: number; halation?: number }
@@ -29,7 +29,7 @@ export class Photo {
   constructor(parent: HTMLElement, private ctx: Ctx, private host: PhotoHost, private ring: Ring) {
     const r = (this.root = el('div', 'photo', parent)); r.setAttribute('role', 'application'); r.setAttribute('aria-label', 'Photo mode. Drag to move around, use the ring below, press space to take the picture.'); (r as any).inert = true; this.blink = el('div', 'blink', r); this.lines = svg('0 0 100 100', '', 'guides', r); this.spot = el('i', 'spot', r); svg('-120 -120 240 240', mini(100), '', this.spot); const h = (this.hud = el('div', 'hud', r));
     // a button keeps its name until it has been used three times
-    const known = host.settings.known, icon = (label: string, ic: Icon, cls: string, word: string, f: () => void) => { const b = el('button', 'round ' + cls, h); let used = 0; b.type = 'button'; b.setAttribute('aria-label', label); svg('-34 -34 68 68', disc(ic, 25), 'key', b); el('span', '', b, word); b.classList.toggle('known', known.includes(cls)); b.addEventListener('click', () => { f(); if (++used === 3 && !known.includes(cls)) known.push(cls); }); return b; };
+    const known = host.settings.known, icon = (label: string, ic: Icon, cls: string, word: string, f: () => void) => { const b = el('button', 'round ' + cls, h); let used = 0; b.type = 'button'; b.setAttribute('aria-label', label); svg('-34 -34 68 68', disc(ic, 25), 'key', b); el('span', '', b, word); b.classList.toggle('known', known.includes(cls)); b.addEventListener('click', () => { f(); if (++used === 3 && !known.includes(cls)) { known.push(cls); if (!ctx.shot) saveSettings(host.settings); } }); return b; };
     const out = el('button', 'corner', h); out.type = 'button'; out.setAttribute('aria-label', 'leave photo mode'); svg('-34 -34 68 68', disc('back', 25), 'key', out); el('span', '', out, 'back'); el('kbd', '', out, 'esc'); out.addEventListener('click', () => this.close(true));
     icon('guides', 'thirds', 'guide', 'guides', () => this.guides((this.guide + 1) % 3)); icon('hide or show the rider', 'rider', 'body', 'rider', () => this.hide(!this.bare));
     this.tape = el('div', 'tape', h); this.value = el('output', 'value', h); this.tape.setAttribute('role', 'slider'); this.tape.tabIndex = 0; this.words = el('div', 'names', h); this.ruler = document.createElement('canvas').getContext('2d')!; this.words.setAttribute('role', 'tablist');
@@ -79,9 +79,9 @@ export class Photo {
   }
 
   // ------------------------------------------------------------------ hands
-  /** every pointer lands here first; true = it is ours */
+  /** every pointer lands here first; true = it is ours. Everything on the wheel turns the wheel */
   down(e: PointerEvent) {
-    if (this.leaving) return true; const t = e.target as HTMLElement; if (t.closest?.('.sheet,.thumb')) return true; if (t.closest?.('button')) return true; const G = this.ring.at.photo, on = Math.hypot(e.clientX - G.x, e.clientY - G.top - G.r) < G.r + 26 ? 'tape' : 'view'; // everything on the wheel turns the wheel this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0, t: performance.now(), on, btn: e.button }); return true;
+    if (this.leaving) return true; const t = e.target as HTMLElement; if (t.closest?.('.sheet,.thumb')) return true; if (t.closest?.('button')) return true; const G = this.ring.at.photo, on = Math.hypot(e.clientX - G.x, e.clientY - G.top - G.r) < G.r + 26 ? 'tape' : 'view'; this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0, t: performance.now(), on, btn: e.button }); return true;
   }
   private move(e: PointerEvent) {
     if (!this.open || this.leaving) return; const f = this.fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; const T = this.T; if (f.on === 'tape') { f.x = e.clientX; f.y = e.clientY; f.far += Math.abs(dx); const d = this.dials[this.cur]; this.turn(d, this.raw - dx / (d.px * this.wide)); return; }

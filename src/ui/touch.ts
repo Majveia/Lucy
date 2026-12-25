@@ -2,7 +2,7 @@ import type { Ctx } from '../core/types';
 import type { Zone } from '../play/input';
 import { clamp, damp, smooth, Spring, TAU } from '../core/math';
 import type { Act } from './glyphs';
-import type { Settings } from './settings';
+import { saveSettings, type Settings } from './settings';
 import { disc } from './icons';
 import { GOLD, INK, calm, edges, el, sheet, svg } from './dom';
 
@@ -15,7 +15,7 @@ export class Touch {
   constructor(private parent: HTMLElement, private ctx: Ctx, private S: Settings) {
     this.sh = sheet(220, 220, 'stick', parent); for (let i = 0; i < 6; i++) this.pool.push(el('i', 'ripple', parent));
     const mk = (id: 'sing' | 'rise', word: string) => { const e = el('div', 'key ' + id, parent); const s = svg('-40 -40 80 80', disc(id === 'sing' ? 'sing' : 'leap', 29, 32), '', e); this.btn.push({ z: { id, x: 0, y: 0, r: 41, on: false }, e, fill: s.querySelector('.fill')!, word: el('span', 'tag', e, word), warm: 9, p: 0, t: 0, o: '', f: '', used: 0 }); }; mk('sing', 'sing'); mk('rise', 'leap');
-    ctx.input.onTouch = (kind, x, y) => { if (kind === 'sing' || kind === 'rise') { const b = this.btn.find(q => q.z.id === kind)!; b.warm = 6; b.t = 0; b.used++; if (b.used === 3 && !this.S.known.includes(kind)) this.S.known.push(kind); this.ripple(x, y, 46); } else this.ripple(x, y, kind === 'tap' ? 34 : 24); }; addEventListener('resize', () => this.layout()); this.layout();
+    ctx.input.onTouch = (kind, x, y) => { if (kind === 'sing' || kind === 'rise') { const b = this.btn.find(q => q.z.id === kind)!; b.warm = 6; b.t = 0; b.used++; if (b.used === 3 && !this.S.known.includes(kind)) { this.S.known.push(kind); if (!ctx.shot) saveSettings(this.S); } this.ripple(x, y, 46); } else this.ripple(x, y, kind === 'tap' ? 34 : 24); }; addEventListener('resize', () => this.layout()); this.layout();
   }
   /** a small ring of light under a finger */
   ripple(x: number, y: number, r = 30) { const e = this.pool[this.pi++ % this.pool.length]; const s = r / 20; e.animate([{ transform: `translate3d(${x - 20}px,${y - 20}px,0) scale(${s * 0.3})`, opacity: 0.95 }, { transform: `translate3d(${x - 20}px,${y - 20}px,0) scale(${s})`, opacity: 0 }], { duration: calm() ? 320 : 640, easing: 'cubic-bezier(.12,.7,.25,1)' }); }
