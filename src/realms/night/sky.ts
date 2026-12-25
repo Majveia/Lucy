@@ -76,12 +76,15 @@ vec3 nDir(vec2 uv, float f){ uv=tan(uv*0.785398163); vec3 d; if(f<0.5) d=vec3(1.
 /* T1,T2: footprint, already divided by sigma. ps: how much the footprint concentrates light */
 vec3 nLay(vec3 d, vec2 cu, float fc, vec3 T1, vec3 T2, float N, float sd, float dens, float F, float slope, float halo, float ps, float up){ vec2 g=(cu*0.5+0.5)*N, c=floor(g); vec4 h=nH4(vec3(c+3.0,fc*7.0+sd)); if(h.z>=dens) return vec3(0.0); vec3 s=nDir((c+0.11+0.78*h.xy)/N*2.0-1.0,fc); vec3 e=d-s; float u=dot(e,T1), v=dot(e,T2), q=u*u+v*v; if(q>(halo>0.0?1600.0:20.0)) return vec3(0.0);
   vec2 ig=nIgn(up,h.w); if(ig.x<=0.0) return vec3(0.0); float f=F*min(pow(max(h.z/dens,1e-3),-slope),46.0); float tw=1.0+(0.07+0.42*exp(-up*5.0))*sin(uNight.x*(2.4+5.5*h.w)+h.x*41.0)*(0.6+0.4*sin(uNight.x*(1.1+h.y*3.0))); float sz=1.0+0.055*log2(1.0+f*9.0); float a=exp(-0.5*q/(sz*sz)); if(halo>0.0) a+=halo*(0.011/(1.0+q*0.30)+0.0008/(1.0+q*0.012))*(1.0-smoothstep(500.0,1600.0,q)); vec3 col=nTint(fract(h.w*7.31+h.x)); col=mix(col,vec3(1.35,0.50,0.14),ig.y); return col*(f*a*ps*tw*ig.x*(1.0+3.0*ig.y))*nExt(up); }
+/* the light that moves */
+vec3 nWander(vec3 d, vec3 T1, vec3 T2, float ps){ if(uWan.w<=0.001) return vec3(0.0); vec3 e=d-uWan.xyz; float u=dot(e,T1), v=dot(e,T2), q=u*u+v*v, I=uWan.w, ra=length(e); float sz=1.0+0.42*I; float core=exp(-0.5*q/(sz*sz)); float gl=0.050/(1.0+q*0.07/sz)+0.0060*exp(-ra*30.0); float flood=max(I-7.0,0.0)/20.0; gl+=(flood*flood*0.9*exp(-ra*(9.0/(0.4+flood*1.6)))+flood*0.10*exp(-ra*30.0))/max(I*2.6,1.0)*3.0; return (vec3(1.0,0.92,0.78)*core*3.4+N_GOLD*gl*2.6)*I*ps*mix(nExt(max(uWan.y,0.05)),vec3(1.0),0.5); }
 /* px: angular size of a pixel */
 vec3 nPoints(vec3 d, vec3 T1, vec3 T2, float px, float ps, float rich, int n, float up){ if(up<0.002) return vec3(0.0); vec2 cu; float fc=nCube(d,cu); float K=clamp(1.82e-6/(px*px),0.42,4.0)*ps; vec3 c=vec3(0.0); float r=clamp(rich*26.0,0.0,1.0);
   c+=nLay(d,cu,fc,T1,T2,11.0,1.0,0.58,0.62,0.92,1.0,K,up); c+=nLay(d,cu,fc,T1,T2,23.0,2.0,0.70,0.150,0.78,0.5,K,up); if(n>2) c+=nLay(d,cu,fc,T1,T2,47.0,3.0,0.46+0.40*r,0.050,0.68,0.0,K,up); if(n>3) c+=nLay(d,cu,fc,T1,T2,97.0,4.0,0.30+0.52*r,0.0190,0.60,0.0,K,up);
   if(n>4) c+=nLay(d,cu,fc,T1,T2,193.0,5.0,0.14+0.62*r,0.0062,0.52,0.0,K,up)*smoothstep(1.3,2.8,0.00813/px); if(n>5) c+=nLay(d,cu,fc,T1,T2,389.0,6.0,0.06+0.62*r,0.0024,0.45,0.0,K,up)*smoothstep(1.3,2.8,0.00404/px); c*=(1.0-smoothstep(0.08,0.50,uNight.w+0.16*(1.0-up)))*uHoleC.w*nOpen(d);
-  /* the light that moves */
-  if(uWan.w>0.001){ vec3 e=d-uWan.xyz; float u=dot(e,T1), v=dot(e,T2), q=u*u+v*v, I=uWan.w, ra=length(e); float sz=1.0+0.42*I; float core=exp(-0.5*q/(sz*sz)); float gl=0.050/(1.0+q*0.07/sz)+0.0060*exp(-ra*30.0); float flood=max(I-7.0,0.0)/20.0; gl+=(flood*flood*0.9*exp(-ra*(9.0/(0.4+flood*1.6)))+flood*0.10*exp(-ra*30.0))/max(I*2.6,1.0)*3.0; c+=(vec3(1.0,0.92,0.78)*core*3.4+N_GOLD*gl*2.6)*I*ps*mix(nExt(max(uWan.y,0.05)),vec3(1.0),0.5); }
+#ifndef NIGHT_OWN_STAR
+  c+=nWander(d,T1,T2,ps);
+#endif
   /* a meteor */
   if(uMetA.w>0.001){ vec3 ab=uMetB.xyz-uMetA.xyz; float h=clamp(dot(d-uMetA.xyz,ab)/dot(ab,ab),0.0,1.0); vec3 e=d-(uMetA.xyz+ab*h); float u=dot(e,T1), v=dot(e,T2); c+=vec3(0.92,0.98,1.0)*exp(-0.5*(u*u+v*v)/(0.5+0.9*h))*uMetA.w*h*h*2.6*ps; } return c*uNight.y; }
 #ifdef NIGHT_DERIV
