@@ -10,7 +10,7 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 - A surface shader that writes an invalid number is written as black (`lucySafe` in `src/core/gbuffer.ts`). A black object therefore usually means a broken input, not missing light. `lucySky` lets negative numbers through on purpose: mirrors use them.
 
 - **One round = one FRESH builder** (since 24 December, 19:50 UTC): `ROUND.md` is the common handover, the order names brief, notes, last verdict, judged frames and the state of the code. Resumed builders had grown to 600,000-800,000 tokens, and every step re-read all of it. Never resume the old ones; a fresh one that was cut off by the limit may be resumed while its context is small.
-- About five to seven builders at once: the four cores of this container are the other limit.
+- One full round costs a fresh builder about 75 minutes and 400,000 tokens; a five-hour window holds about five full rounds plus critics and the page. Start about five, let them land, judge, start the next five in the next window.
 - The user's plan also has a weekly limit (hit on 23 December, 01:24 UTC).
 
 ## Parts
@@ -18,18 +18,18 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 |---|---|---|
 | engine, travel, other visitors | – | done |
 | narration (33 lines) | – | done |
-| The Deep | deep | round 3 preferred blind 3 of 4, 6.3 (critics/deep-3.md); round 4 running: the black hole as the only sun, enormous, about 70 % of the frame's width |
-| First Night, intro, story, epilogue | night-story | round 3 preferred blind 7 of 7, 7.0, title 8.3 (critics/film-3.md); round 4 running: light bleeds between the fingers, five long shadows |
-| rider | rider | round 3 preferred blind 4 of 5, but only 4.8 (critics/rider-3.md); round 4 running: pose first, then the cape as the trail, contact, materials |
+| The Deep | deep | round 4 preferred blind 3 of 4, 7.0 (critics/deep-4.md); round 5 to start: everything pays for the one light, shadows hundreds of metres long |
+| First Night, intro, story, epilogue | night-story | round 4 preferred blind 4 of 7, 6.6, title 7.6 (critics/film-4.md); round 5 running: one hand and one light, symmetry only from 58 s |
+| rider | rider | round 4 preferred blind 4 of 5, 5.1 (critics/rider-4.md); round 5 to start: the cloak is the character, one species: vestment, crescent, wings, trail; board with weight; three blacks |
 | score and sound | audio | landed; to raise: mixer and limiter, codec delay in the bank, nobody has heard it yet |
-| controls, camera, interface | flow-ui | round 2 preferred blind 8 of 8, 7.1 (critics/ui-2.md); round 3 ordered, barely begun: one astrolabe that is menu mark, menu and focus scale. Open from the rider's critic: at full speed the rider should be at least 110 px high in a 540 px frame |
+| controls, camera, interface | flow-ui | round 3 preferred blind 8 of 8, 7.4 (critics/ui-3.md); round 4 running: the ring is the only control object |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | round 3 preferred blind in only 1 of 3, 6.3 (critics/nave-3.md): the floor too loud, the air missing; round 4 to start: the rose as the only light at night |
-| The Mirror Sea | sea | round 3 preferred blind 4 of 4, 6.7, whale 7.3 (critics/sea-3.md); round 4 to start: the whale as weather |
-| The Garden | garden | round 3 preferred blind 2 of 4, 6.6 (critics/garden-3.md): the woken night finally beats the old one; round 4 to start: the world answers the tree |
-| The Dust | dunes | critic 5.2 (critics/dunes-1.md); round 2 begun: one travelling ring of light |
-| Inside the Eye | eye | round 2 preferred blind 6 of 8, 6.4 (critics/eye-2.md); round 3 begun: one light at the heart |
-| sparks, doors, tunnel, light effects | threads | round 2 nearly landed: light paths in the matter of each world, paths to the doors in the Deep, tunnel stretch inside the ring |
+| The Nave | nave | round 4 preferred blind 3 of 3, 7.0 (critics/nave-4.md); round 5 to start: the rose as an event, hundreds of dancers in rings |
+| The Mirror Sea | sea | round 4 was cut off before landing and lost 0 of 4 (critics/sea-4.md); round 5 running: the sea answers the whale. The page keeps round 3 (81b6839) |
+| The Garden | garden | round 3 preferred blind 2 of 4, 6.6 (critics/garden-3.md); round 4 running: the world answers the tree |
+| The Dust | dunes | round 2 preferred blind 4 of 4, 6.2 (critics/dunes-2.md); round 3 to start: the sand answers the giants |
+| Inside the Eye | eye | round 3 preferred blind 5 of 8, 6.6 (critics/eye-3.md); round 4 to start: a cathedral made of people |
+| sparks, doors, tunnel, light effects | threads | round 2 landed without a verdict; round 3 running: living paths made of the matter of each world, doors as irises |
 
 ## After the waves
 Independent critics per world and for the whole journey, integration test of the full arc on desktop, touch and gamepad, performance, README (credits, controls, honest notes on techniques, ElevenLabs free-tier licence and attribution), production build, private artifact for the user (then declare `downloads`, `ui`, `room`), PR text.
