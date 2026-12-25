@@ -66,7 +66,7 @@ static float queenBody(V p) {
     float fr = box(V(q.x, p.y - 40.6f, p.z - 53.5f), V(9.4f, 2.1f, 3.4f), 0.3f); for (int i = 0; i < 2; i++) fr = std::min(fr, box(V(q.x - 2.9f - 3.9f * i, p.y - 40.6f, p.z - 57.2f), V(1.05f, 1.05f, 1.2f), 0.3f)); d = std::min(d, fr);
     float bk = std::max(std::max(q.x - 10.6f, std::fabs(p.y - 35.f) - 22.f), std::fabs(p.z + 65.2f) - 1.6f); bk = std::max(bk, -hole); d = std::min(d, bk); }
   d = bite(p, d, V(49, 165, -8), 13, 2); d = bite(p, d, V(31, 84, 66), 12, 8); d = bite(p, d, V(-52, 76, 22), 15, 3); d = bite(p, d, V(-44, 180, -56), 14, 9); d = bite(p, d, V(66, 5, 98), 14, 21);
-  d = crack(p, d, norm(V(0.9, 0.35, 0.25)), 62, 0.55f); d = crack(p, d, norm(V(-0.7, 0.7, 0.2)), 97, 0.45f);
+   
   return weather(p, d, 0.85f);
 }
 static float queenHead(V p) { V c = p - V(0, 27.5, 5); HeadOpt o; float d = headSDF(c / QHEAD, o) * QHEAD; d = smin(d, roundCone(p, V(0, -3, 0), V(0, 14, 0), 11.8f, 12.5f), 3.f); d = bite(p, d, V(-19, 51, 8), 8, 4); d = crack(p, d, norm(V(0.85, -0.5, 0.1)), -28, 0.35f, 2.f); float calm = sstep(8, 20, p.z); return weather(p + V(0, 169, 0), d, 0.55f - 0.40f * calm); }

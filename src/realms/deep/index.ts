@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Realm, type CineShot, type GroundHit } from '../../core/types';
 import { defaultLook } from '../../core/post-types';
 import { EnvBaker, makeSun } from '../../core/scene-kit';
-import { clamp, smooth } from '../../core/math';
+import { clamp, damp, smooth } from '../../core/math';
 import { lead } from '../../play/fx/lead';
 import { Eye } from './eye';
 import { DeepSky, FAR_SKY } from './sky';
@@ -49,17 +49,19 @@ export default class DeepRealm extends Realm {
     this.env = new EnvBaker(ctx.renderer, U, DEEP_GLSL + FAR_SKY + /* glsl */ `uniform vec3 uAt, uKey; vec3 env(vec3 d){ vec3 c=skyFar(d)*1.2; vec3 Ld=LDIR(uAt); float s=-dot(uAt,d); vec3 q=uAt+d*s; float b=length(q)-RP; if(s>0.0){ if(b<0.0){ float t=s-sqrt(max(RP*RP-l_sq(b+RP),0.0)); vec3 n=normalize(uAt+d*t); c=uKey*vec3(0.30,0.24,0.22)*0.14*max(dot(n,LDIR(n*RP)),0.0)*(0.6+0.4*sin(n.y*22.0))+vec3(0.0012,0.0030,0.0075); } c+=vec3(0.05,0.16,0.42)*0.16*exp(-l_sq((b-40.0)/70.0)); } if(d.y<0.0){ float t=uAt.y/max(-d.y,0.02); c=uKey*vec3(0.62,0.66,0.72)*(0.020+0.16*pow(max(dot(d,Ld)*0.5+0.5,0.0),6.0))+vec3(0.004,0.010,0.024); } float e=acos(clamp(dot(d,Ld),-1.0,1.0)); c+=uKey*(0.55*exp(-l_sq((e-0.15)/0.055))+0.012*exp(-e*2.2)); return c; }`, { ...D, uAt: { value: at }, uKey: { value: new THREE.Vector3(...KEY) }, uGal: this.sky.U.uGal }); this.scene.environment = this.env.bake(); this.scene.environmentIntensity = 1;
     const E = EYE; const by = (p: THREE.Vector3, k: number, side: number, up: number): [number, number, number] => { const d = at.clone().sub(p).normalize(), r = new THREE.Vector3(0, 1, 0).cross(d).normalize(); return p.clone().addScaledVector(d, k).addScaledVector(r, side).add(new THREE.Vector3(0, up, 0)).toArray() as any; }; this.views = {
       nave: { pos: by(NAVE, 620, -230, -60), target: [NAVE.x, NAVE.y + 40, NAVE.z], fov: 55, bare: true }, sea: { pos: by(SEA, 380, 150, 40), target: by(SEA, -140, 0, 0), fov: 58, bare: true }, garden: { pos: by(GARDEN, 460, 190, 60), target: by(GARDEN, -60, 0, 60), fov: 60, bare: true }, dunes: { pos: by(DUNES, 560, -260, 10), target: by(DUNES, -60, 0, -130), fov: 58, bare: true },
-      spawn: {}, wide: { pos: [SX + 1500, 1900, SZ + 2600], target: [2400, 300, -1500], fov: 60, bare: true }, eye: { pos: from(GAZE, 6, 900).toArray() as any, target: [E.x, E.y - 300, E.z], fov: 60, bare: true }, eyeClose: { pos: river(3200, 2300, 60), target: [E.x, E.y - 700, E.z], fov: 62, bare: true }, stream: { pos: from(GAZE + 30, 12, 1500).toArray() as any, target: river(3300, 3300, 200), fov: 60, bare: true },
-      whale: { pos: from(GAZE + 14, 5, 520).toArray() as any, target: from(GAZE + 17, 6.8, 1180).toArray() as any, fov: 46, bare: true }, giant: { pos: [SX - 200, 700, SZ + 200], target: [500, 300, -700], fov: 60, bare: true }, rings: { player: { pos: river(3232, 1150, 1), yaw: onRiver(3232, 1150).yaw + 0.02, pitch: -0.02, speed: 90 }, t: 1.2 }, road: { player: { pos: river(3200, 420, 1), yaw: onRiver(3200, 420).yaw, pitch: -0.03, speed: 90 }, t: 1 }, above: { pos: [SX, 620, SZ + 260], target: river(3200, 1500, 0), fov: 60, bare: true },
+      spawn: {}, wide: { pos: [SX + 1500, 1900, SZ + 2600], target: [2400, 300, -1500], fov: 60, bare: true }, eye: { pos: from(GAZE, 6, 900).toArray() as any, target: [E.x, E.y - 300, E.z], fov: 60, bare: true }, eyeClose: { pos: river(3200, 2300, 190), target: [E.x, E.y - 700, E.z], fov: 62, bare: true }, stream: { pos: from(GAZE + 30, 12, 1500).toArray() as any, target: river(3300, 3300, 200), fov: 60, bare: true },
+      whale: { pos: from(GAZE + 14, 5, 520).toArray() as any, target: from(GAZE + 17, 6.8, 1180).toArray() as any, fov: 46, bare: true }, giant: { pos: [SX - 200, 700, SZ + 200], target: [500, 300, -700], fov: 60, bare: true }, rings: { player: { pos: river(3200, 940, 1), yaw: onRiver(3200, 940).yaw + 0.02, pitch: -0.02, speed: 90 }, t: 1.2 }, road: { player: { pos: river(3200, 420, 1), yaw: onRiver(3200, 420).yaw, pitch: -0.03, speed: 90 }, t: 1 }, above: { pos: [SX, 620, SZ + 260], target: river(3200, 1500, 0), fov: 60, bare: true },
     };
   }
-  enter() { this.zoom0 = this.ctx.rig.zoom; this.ctx.rig.zoom = 1.3; this.rings.teleport(); } exit() { this.ctx.rig.zoom = this.zoom0; }
+  private low = 0;
+  enter() { this.zoom0 = this.ctx.rig.zoom; this.ctx.rig.zoom = 1.3; this.low = 0; this.rings.teleport(); } exit() { this.ctx.rig.zoom = this.zoom0; }
   update(dt: number, t: number) {
     const { ctx } = this, a = ctx.story.awakened, U = ctx.U, p = ctx.player.pos; this.eye.update(dt, t, [a.has('nave'), a.has('sea'), a.has('garden'), a.has('dunes')]); this.giant.update(t); this.rings.update(dt); this.life.update(dt, t); this.life.opens(this.rings.U.uWhA.value, this.rings.U.uWhB.value);
     // the disc is the only light: its direction from where the rider is, its colour as the giant's air leaves it there
     const dx = EYE.x - p.x, dy = EYE.y - p.y, dz = EYE.z - p.z, D2 = Math.max(dx * dx + dy * dy + dz * dz, 1), dl = Math.sqrt(D2), sd = U.uSunDir.value as THREE.Vector3; sd.set(dx / dl, dy / dl, dz / dl); this.sun.position.copy(sd); const key = this.eye.key; U.uSunCol.value.set(KEY[0] * key, KEY[1] * key * (1 + 0.25 * this.eye.wake), KEY[2] * key * (1 + 0.9 * this.eye.wake));
     const s = p.dot(sd), qx = p.x - sd.x * s, qy = p.y - sd.y * s, qz = p.z - sd.z * s; const k = Math.exp(-clamp((Math.hypot(qx, qy, qz) - RP) / 50, -7, 30)), w = 1 - smooth(-90, 90, s), fall = Math.min((EYE_D * EYE_D) / D2, 3.4); const T = (b: number) => (1 + (Math.exp(-b * k) - 1) * w) * fall; const c = (U.uSunCol.value as THREE.Color | THREE.Vector3).toArray(), ig = this.D.uIgn.value; this.sun.color.setRGB(c[0] * T(0.5) * ig, c[1] * T(1.45) * ig, c[2] * T(4) * ig); this.sun.intensity = 1;
-    const h = p.y - this.rings.height(p.x, p.z); const tau = this.rings.matterAt(p.x, p.z); this.physics.gravity = h > -8 && tau > 0.09 ? 20 * (1 - smooth(14, 90, h)) : 0;
+    const h = p.y - this.rings.height(p.x, p.z); const tau = this.rings.matterAt(p.x, p.z);
+    /* on the ice the lens comes closer; whatever the player does with the wheel stays his */ const lk = this.low + ((h < 7 && h > -8 && tau > 0.09 ? 1 : 0) - this.low) * damp(dt, 0.7); ctx.rig.zoom *= Math.pow(0.74, lk - this.low); this.low = lk; this.physics.gravity = h > -8 && tau > 0.09 ? 20 * (1 - smooth(14, 90, h)) : 0;
   }
   ground(p: THREE.Vector3): GroundHit | null { return this.rings.ground(p); }
   /** every door is a free passage through whatever it is set in: a drop of ocean, a small planet, a wall of glass */

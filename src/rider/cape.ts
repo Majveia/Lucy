@@ -12,7 +12,7 @@ import { RIDER_GLSL, BUMP_GLSL, finish, depthTwin, type RiderUniforms } from './
 /** width as it was cut, in metres, s metres from the shoulders: far more than is ever needed, the rest stands in folds */
 export const cutWidth = (s: number) => 0.74 + 1.16 * smooth(0, 0.50, s);
 /** half as long again as any cape: metres of train behind the hem at full speed */
-export const TRAIN = 5.4;
+export const TRAIN = 5.0;
 
 const CUT_GLSL = /* glsl */ `
 /* x metres of cloth, y metres of train, z 0 at rest .. 1 riding, w metres over which it is split into tails */
@@ -35,9 +35,9 @@ attribute vec2 aUV;
 /* uv: across 0..1, row. P place, U across, V along (per row), s metres from the shoulders and its change per row */
 void r_cape(int off, vec2 uv, out vec3 P, out vec3 U, out vec3 V, out vec2 s){ int bx,by; vec4 wx,dx,wy,dy; r_bs(uv.x*float(uClN.x-1),uClN.x,bx,wx,dx); r_bs(uv.y,uClN.y,by,wy,dy); vec4 p=vec4(0.0), v=p; U=vec3(0.0);
   for(int j=0;j<4;j++){ vec4 a=vec4(0.0); vec3 b=vec3(0.0); for(int i=0;i<4;i++){ vec4 q=texelFetch(tCl,ivec2(bx+i,by+j+off),0); a+=q*wx[i]; b+=q.xyz*dx[i]; } p+=a*wy[j]; U+=b*wy[j]; v+=a*dy[j]; } P=p.xyz; V=v.xyz; s=vec2(p.w,v.w); }
-/* six deep folds that spread from the shoulders, a finer ripple between them; on the train they run out. Their depth is what the cloth is held narrower than it was cut. F: height -1..1, amplitude, width, metres from the shoulders */
+/* six deep folds that spread from the shoulders, a finer ripple between them; on the train they run on, two into each tail, and grow shallow. Their depth is what the cloth is held narrower than it was cut. F: height -1..1, amplitude, width, metres from the shoulders */
 void r_capeAt(int off, vec2 uv, out vec3 P, out vec3 N, out vec4 F){ vec3 U,V; vec2 S; r_cape(off,uv,P,U,V,S); N=cross(V,U); N/=max(length(N),1e-9); vec3 dU=U*float(uClN.x-1); float u=uv.x, s=S.x; float lu=max(length(dU),0.05), lv=max(length(V),0.004), slack=clamp(1.0-lu/r_cut(s),0.0,0.7);
-  float A=min(0.008+lu*sqrt(slack)*0.075,0.050)*smoothstep(0.0,0.30,s)*(1.0-0.86*smoothstep(uCut.x-0.5,uCut.x+1.1,s)*step(0.05,uCut.y)); float q=s*0.8+u*2.6+1.0, ph=L_TAU*(6.0*u+0.30*sin(5.3*u+0.7)+0.10*sin(11.9*u+2.1))+1.1*sin(q), am=0.70+0.30*sin(7.7*u+1.3+0.5*s), h0=sin(ph)+0.30*sin(2.0*ph+0.7)+0.10*sin(4.0*ph+2.0), d=cos(ph)+0.60*cos(2.0*ph+0.7)+0.40*cos(4.0*ph+2.0), h=am*h0;
+  float A=min(0.008+lu*sqrt(slack)*0.075,0.050)*smoothstep(0.0,0.30,s)*(1.0-0.62*smoothstep(uCut.x-0.3,uCut.x+2.2,s)*step(0.05,uCut.y)); float q=s*0.8+u*2.6+1.0, ph=L_TAU*(6.0*u+0.30*sin(5.3*u+0.7)+0.10*sin(11.9*u+2.1))+1.1*sin(q), am=0.70+0.30*sin(7.7*u+1.3+0.5*s), h0=sin(ph)+0.30*sin(2.0*ph+0.7)+0.10*sin(4.0*ph+2.0), d=cos(ph)+0.60*cos(2.0*ph+0.7)+0.40*cos(4.0*ph+2.0), h=am*h0;
   float hu=A*(am*d*(L_TAU*(6.0+1.59*cos(5.3*u+0.7)+1.19*cos(11.9*u+2.1))+2.86*cos(q))+2.31*cos(7.7*u+1.3+0.5*s)*h0), hv=A*am*d*0.88*cos(q)*S.y;
   vec3 M=N-dU*(hu/(lu*lu))-V*(hv/(lv*lv)); P+=N*A*h; N=M/max(length(M),1e-9); F=vec4(h*0.78,A,lu,s); }
 `;
@@ -50,7 +50,7 @@ const COSMOS = /* glsl */ `
 uniform sampler2D tCosmos;
 vec4 r_sky(vec3 d, float px){ /* turned so that the richest part lies where he usually rides */ d=vec3(-0.7071*d.x+0.7071*d.z,d.y,-0.7071*d.x-0.7071*d.z); d/=abs(d.x)+abs(d.y)+abs(d.z); vec2 o=d.z>=0.0?d.xy:(1.0-abs(d.yx))*vec2(d.x>=0.0?1.0:-1.0,d.y>=0.0?1.0:-1.0); float R=float(textureSize(tCosmos,0).x); return textureLod(tCosmos,(o*0.5+0.5)*(1.0-24.0/R)+12.0/R,clamp(log2(max(px*R*0.29,1e-4)),0.0,3.0)); }
 vec4 r_cosmos(vec3 rd, vec3 off, float px){
-  vec3 w=l_curl(rd*1.9+off*0.012); vec4 a=r_sky(rd+off*0.004+w*0.0045,px); vec3 c=a.rgb*a.rgb*2.0; float dim=r_sky((rd+off*0.030).yzx,px*2.0).a; float f=l_fbm3(rd*3.4+off*0.020+w*0.05); c*=(0.62+0.76*smoothstep(0.34,0.66,f))*mix(0.40,1.0,dim); float T=a.a*a.a*mix(0.5,1.0,dim), star=0.0;
+  vec3 w=l_curl(rd*1.9+off*0.012); vec4 a=r_sky(rd+off*0.004+w*0.0045,px); vec3 c=a.rgb*a.rgb*2.0; float dim=r_sky((rd+off*0.030).yzx,px*2.0).a; float f=l_fbm3(rd*3.4+off*0.020+w*0.05); c*=(0.50+0.95*smoothstep(0.34,0.66,f))*mix(0.40,1.0,dim); /* indigo, whatever the map says: a warm cloud only where it is brightest */ { float L=dot(c,vec3(0.25,0.45,0.30)); c=mix(c,L*vec3(0.40,0.27,2.35),0.80); } float T=a.a*a.a*mix(0.5,1.0,dim), star=0.0;
   for(int i=0;i<3;i++){ float R=float(i)*15.0+17.0; vec3 s=rd*R+off*(0.60-0.24*float(i))+float(i)*7.31; vec3 k=floor(s), h=l_hash33(k+float(i)*31.0); vec3 e3=s-(k+0.25+0.5*h); float r=length(e3-rd*dot(e3,rd)); /* its depth in the shell does not matter, it is a star */ float z=max(0.026,px*R*0.58); float e=exp(-r*r/(z*z)); float m=pow(h.x*0.999,11.0)*4.6+0.014+0.075*h.y*h.y*h.y; float tw=0.8+0.2*sin(uTime*(1.0+3.0*h.y)+h.z*40.0); vec3 t=mix(vec3(0.62,0.76,1.0),vec3(1.0,0.80,0.54),smoothstep(0.35,0.95,h.y)); float b=(e+0.06*step(0.965,h.x)*exp(-r/(z*2.2)))*m*tw*step(0.42,h.z)*min(1.0,0.0014/(z*z))*4.6*(0.12+0.88*T); c+=t*b; star=max(star,b); }
   return vec4(c,star); }
 `;
@@ -60,14 +60,14 @@ void capeMat(bool outside, float nv, vec3 rd, float px){
   float u=vCuv.x, s=vFold.w, W=vFold.z; vec2 m=vec2((u-0.5)*W,s); float w=max(length(dFdx(m)),length(dFdy(m)))+1e-6, far=r_far(w); float d=r_outline(u,s,W), t=uCut.y>0.05?saturate((s-uCut.x)/uCut.y):0.0, bn=l_blue(gl_FragCoord.xy,uFrame).y;
   if(clamp(0.5+d/w,0.0,1.0)<bn*0.98+0.01) discard;
   vec4 n=l_n3(vec3(m*2.3,0.37)), n2=l_n3(vec3(m*17.0,0.71)); float fo=outside?vFold.x:-vFold.x; /* 1 on the crest of a fold as seen from this side, -1 in its valley */
-  gAO=mix(0.22,1.0,smoothstep(-0.95,0.50,fo)); gMet=0.0; gSpec=1.0; gEmi=vec3(0.0); gH=0.00016*r_twill(m*520.0,w*520.0)+0.00012*n2.r;
+  float crest=smoothstep(-0.80,0.62,fo); gAO=mix(0.10,1.0,crest); gMet=0.0; gSpec=1.0; gEmi=vec3(0.0); gH=0.00016*r_twill(m*520.0,w*520.0)+0.00012*n2.r;
   /* heavy matte wool above, night below: on the outside it rises from the hem, inside it is everywhere */
-  float night=outside?smoothstep(0.30,1.45,s+0.35*(n.r-0.5))*mix(0.35,1.0,uCut.z):smoothstep(0.02,0.25,s); gAlb=mix(mix(vec3(0.0095,0.0088,0.0100),vec3(0.0165,0.0150,0.0170),n.r)*(0.8+0.4*n2.r),vec3(0.0075,0.0060,0.0230),night); gRou=mix(0.86,0.42,night); gShe=mix(vec3(0.012,0.012,0.015),vec3(0.018,0.015,0.050),night); gSpec=mix(0.8,1.1,night);
-  gWin=night*smoothstep(0.018,0.024,d)*smoothstep(0.04,0.40,nv)*mix(0.34,1.0,smoothstep(-0.95,0.30,fo));
+  float night=outside?smoothstep(0.30,1.45,s+0.35*(n.r-0.5))*mix(0.35,1.0,uCut.z):smoothstep(0.02,0.25,s); gAlb=mix(mix(vec3(0.0095,0.0088,0.0100),vec3(0.0165,0.0150,0.0170),n.r)*(0.8+0.4*n2.r),vec3(0.0100,0.0070,0.0340),night); gRou=mix(0.86,0.42,night); gShe=mix(vec3(0.012,0.012,0.015),vec3(0.018,0.015,0.050),night); gSpec=mix(0.8,1.1,night);
+  gWin=night*smoothstep(0.018,0.024,d)*smoothstep(0.04,0.40,nv)*mix(0.40,1.0,crest);
   /* the edge: a raised band of gold, a finger wide, bevelled, engraved. No light of its own: it flashes where it looks into the light and is brown where it does not */
   float hw=max(0.0068,0.55*w), e=d-0.0022-hw, gold=r_ln(e,hw,w)*mix(1.0,0.75,far); float bev=sqrt(max(0.0,1.0-l_sq(clamp(e/0.0068,-1.0,1.0)))); float cut=(1.0-smoothstep(0.0006,0.0022,w))*(0.5+0.5*cos((s+0.5*u)*L_TAU/0.011)); gAlb=mix(gAlb,R_GOLD*0.94,gold); gMet=mix(gMet,1.0,gold); gRou=mix(gRou,0.17+0.10*n2.b,gold); gShe*=1.0-gold; gSpec=mix(gSpec,1.0,gold); gWin*=1.0-gold; gAO=mix(gAO,1.0,gold); gH+=gold*(0.0030*bev-0.0006*cut*bev); gEmi+=uGoldE*gold*(0.9*uRide.w+0.05);
   /* it thins into starlight: the sheet goes, the stars stay, then they go too */
-  vec4 sky=vec4(0.0); if(gWin>0.003||t>0.2) sky=r_cosmos(rd,uCam-uAnchor,px); float thin=smoothstep(0.22,0.96,t+0.16*(n.g-0.5)), op=(1.0-thin)*(1.0-0.55*thin); if(op<bn*0.98+0.012&&sky.w*(1.15-t)<0.22) discard; gWin=mix(gWin,max(gWin,1.0-gold),thin); gEmi+=(sky.rgb*uCosmos*(1.0+1.4*uRide.w+0.25*uBeat.x)+vec3(0.75,0.80,1.0)*sky.w*1.6*thin)*gWin; gEmi+=uGoldE*gold*thin*0.55; gAlb*=1.0-0.8*gWin; gShe*=1.0-0.6*gWin; gSpec*=1.0-0.5*gWin; }`;
+  vec4 sky=vec4(0.0); if(gWin>0.003||t>0.2) sky=r_cosmos(rd,uCam-uAnchor,px); float thin=smoothstep(0.04,0.86,t+0.14*(n.g-0.5)); /* never a curtain before the lens */ thin=max(thin,smoothstep(2.3,0.8,length(vWPos-uCam))*smoothstep(uCut.x*0.6,uCut.x,s)*step(0.05,uCut.y)); float op=(1.0-thin)*(1.0-0.55*thin); if(op<bn*0.98+0.012&&sky.w*(1.15-t)<0.22) discard; gWin=mix(gWin,max(gWin,1.0-gold),thin); /* the folds are what is seen first, the night lies in them */ gEmi+=(sky.rgb*uCosmos*(1.0+1.4*uRide.w+0.25*uBeat.x)*mix(0.10,1.12,crest*crest)+vec3(0.75,0.80,1.0)*sky.w*2.2*thin)*gWin; gEmi+=uGoldE*gold*thin*0.30; gAlb*=1.0-0.55*gWin; gShe*=1.0-0.5*gWin; gSpec*=1.0-0.35*gWin; }`;
 
 export function capeMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<string, { value: any }>, level: number) {
   const mat = new THREE.MeshPhysicalMaterial({ name: 'cape', color: 0xffffff, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, ...(level >= 1 ? { sheen: 1, sheenColor: new THREE.Color(1, 1, 1), sheenRoughness: 0.45 } : {}) }); const uniforms = { ...R, ...own };
@@ -78,7 +78,7 @@ export function capeMaterial(U: SharedUniforms, R: RiderUniforms, own: Record<st
     fragmentPars: FRAG,
     albedo: /* glsl */ `vec3 cV=normalize(uCam-vWPos); { float nv=abs(dot(normalize(vWNrm),cV)), px=length(fwidth(cV)); capeMat(gl_FrontFacing,nv,-cV,px); } diffuseColor.rgb=gAlb;`,
     roughMetal: 'roughnessFactor=gRou; metalnessFactor=gMet;', normal: 'normal=r_bump(normal,vViewPosition,gH*(1.0-gWin),faceDirection);', emissive: 'totalEmissiveRadiance=gEmi*r_glow();', indirect: 'irradiance*=gAO; radiance*=mix(gAO,1.0,0.35);',
-    output: /* glsl */ `{ /* it never hides the way: in the rare moment when it swings across, the cloth is gauze there */ vec2 e=(gl_FragCoord.xy/uRes-uAhead2)*vec2(uRes.x/uRes.y,1.0); if(uClear*0.58*(1.0-smoothstep(0.040,0.115,length(e)))*smoothstep(0.80,1.20,vFold.w)>l_blue(gl_FragCoord.xy+vec2(17.0,5.0),uFrame).z) discard; } { float zz; vec2 was=r_was(vPrevW,zz); vec3 nV=normalize(normal); float g=pow(1.0-saturate(dot(nV,normalize(vViewPosition))),2.5); outgoingLight+=r_around(nV,was,2.2)*mix(vec3(0.020+0.20*g),R_GOLD*0.75,gMet)*gAO*(1.0-gWin); vec3 wr; vec4 rim=r_rim(vPrevW,nV,0.35,wr); vec3 gl=r_glint(nV,was,mix(26.0,30.0,gMet)); outgoingLight+=(wr*0.055*(1.0-gMet)+gl*mix(vec3(0.050,0.049,0.054),R_GOLD*1.15,gMet))*gAO*(1.0-0.7*gWin); outgoingLight+=rim.rgb*rim.w*mix(vec3(0.42,0.41,0.44),R_GOLD*0.85,gMet)*(1.0-0.85*gWin)*(1.0-smoothstep(uCut.x,uCut.x+1.0,vFold.w)); }`,
+    output: /* glsl */ `{ /* it never hides the way: in the rare moment when it swings across, the cloth is gauze there */ vec2 e=(gl_FragCoord.xy/uRes-uAhead2)*vec2(uRes.x/uRes.y,1.0); if(uClear*0.58*(1.0-smoothstep(0.040,0.115,length(e)))*smoothstep(0.80,1.20,vFold.w)>l_blue(gl_FragCoord.xy+vec2(17.0,5.0),uFrame).z) discard; } { float zz; vec2 was=r_was(vPrevW,zz); vec3 nV=normalize(normal); float g=pow(1.0-saturate(dot(nV,normalize(vViewPosition))),2.5); outgoingLight+=r_around(nV,was,2.2)*mix(vec3(0.020+0.20*g),R_GOLD*0.75,gMet)*gAO*(1.0-gWin); vec3 wr; vec4 rim=r_rim(vPrevW,nV,0.35,wr); vec3 gl=r_glint(nV,was,mix(26.0,30.0,gMet)); outgoingLight+=(wr*0.055*(1.0-gMet)+gl*mix(vec3(0.050,0.049,0.054),R_GOLD*1.15,gMet))*gAO*(1.0-0.7*gWin); outgoingLight+=rim.rgb*rim.w*mix(vec3(0.62,0.60,0.62),R_GOLD*0.95,gMet)*(1.0-0.55*gWin)*(1.0-smoothstep(uCut.x,uCut.x+2.0,vFold.w)); }`,
   });
   finish(mat, { key: 'mantle',
     lights: /* glsl */ `material.specularColorBlended*=mix(gSpec,1.0,gMet); material.specularF90=mix(0.42*min(gSpec,1.0),1.0,gMet); /* cloth glows at its edges, it is no window pane */

@@ -91,12 +91,12 @@ vec3 ringN(vec2 p, vec3 h){ vec2 es=vec2(-gE.y,gE.x); vec2 g=gE*h.y+es*h.z; retu
 export const PROF_N = 4096, BANK_N = 2048;
 /** Separate ringlets with true gaps between them: inner and outer radius, optical depth, dust, reflectance, hue (0 warm .. 1 cold), bank (slope). The road is the one under the spawn. */
 export const RINGLETS: [number, number, number, number, number, number, number][] = [
-  [2562, 2580, 0.9, 0.7, 0.6, 0.5, 0.03], [2600, 2690, 0.030, 0.9, 0.7, 0.7, 0], [2712, 2726, 1.3, 0.5, 0.8, 0.45, 0], [2768, 2880, 0.80, 0.7, 0.6, 0.62, 0.05], [2896, 2912, 1.6, 0.5, 0.9, 0.4, 0], [2938, 2968, 1.3, 0.5, 0.85, 0.7, 0.03], [2974, 3030, 0.024, 0.95, 0.8, 0.8, 0], [3040, 3066, 1.6, 0.5, 0.95, 0.42, 0.03],
-  [3096, 3290, 2.2, 0.5, 0.82, 0.6, 0.070], [3303, 3307, 0.9, 0.9, 0.9, 0.7, 0], [3322, 3356, 2.0, 0.45, 0.95, 0.4, 0.05], [3362, 3410, 0.028, 0.95, 0.8, 0.8, 0], [3420, 3434, 1.6, 0.5, 0.95, 0.75, 0], [3466, 3606, 1.6, 0.5, 0.78, 0.5, 0.06], [3624, 3628, 0.9, 0.9, 0.9, 0.6, 0], [3650, 3674, 1.7, 0.5, 0.95, 0.7, 0.02],
-  [3746, 3764, 1.6, 0.5, 0.95, 0.45, 0.02], [3786, 3888, 2.0, 0.5, 0.78, 0.68, 0.02], [3908, 3922, 1.5, 0.5, 0.95, 0.4, 0.02], [3930, 3990, 0.028, 0.95, 0.8, 0.8, 0], [4004, 4212, 1.9, 0.5, 0.78, 0.55, 0.02], [4236, 4248, 1.6, 0.6, 1, 0.45, 0], [4284, 4316, 1.7, 0.5, 0.95, 0.75, 0], [4322, 4378, 0.024, 0.95, 0.8, 0.8, 0], [4392, 4440, 1.6, 0.5, 0.85, 0.42, 0.02], [4460, 4512, 1.7, 0.5, 0.9, 0.72, 0.02],
-  [4562, 4573, 1.2, 0.7, 1, 0.5, 0], [4612, 4820, 0.85, 0.75, 0.7, 0.75, 0.04], [4850, 4866, 1.8, 0.5, 0.95, 0.5, 0], [4900, 4928, 1.5, 0.5, 0.9, 0.8, 0], [4980, 5062, 1.5, 0.5, 0.8, 0.65, -0.04], [5070, 5174, 0.022, 0.95, 0.8, 0.9, 0], [5182, 5197, 1.4, 0.6, 1, 0.6, 0], [5322, 5328, 0.9, 0.9, 1, 0.9, 0], [5340, 5349, 1.0, 0.9, 1, 0.9, 0]];
+  [2566, 2730, 0.13, 0.85, 0.7, 0.7, 0.02], [2744, 2748, 0.9, 0.8, 0.9, 0.5, 0], [2762, 2784, 1.3, 0.5, 0.8, 0.45, 0], [2806, 3024, 1.5, 0.55, 0.62, 0.66, 0.05], [3040, 3046, 1.0, 0.8, 0.9, 0.6, 0],
+  [3060, 3424, 2.3, 0.5, 0.86, 0.5, 0.045], [3438, 3442, 0.9, 0.9, 0.9, 0.7, 0], [3458, 3486, 1.8, 0.45, 0.95, 0.4, 0.05], [3512, 3946, 1.9, 0.5, 0.60, 0.70, 0.03],
+  [3978, 3982, 0.8, 0.9, 0.9, 0.7, 0], [4014, 4040, 0.22, 0.9, 0.8, 0.8, 0], [4074, 4079, 1.0, 0.8, 0.9, 0.6, 0], [4108, 4566, 2.0, 0.5, 0.84, 0.46, 0.025], [4592, 4852, 0.60, 0.75, 0.62, 0.75, 0.03],
+  [4880, 4884, 1.0, 0.8, 0.9, 0.6, 0], [4908, 5150, 1.6, 0.5, 0.86, 0.62, -0.03], [5182, 5190, 1.2, 0.6, 1, 0.6, 0], [5262, 5268, 0.9, 0.9, 1, 0.9, 0], [5292, 5312, 0.5, 0.9, 1, 0.9, 0], [5336, 5342, 1.0, 0.9, 1, 0.9, 0]];
 /** calm lanes of bright powder between the rubble: radius, half width. The first one runs under the spawn. */
-export const LANES: [number, number][] = [[R0, 19], [2824, 9], [3532, 11], [3836, 10], [4100, 15], [4716, 14], [5020, 9]];
+export const LANES: [number, number][] = [[R0, 27], [2900, 10], [3372, 7], [3640, 15], [3850, 9], [4290, 20], [4470, 9], [5030, 12]];
 const fr = f; const N_ = PROF_N;
 /** rgba of the first: optical depth, share of fine dust (forward scattering), reflectance, hue; of the second: bank height, bank slope, kerb, corridor */
 export function ringProfile() {
@@ -105,7 +105,7 @@ export function ringProfile() {
   const fbm = (x: number, s: number, o: number) => { let a = 0.5, r = 0, n = 0; for (let i = 0; i < o; i++) { r += a * vn(x, s + i); n += a; a *= 0.62; x *= 2.07; } return r / n; };
   for (let i = 0; i < N; i++) {
     const x = (i + 0.5) / N, rr = RIN + x * (ROUT - RIN); let tau = 0, dust = 0.5, alb = 0.8, hue = 0.6; const f1 = fbm(x * 60, 1, 6), f2 = fbm(x * 240, 9, 5), f3 = fbm(x * 800, 21, 3);
-    for (const [a, b, T, du, al, hu] of RINGLETS) { if (rr < a - 3 || rr > b + 3) continue; const w = Math.min(1.6, (b - a) * 0.3), m = smooth(a - w, a + w, rr) * (1 - smooth(b - w, b + w, rr)); if (m <= 0) continue; const e = Math.min(rr - a, b - rr), kerb = b - a > 20 && T > 0.3 ? Math.exp(-Math.max(e, 0) / 5) : 0; /* finer grooves: some are nearly empty */ const g = b - a > 20 ? 0.30 + 1.1 * smooth(0.30, 0.62, f1) * (0.55 + 0.9 * f2) : 1; const slit = b - a > 60 ? 1 - 0.95 * smooth(0.70, 0.76, f2 + 0.18 * (f3 - 0.5)) : 1; tau = m * T * (g * slit + 1.2 * kerb); dust = clamp(du + 0.55 * (f2 - 0.5) + 0.6 * smooth(0.55, 0.8, f1) - 0.3 * kerb); alb = clamp(al * (0.55 + 0.5 * f1 + 0.35 * (f2 - 0.5) + 0.35 * (f3 - 0.5)) + 0.35 * kerb, 0.08, 1); hue = clamp(hu + 0.35 * (f1 - 0.5) - 0.2 * kerb); }
+    for (const [a, b, T, du, al, hu] of RINGLETS) { if (rr < a - 3 || rr > b + 3) continue; const w = Math.min(1.6, (b - a) * 0.3), m = smooth(a - w, a + w, rr) * (1 - smooth(b - w, b + w, rr)); if (m <= 0) continue; const e = Math.min(rr - a, b - rr), kerb = b - a > 20 && T > 0.3 ? Math.exp(-Math.max(e, 0) / 5) : 0; /* finer grooves: some are nearly empty */ const f0 = fbm(x * 15, 5, 3); const g = b - a > 20 ? (0.10 + 1.5 * smooth(0.34, 0.62, f0)) * (0.55 + 0.6 * smooth(0.30, 0.62, f1) + 0.5 * (f2 - 0.5)) : 1; const slit = b - a > 60 ? 1 - 0.86 * smooth(0.735, 0.77, f2 + 0.18 * (f3 - 0.5)) : 1; tau = m * T * (g * slit + 1.2 * kerb); dust = clamp(du + 0.55 * (f2 - 0.5) + 0.6 * smooth(0.55, 0.8, f1) - 0.3 * kerb); alb = clamp(al * (0.34 + 0.75 * smooth(0.32, 0.64, f0) + 0.36 * (f1 - 0.5) + 0.24 * (f2 - 0.5) + 0.2 * (f3 - 0.5)) + 0.35 * kerb, 0.08, 1); hue = clamp(hu + 0.35 * (f1 - 0.5) - 0.2 * kerb); }
     if (tau > 0.02) for (const [l, w] of LANES) { const k = Math.exp(-Math.pow((rr - l) / w, 4)), e = Math.exp(-Math.pow((Math.abs(rr - l) - w * 1.25) / (w * 0.18), 2)); tau += (2.3 - tau) * k; dust += (0.94 - dust) * k; alb += (0.72 - alb) * k; alb *= 1 - 0.55 * e; }
     d[i * 4] = tau; d[i * 4 + 1] = dust; d[i * 4 + 2] = alb; d[i * 4 + 3] = hue;
   }
@@ -147,6 +147,9 @@ vec3 dSunT(vec3 p){ vec3 v=uEye.xyz-p; float a=dClear(p); return exp(-vec3(0.42,
 float dDawn(vec3 p){ float a=dClear(p); return exp(-l_sq((a-1.1)/1.5)); }
 /* the same light for the air, whose twilight is wide */
 vec3 dSunA(vec3 p){ vec3 v=uEye.xyz-p; float D2=dot(v,v); v/=sqrt(D2); float s=dot(p,v); vec3 q=p-v*s; float a=(length(q)-RP)/14.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(t,vec3(1.0),smoothstep(-60.0,60.0,s))*min(EYE_D2/D2,3.4); }
+/* The giant is always seen against the light: the lamp that draws it is turned behind it, as seen from the lens, until only a crescent on the side of the hole is left. Whoever flies between the two sees it in full light. */
+vec3 dLimb(){ vec3 l=normalize(uEye.xyz), c=normalize(uCam+1e-3); float k=dot(l,c); vec3 e=l-c*k; e/=max(length(e),1e-3); float a=acos(clamp(k,-1.0,1.0)); float w=acos(clamp(RP/max(length(uCam),RP*1.02),0.0,1.0))+1.40; /* the limb the lens sees, and ten degrees of day behind it */ a=mix(a,max(a,w),smoothstep(0.75,1.25,a)); return c*cos(a)+e*sin(a); }
+vec3 dSunG(vec3 p, vec3 v){ float s=dot(p,v); vec3 q=p-v*s; float a=(length(q)-RP)/14.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(t,vec3(1.0),smoothstep(-60.0,60.0,s)); }
 /* the cold counterweight: blue that the giant's own air throws back at everything around it */
 vec3 dBlue(vec3 p, vec3 n){ float r=length(p); return vec3(0.0130,0.0370,0.0940)*(0.30+0.70*max(dot(n,-p/r)*0.5+0.5,0.0))*min(l_sq(3200.0/r),2.0)*uIgn; }
 /* what the giant's air leaves of the light of something far behind it */

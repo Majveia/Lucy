@@ -1,0 +1,110 @@
+import * as THREE from 'three';
+import type { Ctx } from '../../core/types';
+import { gbufferMaterial } from '../../core/scene-kit';
+import { loadBytes } from '../../core/bytes';
+import { RAMPS } from './gen/plan';
+import { NAVE_LIB, type NU } from './light';
+
+/**
+ * The company of the woken Nave: people in white handspun cotton, hooded, their veils trailing. They have been standing there in the dark all along;
+ * the window finds them. Nothing on them shines: they take the colour of the light they step into, throw a shadow, and lie mirrored in the floor.
+ * Bodies and cloth come simulated out of tools/nave/company.cpp: five dances of eight beats, every vertex in every sixty-fourth of the loop.
+ */
+const TW = 2048;
+interface Pack { V: number; FR: number; rows: number; pieces: number[][]; free: Uint8Array; clips: { K: number; q: [number, number]; mean: Int16Array; co: Float32Array; at: number; n: number }[]; raw: Uint8Array; cloth: number }
+function unpack(b: ArrayBuffer): Pack | null {
+  const i = new Int32Array(b, 0, 5); if (i[0] !== 0x3243564e) return null; const [, C, V, FR, NP] = i; let o = 20; const pieces: number[][] = []; for (let k = 0; k < NP; k++, o += 20) pieces.push([...new Int32Array(b, o, 5)]); const free = new Uint8Array(b, o, V); o += (V + 3) & ~3; const clips: Pack['clips'] = [];
+  for (let c = 0; c < C; c++) { const q = new Float32Array(b, o, 2), h = new Int32Array(b, o + 8, 2); o += 16; const mean = new Int16Array(b, o, V * 3); o += (V * 6 + 3) & ~3; const co = new Float32Array(b, o, h[0] * FR); o += h[0] * FR * 4; clips.push({ K: h[0], q: [q[0], q[1]], mean, co, at: o, n: h[1] }); o += (h[1] + 3) & ~3; }
+  return { V, FR, rows: Math.ceil(V / TW), pieces, free, clips, raw: new Uint8Array(b), cloth: pieces.filter(p => p[0] > 1 && p[0] < 5).reduce((a, p) => Math.max(a, p[1] + p[2] * p[3]), 0) };
+}
+
+/** who stands where: x, z, dance, beats ahead, size, turn from the window, tone of the cloth. The axis from the door to the altar stays free */
+type Spot = [x: number, z: number, clip: number, ahead: number, size: number, yaw: number, tone: number];
+const NEAR: Spot[] = [[-2.75, -61.4, 0, 2, 1.12, 0.25, 0.10], [3.05, -62.6, 3, 2, 1.10, -0.35, 0.30], [-3.1, -98.4, 0, 0, 1.10, 0.3, 0.15], [2.9, -96.4, 0, 4, 1.12, -0.25, 0.05]];
+const FIRST: Spot[] = [[-6.4, -72.5, 1, 0, 1.08, 0, 0.55], [2.5, -74.5, 2, 3, 1.06, 0.4, 0.8], [-2.6, -79.5, 0, 4, 1.10, -0.2, 0.2], [8.3, -71.0, 4, 1, 1.05, -0.3, 0.4], [-8.2, -82.0, 3, 6, 1.10, 0.35, 0.05], [1.9, -87.0, 1, 5, 1.08, 0, 0.12], [-4.9, -89.5, 4, 2, 1.04, 0.1, 0.92]];
+function company(n: number): Spot[] {
+  const out: Spot[] = [...NEAR, ...FIRST]; let s = 7; const r = () => ((s = (s * 48271) % 2147483647) / 2147483647); const wreck = (x: number, z: number) => RAMPS.some(q => Math.abs(x - q.x) < q.w / 2 + 1.3 && z < q.z + 1.6 && z > q.z - q.l - 2.2);
+  for (let i = out.length; i < n; i++) { let best: [number, number] | null = null, bd = -1; for (let k = 0; k < 24; k++) { const u = r(), z = u < 0.72 ? -100 - 36 * Math.pow(r(), 0.8) : -70 - 112 * r(), x = (r() < 0.5 ? -1 : 1) * (1.9 + 8.0 * r()); if (wreck(x, z)) continue; let d = 1e9; for (const o of out) d = Math.min(d, Math.hypot(o[0] - x, (o[1] - z) * 0.8)); if (d > bd) { bd = d; best = [x, z]; } } if (!best) continue; const c = r(); out.push([best[0], best[1], c < 0.30 ? 0 : c < 0.46 ? 1 : c < 0.62 ? 2 : c < 0.78 ? 3 : 4, Math.floor(r() * 8), 0.98 + 0.14 * r(), (r() - 0.5) * 0.9, r()]); }
+  return out;
+}
+
+const VAT = /* glsl */ `
+attribute vec2 aM; attribute vec4 iP,iQ; uniform highp sampler2D tPos; uniform sampler2D tNor; uniform vec2 uBt; uniform vec3 uVat; /* vertices per row, rows per frame, frames */
+ivec2 c_at(float f){ int id=int(position.x+0.5), w=int(uVat.x); return ivec2(id%w,(int(iQ.x+0.5)*int(uVat.z)+int(f))*int(uVat.y)+id/w); }
+vec3 c_turn(vec3 p){ float c=cos(iP.w), s=sin(iP.w); return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c); }
+void c_frame(float beat,out float a,out float b,out float t){ float f=fract((beat+iQ.y)*0.125)*uVat.z; a=min(floor(f),uVat.z-1.0); t=f-a; b=a+1.0>uVat.z-0.5?0.0:a+1.0; }
+vec3 c_pos(float beat){ float a,b,t; c_frame(beat,a,b,t); vec3 p=mix(texelFetch(tPos,c_at(a),0).xyz,texelFetch(tPos,c_at(b),0).xyz,t); return iP.xyz+c_turn(p*vec3(1.0,1.05,1.0)*iQ.z); }
+`;
+const VERT = VAT + /* glsl */ `
+varying vec3 vW,vN,vO; varying vec4 vU,vI;
+void main(){ float a,b,t; c_frame(uBt.x,a,b,t); vW=c_pos(uBt.x); vO=c_pos(uBt.y); vec4 n0=texelFetch(tNor,c_at(a),0), n1=texelFetch(tNor,c_at(b),0), n=mix(n0,n1,t)*2.0-1.0; vN=c_turn(n.xyz); vU=vec4(position.yz,aM); vI=vec4(iQ.w,n.w,(vW.y-iP.y)/iQ.z,iQ.y+iP.x); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.0); }`;
+const FRAG = NAVE_LIB + /* glsl */ `
+varying vec3 vW,vN,vO; varying vec4 vU,vI; uniform highp mat4 uPrevVP;
+/* the woven border of a holiday cloth: lines of gold thread and a row of lozenges. d = metres from the edge, a = metres along it */
+float c_hem(float d,float a,float px){ float w=0.0035+px; float l=max(max(1.0-smoothstep(0.004,0.004+w,abs(d-0.016)),1.0-smoothstep(0.003,0.003+w,abs(d-0.028))),max(1.0-smoothstep(0.004,0.004+w,abs(d-0.118)),1.0-smoothstep(0.003,0.003+w,abs(d-0.106)))); vec2 q=vec2(abs(fract(a/0.074)-0.5)*0.074,abs(d-0.067)); float z=q.x*0.9+q.y; l=max(l,1.0-smoothstep(0.0,w,abs(z-0.026)-0.006)); l=max(l,1.0-smoothstep(0.0,w,z-0.009)); return l*step(d,0.14); }
+void main(){
+  vec3 V=uCam-vW; float dist=length(V); V/=dist; vec3 N=normalize(vN+1e-6); float side=dot(N,V)<0.0?-1.0:1.0; N*=side; float cav=smoothstep(0.04,0.80,-vI.y*side*1.5); int m=int(vU.z+0.5); float fly=vU.w, tone=vI.x, px=dist*0.0012, near=1.0-smoothstep(5.0,13.0,dist);
+  bool cloth=m>=2&&m<=4; vec2 uv=vU.xy; vec3 alb; float ro=0.72, me=0.0, thin=0.0;
+  if(m==0||m==5){ alb=mix(vec3(0.085,0.044,0.027),vec3(0.150,0.080,0.048),fract(tone*7.3)); ro=0.40; }
+  else { /* undyed cotton, now and then a cloth that has seen indigo or madder */
+    alb=mix(vec3(0.60,0.565,0.50),vec3(0.46,0.40,0.32),fract(tone*3.7)); if(tone>0.76) alb=vec3(0.050,0.070,0.150); else if(tone>0.66) alb=vec3(0.235,0.045,0.034); if(m==1) alb*=0.62; vec2 sz=m==2?vec2(3.4,1.0):(m==3?vec2(0.6,0.7):vec2(1.0,2.6)); vec2 q=uv*sz; vec4 n1=texture(tNoise2,q*0.9+tone*3.1), n2=texture(tNoise2,q*vec2(9.0,2.3)+tone); alb*=0.74+0.52*n1.r; alb*=1.0-0.30*smoothstep(0.55,0.85,n1.g)*smoothstep(0.55,0.05,vI.z); /* the hem has swept many floors */
+    if(near>0.01){ vec2 th=q*vec2(420.0,420.0); vec3 up=normalize(cross(N,vec3(0.31,0.05,0.95))+1e-4), si=cross(up,N); N=normalize(N+(si*(n2.r-0.5)+up*(n2.b-0.5))*0.34*near); alb*=1.0-0.16*near*(0.5+0.5*sin(th.x))*(0.5+0.5*sin(th.y))*smoothstep(0.0022,0.0006,px); }
+    float d=9.0,a=0.0; if(m==2){ d=(1.0-uv.y)*1.0; a=uv.x*3.4; } else if(m==3){ d=(1.0-uv.y)*0.72; a=uv.x*0.6; } else if(m==4){ d=(1.0-uv.y)*2.5; a=uv.x*1.1; float e=min(uv.x,1.0-uv.x)*1.05+0.012; if(e<d){ d=e*2.6; a=uv.y*2.5; } } float h=(m==1?0.0:c_hem(d,a,px*1.4))*(1.0-smoothstep(12.0,30.0,dist)); h*=0.55+0.45*n2.g; alb=mix(alb,vec3(0.95,0.60,0.20),h); me=h*0.85; ro=mix(ro,0.36,h);
+    thin=cloth?mix(0.10,1.0,smoothstep(0.05,0.75,fly))*(1.0-0.7*h)*(1.0-0.55*cav):0.0; }
+  alb*=1.0-0.55*cav;
+  float nv=max(dot(N,V),0.02); vec3 col=vec3(0.0), amb=vec3(0.0); vec3 L=normalize(uStar.xyz-vW); float nl=dot(N,L);
+  { vec3 s=n_star(vW,0.03); if(s.r+s.g+s.b>0.0005) s*=n_castb(vW,0.24); float g=pow(1.0-nv,3.0);
+    vec3 a=alb*(1.0-me)/L_PI*max(nl,0.0)*s*0.80;
+    /* light that comes through: the thread keeps the deep half of the colour, every fold is a second and a third layer */
+    a+=alb*mix(vec3(1.0),alb*1.5,0.55)/L_PI*thin*pow(max(-nl,0.0),0.7)*s*1.10;
+    a+=l_brdf(N,V,L,mix(vec3(0.04),alb,me),max(ro,0.30),me)*s*(cloth||m==1?0.65:1.1)*smoothstep(-0.10,0.06,nl);
+    /* the nap of the cloth and the down on the skin catch it along every edge */
+    a+=(alb*0.55+0.05)*g*smoothstep(-0.95,0.10,nl)*s*0.34; col+=a/(1.0+l_max3(a)*0.62); }
+  amb=(alb*(1.0-me)/L_PI+0.02*pow(1.0-nv,4.0))*(n_glow(vW,N)*1.15+uRoseGlow*0.010*(0.25+0.75*max(dot(N,normalize(vec3(0.0,N_RY,N_ZG)-vW)),0.0))*n_pulse(vW.z))*(1.0-0.6*cav); col+=amb;
+  { vec3 l=uPlayer+vec3(0.0,1.1,0.0)-vW; float r2=dot(l,l), k=clamp(1.0-r2/(uRiderLight.w*uRiderLight.w),0.0,1.0); if(k>0.0) col+=alb/L_PI*max(dot(N,l/sqrt(r2+1e-4))*0.7+0.3,0.0)*uRiderLight.rgb*(k*k/(r2+0.6))*2.0; }
+  col+=alb*vec3(1.0,0.62,0.26)*l_pulse(vW,34.0,1.3)*0.6;
+  lucyOut(col,clamp(l_luma(amb)/max(l_luma(col),1e-5),0.0,1.0),N,alb,ro,me); { vec4 a=uPrevVP*vec4(vW,1.0), b=uPrevVP*vec4(vO,1.0); gNrmVel.zw=clamp((b.xy/b.w-a.xy/a.w)*0.5,-1.0,1.0); }
+}`;
+
+type Set_ = { g: THREE.InstancedBufferGeometry; p: THREE.InstancedBufferAttribute; q: THREE.InstancedBufferAttribute; n: number };
+export class Company {
+  readonly group = new THREE.Group(); readonly mirrorGroup = new THREE.Group(); /** coarse figures for the shadow map */ readonly shadow: THREE.BufferGeometry[] = [];
+  readonly uni = { tPos: { value: null as THREE.Texture | null }, tNor: { value: null as THREE.Texture | null }, uBt: { value: new THREE.Vector2() }, uVat: { value: new THREE.Vector3(TW, 1, 64) } };
+  static readonly GLSL = VAT;
+  private P: Pack | null = null; private work: Generator<void> | null = null; private main: Set_[] = []; private aux: Set_[] = []; private spots: Spot[] = []; private fr = new THREE.Frustum(); private m4 = new THREE.Matrix4(); private ball = new THREE.Sphere(); private own: { dispose(): void }[] = []; private beats = 0;
+  constructor(private ctx: Ctx, private U: NU) { this.group.name = 'company'; this.mirrorGroup.name = 'company-mirror'; this.group.visible = this.mirrorGroup.visible = false; }
+  get ready() { return !!this.uni.tPos.value; }
+  async build(scene: THREE.Scene) {
+    try { this.P = unpack(await loadBytes(this.ctx.base + 'nave/company.bin')); } catch { this.P = null; } const P = this.P; if (!P) return; const lv = this.ctx.quality.level; this.spots = company(lv >= 3 ? 46 : lv >= 1 ? 30 : 18); this.uni.uVat.value.set(TW, P.rows, P.FR);
+    const pos = new Float32Array(P.V * 3), am = new Uint8Array(P.V * 4); for (const [mat, off, nu, nv, closed] of P.pieces) for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const v = off + j * nu + i; pos.set([v, i / (closed ? nu : nu - 1), j / (nv - 1)], v * 3); am[v * 4] = mat; am[v * 4 + 1] = P.free[v]; }
+    const idx = (step: number, fingers: boolean) => { const I: number[] = []; for (const [mat, off, nu, nv, closed] of P.pieces) { const cloth = mat > 1 && mat < 5; const tiny = nu === 6; if (tiny && !fingers) continue; let s = cloth ? step : tiny ? 1 : Math.min(step, 2); while (s > 1 && (nu - (closed ? 0 : 1)) % s) s >>= 1; let t = cloth ? step : tiny ? 1 : Math.min(step, 2); while (t > 1 && (nv - 1) % t) t >>= 1; for (let j = 0; j + t < nv; j += t) for (let i = 0; i < (closed ? nu : nu - 1); i += s) { const a = off + j * nu + i, b = off + j * nu + ((i + s) % nu), c = a + t * nu, d = b + t * nu; I.push(a, b, c, b, d, c); } } return new THREE.BufferAttribute(new Uint16Array(I), 1); };
+    const ap = new THREE.BufferAttribute(pos, 3), a2 = new THREE.BufferAttribute(new Float32Array(P.V * 2), 2); for (let v = 0; v < P.V; v++) a2.setXY(v, am[v * 4], am[v * 4 + 1] / 255);
+    const set = (I: THREE.BufferAttribute): Set_ => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', ap); g.setAttribute('aM', a2); g.setIndex(I); const n = this.spots.length, p = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), q = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); p.setUsage(THREE.DynamicDrawUsage); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', p); g.setAttribute('iQ', q); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); this.own.push(g); return { g, p, q, n: 0 }; };
+    const L0 = idx(1, true), L1 = idx(2, true), L2 = idx(4, false); this.main = [set(L0), set(L1), set(L2)]; this.aux = [set(L1), set(L2)]; for (const a of this.aux) this.shadow.push(a.g);
+    const mat = gbufferMaterial(this.ctx.U, { name: 'nave-company', side: THREE.DoubleSide, uniforms: { ...this.U, ...this.uni, uPrevVP: (this.ctx.U as any).uPrevViewProj } as any, vertex: VERT, fragment: FRAG }); this.own.push(mat); const put = (s: Set_, to: THREE.Group) => { const m = new THREE.Mesh(s.g, mat); m.frustumCulled = false; m.name = 'dancers'; to.add(m); }; this.main.forEach(s => put(s, this.group)); this.aux.forEach(s => put(s, this.mirrorGroup)); scene.add(this.group, this.mirrorGroup); this.work = this.decode();
+  }
+  /** movements back into places, one frame of one dance at a time, so that the evening never stutters */
+  private *decode(): Generator<void> {
+    const P = this.P!, { V, FR, rows, cloth } = P, H = P.clips.length * FR * rows, pt = new Uint16Array(TW * H * 4), nt = new Uint8Array(TW * H * 4), half = THREE.DataUtils.toHalfFloat; const nb = [0, 1, 2, 3].map(() => new Int32Array(V)); for (const [, off, nu, nv, closed] of P.pieces) for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const v = off + j * nu + i; nb[0][v] = off + j * nu + (closed ? (i + nu - 1) % nu : Math.max(0, i - 1)); nb[1][v] = off + j * nu + (closed ? (i + 1) % nu : Math.min(nu - 1, i + 1)); nb[2][v] = off + Math.max(0, j - 1) * nu + i; nb[3][v] = off + Math.min(nv - 1, j + 1) * nu + i; }
+    const Y = new Float32Array(V * 3), X = new Float32Array(V * 3), M = new Float32Array(V * 3); for (let c = 0; c < P.clips.length; c++) {
+      const C = P.clips[c], B: Float32Array[] = []; let o = C.at; for (let k = 0; k < C.K; k++) { const b = new Float32Array(V * 3); for (let a = 0; a < 3; a++) { let last = 0; for (let v = 0; v < V; v++) { let z = 0, s = 0, e = 0; do { e = P.raw[o++]; z |= (e & 127) << s; s += 7; } while (e & 128); if (v === cloth) last = 0; last += (z >>> 1) ^ -(z & 1); b[v * 3 + a] = last * C.q[v < cloth ? 0 : 1]; } } B.push(b); if (k % 8 === 7) yield; } for (let i = 0; i < V * 3; i++) M[i] = C.mean[i] / 8192;
+      for (let f = 0; f < FR; f++) { X.set(M); for (let k = 0; k < C.K; k++) { const w = C.co[k * FR + f], b = B[k]; if (Math.abs(w) < 0.004) continue; for (let i = 0; i < V * 3; i++) X[i] += w * b[i]; } for (let pass = 0; pass < 2; pass++) { Y.set(X); for (let v = 0; v < cloth; v++) { const i = v * 3, a = nb[0][v] * 3, b = nb[1][v] * 3, e = nb[2][v] * 3, g = nb[3][v] * 3; for (let q = 0; q < 3; q++) X[i + q] = Y[i + q] * 0.44 + 0.14 * (Y[a + q] + Y[b + q] + Y[e + q] + Y[g + q]); } }
+        const at = (c * FR + f) * rows * TW * 4;
+        for (let v = 0; v < V; v++) { const i0 = nb[0][v] * 3, i1 = nb[1][v] * 3, j0 = nb[2][v] * 3, j1 = nb[3][v] * 3, i = v * 3; const ax = X[i1] - X[i0], ay = X[i1 + 1] - X[i0 + 1], az = X[i1 + 2] - X[i0 + 2], bx = X[j1] - X[j0], by = X[j1 + 1] - X[j0 + 1], bz = X[j1 + 2] - X[j0 + 2]; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-9); nx *= l; ny *= l; nz *= l; const h = ((X[i0] + X[i1] + X[j0] + X[j1]) * 0.25 - X[i]) * nx + ((X[i0 + 1] + X[i1 + 1] + X[j0 + 1] + X[j1 + 1]) * 0.25 - X[i + 1]) * ny + ((X[i0 + 2] + X[i1 + 2] + X[j0 + 2] + X[j1 + 2]) * 0.25 - X[i + 2]) * nz;
+          const q = at + v * 4; pt[q] = half(X[i]); pt[q + 1] = half(X[i + 1]); pt[q + 2] = half(X[i + 2]); nt[q] = nx * 127 + 128; nt[q + 1] = ny * 127 + 128; nt[q + 2] = nz * 127 + 128; nt[q + 3] = Math.min(255, Math.max(0, 128 - (h / Math.sqrt(ax * ax + ay * ay + az * az + 1e-9)) * 500)); } yield; } }
+    const tex = (d: any, type: THREE.TextureDataType) => { const t = new THREE.DataTexture(d, TW, H, THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; this.own.push(t); return t; }; this.uni.tPos.value = tex(pt, THREE.HalfFloatType); this.uni.tNor.value = tex(nt, THREE.UnsignedByteType); this.P = null;
+  }
+  /** k = awakening. The work of unpacking is spread over the evening; if the light is about to come it is finished at once */
+  update(k: number, beats: number, cut: boolean) {
+    if (this.work) { const all = k > 0.27, t0 = performance.now(); while (!this.work.next().done) if (!all && performance.now() - t0 > (k > 0.01 ? 5 : 1.6)) break; if (this.ready) this.work = null; }
+    this.uni.uBt.value.set(beats, cut || Math.abs(beats - this.beats) > 0.5 ? beats : this.beats); this.beats = beats; this.group.visible = this.ready && k > 0.28;
+  }
+  /** level of detail for the eye; the mirror and the shadow map take the coarse figures */
+  cull(cam: THREE.PerspectiveCamera, k: number) {
+    if (!this.group.visible) return; this.fr.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, (cam as any).reversedDepth); for (const s of [...this.main, ...this.aux]) s.n = 0; const c = cam.position; const add = (s: Set_, o: Spot, y: number) => { const i = s.n++ * 4, p = s.p.array, q = s.q.array; p[i] = o[0]; p[i + 1] = y; p[i + 2] = o[1]; p[i + 3] = Math.PI + o[5]; q[i] = o[2]; q[i + 1] = o[3]; q[i + 2] = o[4]; q[i + 3] = o[6]; };
+    for (const o of this.spots) { const d = Math.hypot(o[0] - c.x, c.y - 1, o[1] - c.z) / k; add(this.aux[d < 34 ? 0 : 1], o, 0); this.ball.center.set(o[0], 1.1, o[1]); this.ball.radius = 2.1; if (this.fr.intersectsSphere(this.ball)) add(this.main[d < 15 ? 0 : d < 46 ? 1 : 2], o, 0); }
+    for (const s of [...this.main, ...this.aux]) { s.g.instanceCount = s.n; s.p.needsUpdate = s.q.needsUpdate = true; }
+  }
+  mirror(on: boolean) { const v = this.group.visible || this.mirrorGroup.visible; this.mirrorGroup.visible = on && v; this.group.visible = !on && v; }
+  dispose() { this.own.forEach(o => o.dispose()); }
+}

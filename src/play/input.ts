@@ -172,8 +172,9 @@ export class Input {
     }
     this.btn = b;
   }
-  rumble(strong: number, weak: number, ms: number) {
-    if (!this.haptics || this.blocked) return;
+  /** `ui`: the interface itself asks, so a blocked game is no reason to stay still */
+  rumble(strong: number, weak: number, ms: number, ui = false) {
+    if (!this.haptics || (this.blocked && !ui)) return;
     try { if (this.device === 'pad' && this.padOk) { const p: any = navigator.getGamepads?.().find(g => g && g.connected); p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(strong), weakMagnitude: clamp(weak) })?.catch?.(() => {}); } else if (this.device === 'touch' && (navigator as any).userActivation?.hasBeenActive !== false) navigator.vibrate?.(Math.round(clamp(ms * 0.16 * (0.5 + strong + weak * 0.6), 4, 26))); } catch { /* no motor */ }
   }
 

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Ctx } from '../core/types';
-import { clamp, damp } from '../core/math';
+import { TAU, clamp, damp } from '../core/math';
 import { haloOnGlass } from './flow';
-import { circle, spikes, ticks } from './halo';
+import { circle, hand, ticks } from './halo';
 import { calm, el, svg } from './dom';
 
 const GEEZ = ['', '፩', '፪', '፫', '፬', '፭', '፮', '፯', '፰', '፱']; const f = new THREE.Vector3();
@@ -21,7 +21,7 @@ export class Chapter {
     const card = this.card = el('div', 'card', this.parent); card.setAttribute('role', 'status'); card.setAttribute('aria-label', title + (sub ? ', ' + sub : '')); const D = 4000;
     const life = (e: Element, at: number, from: Keyframe, long = 900, out = 2950) => { e.animate([{ opacity: 0, ...from }, { opacity: 1, filter: 'none', transform: 'none' }], { delay: at, duration: long, easing: 'cubic-bezier(.16,.7,.2,1)', fill: 'both' }); e.animate([{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: soft ? 'blur(0px)' : 'blur(7px)' }], { delay: out, duration: D - out - 60, easing: 'cubic-bezier(.5,0,.9,.5)', fill: 'forwards' }); };
     el('i', 'shade', card).animate([{ opacity: 0 }, { opacity: 1, offset: 0.16 }, { opacity: 1, offset: 0.74 }, { opacity: 0 }], { duration: D, fill: 'both' });
-    if (order && GEEZ[order]) { const n = el('div', 'num', card); svg('-134 -134 268 268', `<path d="${circle(100)}"/><path d="${ticks(40, 0, 39, 10, 5)}" class="cut"/><path d="${spikes(108, 130)}"/>`, '', n); el('span', '', n, GEEZ[order]); life(n, 60, soft ? {} : { transform: 'rotate(-60deg) scale(.6)' }, 1200, 2850); }
+    if (order && GEEZ[order]) { const n = el('div', 'num', card); svg('-134 -134 268 268', `<path d="${circle(100)}"/><path d="${ticks(60, 0, 59, 10, 5)}" class="cut"/>${hand(2.1, ((order - 1) / 6) * TAU)}`, '', n); el('span', '', n, GEEZ[order]); life(n, 60, soft ? {} : { transform: 'rotate(-60deg) scale(.6)' }, 1200, 2850); }
     if (small) life(el('div', 'the', card, small), 260, {}, 700);
     // the letters stand as wide as half the screen, never higher than an eighth of it
     const lines = tall && big.includes(' ') ? big.split(/\s+/) : [big], TR = 0.25; const g = document.createElement('canvas').getContext('2d')!; g.font = '700 100px "Lucy Voice",Georgia,serif'; const wide = Math.max(...lines.map(l => g.measureText(l).width / 100 + (l.length - 1) * TR)); const px = Math.min((W * (tall ? 0.76 : 0.52)) / wide, H * (tall ? 0.076 : 0.135), 156); const name = el('div', 'name', card); name.style.fontSize = px.toFixed(1) + 'px';

@@ -1,5 +1,4 @@
 /** One family: a 24 px box, 1.75 px strokes, round ends. The same drawing on the button, in the hint and in the table of controls. */
-import { spikes, ticks } from './halo';
 export const ICON = {
   /** a note on a rising wave of light */
   sing: '<path d="M9.700 17.600V5.200c.300 2.600 5.300 2.900 5.300 7.100"/><ellipse cx="7.300" cy="17.700" rx="2.500" ry="2" transform="rotate(-18 7.300 17.700)" class="full"/><path d="M18.200 7.300a7.600 7.600 0 0 1 0 9.400" class="soft"/>',
@@ -14,5 +13,5 @@ export const ICON = {
 } as const;
 export type Icon = keyof typeof ICON;
 
-/** a round button cut from the halo: glass, ring, engraving, eight rays, and a gold ring that fills while it is held. 80 units, disc 56 */
-export const disc = (icon: Icon, size = 26) => `<circle r="28" class="glass"/><g transform="scale(.255)"><path d="${ticks(40, 0, 39, 5, 5)}" class="cut"/><path d="${spikes(114, 128)}" class="crown"/></g><circle r="25.500" class="ring"/><circle r="25.500" class="fill" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" transform="rotate(-90)"/><g class="pic" transform="translate(${-size / 2} ${-size / 2}) scale(${size / 24})">${ICON[icon]}</g>`;
+/** a round button: glass, the ring, and the same ring in gold that fills while it is held. 80 units, `r` the ring's radius */
+export const disc = (icon: Icon, size = 26, r = 27.5) => `<circle r="${r}" class="glass"/><circle r="${r}" class="ring"/><circle r="${r}" class="fill" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" transform="rotate(-90)"/><g class="pic" transform="translate(${-size / 2} ${-size / 2}) scale(${size / 24})">${ICON[icon]}</g>`;

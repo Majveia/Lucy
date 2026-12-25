@@ -10,7 +10,9 @@ class Ease { v = 0; constructor(public x = 0, private w = 6) {} step(goal: numbe
 /**
  * Third-person camera, composed like a shot. The picture is decided first (how tall she stands in it, where, how much sky)
  * and the lens is put where that picture is. It never lags in steady motion: only a change of speed pulls it, so a surge
- * stretches away from it and a stop presses into it. Fast means low and wide; a turn opens the side she is turning to.
+ * stretches away from it and a stop presses into it. Fast means low, wide and close: the world tears open around him while he
+ * keeps his size, his head stands against the sky, and he makes room to one side so that the way ahead stays free. A turn opens
+ * the side he is turning to.
  */
 export class CameraRig {
   yaw = 0; pitch = -0.06; zoom = 1; fovBase = 60;
@@ -25,7 +27,7 @@ export class CameraRig {
   readonly photo = { on: false, k: 0, yaw: 0, pitch: 0, dist: 5, fov: 45, roll: 0, x: 0, y: 0, focus: 5, dof: 0, pivot: new THREE.Vector3() };
   /** 0..1: the pause veil pulls the focus out of the world */
   veil = 0;
-  private fovS = new Spring(60, 1.5, 0.85); private punchS = new Spring(0, 1.7, 0.55); private dipS = new Spring(0, 2.1, 0.5); private was = V(); private pace = 1; private lag = new Ease(0, 4.4); private drop = new Ease(0, 6.2); private side = new Ease(0, 4.6); private tilt = new Ease(0, 3); private land = new Ease(0, 3.1); private tip = new Ease(0, 4.2); private lift = new Ease(0, 7); private clear = 1; private trauma = 0; private shakeT = 0; private idleK = 0; private idleYaw = 0; private quiet = calmed();
+  private fovS = new Spring(60, 1.5, 0.85); private punchS = new Spring(0, 1.7, 0.55); private dipS = new Spring(0, 2.1, 0.5); private was = V(); private pace = 1; private lag = new Ease(0, 4.4); private drop = new Ease(0, 6.2); private side = new Ease(0, 4.6); private tilt = new Ease(0, 3); private land = new Ease(0, 3.1); private tip = new Ease(0, 4.2); private lift = new Ease(0, 7); private berth = new Ease(0, 2.1); private lee = -1; private drift = 0; private clear = 1; private trauma = 0; private shakeT = 0; private idleK = 0; private idleYaw = 0; private quiet = calmed();
   readonly state: CineState = { pos: V(), target: V(), fov: 60, roll: 0 }; private game: CineState = { pos: V(), target: V(), fov: 60, roll: 0 };
   constructor(private ctx: Ctx) { this.axes(); }
 
@@ -37,12 +39,20 @@ export class CameraRig {
   /** start a camera move. Resolves when it finishes (or is replaced) */
   play(s: CineShot): Promise<void> { this.shotDone?.(); this.shot = s; this.shotT = 0; if (!s.blendIn) this.cut = true; return new Promise(r => (this.shotDone = r)); }
   stop(blend = 0.8) { if (!this.shot) return; const s = this.shot; if (this.shotT < s.duration - blend) { this.shot = { ...s, duration: this.shotT + blend, blendOut: blend }; } }
-  snap() { const p = this.ctx.player; this.was.copy(p.vel); this.pace = p.speed01; for (const e of [this.lag, this.drop, this.side, this.land, this.tip, this.lift]) e.set(0); this.tilt.set(this.low()); this.dipS.x = this.dipS.v = this.punchS.x = this.punchS.v = 0; this.idleK = this.idleYaw = this.swing = 0; this.cut = true; this.clear = 1; this.fovS.x = this.wide(); this.fovS.v = 0; this.axes(); }
+  snap() { const p = this.ctx.player; this.was.copy(p.vel); this.pace = p.speed01; for (const e of [this.lag, this.drop, this.side, this.land, this.tip, this.lift]) e.set(0); this.berth.set(this.aside()); this.tilt.set(this.low()); this.dipS.x = this.dipS.v = this.punchS.x = this.punchS.v = 0; this.idleK = this.idleYaw = this.swing = 0; this.cut = true; this.clear = 1; this.fovS.x = this.wide(); this.fovS.v = 0; this.axes(); }
   /** 1 on an upright phone, 0 in a wide frame */
   private upright() { return smooth(1.15, 0.62, this.ctx.camera.aspect || 1.78); }
   private wide() { const u = this.upright(), s = this.pace, q = this.quiet ? 0.5 : 1; const v = this.fovBase + q * (lerp(7, 4, u) * smooth(0.1, 1.1, s) + lerp(17, 9, u) * smooth(1.05, 2.5, s)); return Math.min(v, (Math.atan(Math.tan(59 * RAD) / Math.max(this.ctx.camera.aspect || 1.78, 0.4)) * 2) / RAD); } // never wider than 118 degrees across
   /** how far the lens looks up at speed: that is what brings it down to the ground */
-  private low() { return 0.187 * smooth(0.35, 2, this.pace); }
+  private low() { return lerp(0.31, 0.24, this.upright()) * smooth(0.05, 2, this.pace); }
+
+  /** straight on at speed his body would stand exactly before the point he flies to, so he keeps a little to one side: the one his mantle streams to, and it runs out of the picture instead of across the way */
+  private aside() { return this.lee * lerp(0.1, 0.12, this.upright()) * smooth(0.4, 1.8, this.pace); }
+  private stream(dt: number) {
+    const c = (this.ctx.rider as any)?.cape, P: Float32Array | undefined = c?.show; let s = 0, n = 0; if (P && c.n) for (let i = 0, k = Math.max(1, (c.n / 40) | 0); i < c.n; i += k) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (x * x + y * y + z * z < 20) { s += x * this.right.x + z * this.right.z; n++; } }
+    // the cloth flutters over and back; only where it stays counts
+    this.drift += ((n ? s / n : -this.side.x) - this.drift) * damp(dt, 0.9); if (Math.abs(this.drift) > 0.22) this.lee = Math.sign(this.drift); this.berth.step(this.aside(), dt);
+  }
 
   /** before the player: turn the head */
   look(dt: number) {
@@ -60,15 +70,15 @@ export class CameraRig {
     const { ctx } = this, p = ctx.player, r = ctx.realm; const G = this.game, inp = ctx.input; if (!r) return; dt *= Math.min(1, ctx.timeScale); // a frozen world has a frozen camera
     const sg = p.surge, u = this.upright(), kind = this.quiet ? 0.45 : 1; this.pace += (p.speed01 - this.pace) * damp(dt, 0.4); const s = this.pace;
     // only a change of speed moves it: along the way, and up and down
-    if (dt > 0) { const v0 = this.was.length(), v1 = p.vel.length(); if (Math.abs(v1 - v0) < 90) { this.lag.v -= (v1 - v0) * kind; this.drop.v -= p.vel.y - this.was.y; } this.was.copy(p.vel); } this.lag.step(0, dt); this.drop.step(0, dt); this.dipS.step(0, dt); const pull = 1.9 * Math.tanh(this.lag.x / 1.9), fall = 1.5 * Math.tanh((this.drop.x * 0.62) / 1.5);
+    if (dt > 0) { const v0 = this.was.length(), v1 = p.vel.length(); if (Math.abs(v1 - v0) < 90) { this.lag.v -= (v1 - v0) * kind; this.drop.v -= p.vel.y - this.was.y; } this.was.copy(p.vel); } this.lag.step(0, dt); this.drop.step(0, dt); this.dipS.step(0, dt); const pull = lerp(1.9, 1.25, smooth(1, 2.2, this.pace)) * Math.tanh(this.lag.x / 1.9), fall = 1.5 * Math.tanh((this.drop.x * 0.62) / 1.5);
     // the shape of the ground ahead, at the pace it arrives
     let hill = 0; if (p.ground && p.height < 9 && p.vel.lengthSq() > 9) { const v = Math.hypot(p.vel.x, p.vel.z), L = clamp(v * 0.6, 5, 38); if (v > 2) { const g = r.ground(c.set(p.pos.x + (p.vel.x / v) * L, p.pos.y, p.pos.z + (p.vel.z / v) * L)); if (g) hill = clamp(Math.atan((g.y - p.ground.y) / L) * 0.62, -0.36, 0.3) * (1 - smooth(3, 9, p.height)); } }
-    this.land.step(hill, dt); this.tilt.step(this.low() * (p.mode === 'dive' ? 0.3 : 1), dt); this.side.step(p.carve * smooth(0.15, 0.8, p.speed01), dt);
+    this.land.step(hill, dt); this.tilt.step(this.low() * (p.mode === 'dive' ? 0.3 : 1), dt); this.side.step(p.carve * smooth(0.15, 0.8, p.speed01), dt); this.stream(dt);
     // nobody there: a slow, curious orbit
     const wantIdle = inp.idle > 16 && !this.photo.on && !this.shot && !this.quiet && p.speed < 3 && !p.frozen ? 1 : 0; this.idleK += (wantIdle - this.idleK) * damp(dt, wantIdle ? 4 : 0.5); if (this.idleK > 0.002) this.idleYaw += dt * 0.075 * this.idleK; else this.idleYaw = 0;
     // --- the picture: her height in it, her place in it, what the lens looks at
-    const e0 = smooth(0, 1, s), e1 = smooth(1, 2.5, s), size = lerp(lerp(lerp(0.285, 0.235, u), lerp(0.225, 0.19, u), e0), lerp(0.172, 0.148, u), e1); this.fov = this.fovS.step(this.wide(), dt) + this.punchS.step(0, dt) * kind;
-    const tv = Math.tan((this.fov * RAD) / 2), th = tv * (ctx.camera.aspect || 1.78), z = this.zoom > 1 ? Math.pow(this.zoom, 0.72) : this.zoom, d = (this.distance = (TALL / (2 * tv * size)) * z * lerp(1, 1.12, this.idleK)); const sx = -0.17 * this.side.x * lerp(1, 0.7, u), sy = lerp(lerp(-0.15, -0.13, e1), -0.09, u);
+    const e0 = smooth(0, 1, s), e1 = smooth(1, 2.5, s), size = lerp(lerp(lerp(0.285, 0.235, u), lerp(0.228, 0.195, u), e0), lerp(0.274, 0.222, u), e1); this.fov = this.fovS.step(this.wide(), dt) + this.punchS.step(0, dt) * kind;
+    const tv = Math.tan((this.fov * RAD) / 2), th = tv * (ctx.camera.aspect || 1.78), z = this.zoom > 1 ? Math.pow(this.zoom, 0.72) : this.zoom, d = (this.distance = (TALL / (2 * tv * size)) * z * lerp(1, 1.12, this.idleK)); const sx = -lerp(0.17, 0.12, e1) * this.side.x * lerp(1, 0.7, u) + this.berth.x, sy = lerp(lerp(-0.15, -0.13, e1), -0.09, u);
     const yaw = this.yaw + this.idleYaw - 0.085 * this.side.x, pit = clamp(lerp(this.pitch, -0.1 + 0.05 * Math.sin(ctx.time * 0.11), this.idleK) + this.tilt.x + this.land.x, -1.46, 1.46), cp = Math.cos(pit); a.set(-Math.sin(yaw) * cp, Math.sin(pit), -Math.cos(yaw) * cp); rx.set(Math.cos(yaw), 0, -Math.sin(yaw)); uy.crossVectors(rx, a);
     const pivot = b.copy(p.body).addScaledVector(UP, TALL * 0.5 + this.dipS.x * 0.2); pivot.x += p.up.x * 0.5; pivot.z += p.up.z * 0.5;
     G.pos.copy(pivot).addScaledVector(a, -d).addScaledVector(rx, -sx * d * th).addScaledVector(uy, -sy * d * tv); G.pos.y += fall; if (p.speed > 1) G.pos.addScaledVector(c.copy(p.vel).divideScalar(p.speed), pull);

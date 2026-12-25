@@ -12,12 +12,13 @@ import { Floor } from './floor';
 import { buildGlass, buildSky } from './glass';
 import { DOOR, Life } from './life';
 import { Caster } from './cast';
+import { Company } from './company';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z); const ZM = (ZX0 + ZX1) / 2; const ss = (a: number, b: number, x: number) => smooth(a, b, x);
 
 /** THE NAVE: stone that was stacked to hold the light, and that wants to dance. */
 export default class Nave extends Realm {
-  readonly id = 'nave' as const; private U = naveUniforms(); private stone!: Stone; private floor!: Floor; private life!: Life; private cast!: Caster; private tex!: Tex; private glass!: THREE.Mesh; private sky!: THREE.Object3D; private env!: EnvBaker; private envK = -1; private sunL!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private probeL!: THREE.DirectionalLight; private probes = new Probes(); private pw = new Float32Array(5); private hit: GroundHit = { y: 0, n: new THREE.Vector3(0, 1, 0), kind: 'stone' }; private lastBeat = 0; private nBeat = 0; private lastBar = 0; private spin = new THREE.Vector4(); private frame = -1; private fired = 0; private mirCam = new THREE.PerspectiveCamera(); private m4 = new THREE.Matrix4(); private own: { dispose(): void }[] = [];
+  readonly id = 'nave' as const; private U = naveUniforms(); private stone!: Stone; private floor!: Floor; private life!: Life; private company!: Company; private seen = -1; private cast!: Caster; private tex!: Tex; private glass!: THREE.Mesh; private sky!: THREE.Object3D; private env!: EnvBaker; private envK = -1; private sunL!: THREE.DirectionalLight; private hemi!: THREE.HemisphereLight; private probeL!: THREE.DirectionalLight; private probes = new Probes(); private pw = new Float32Array(5); private hit: GroundHit = { y: 0, n: new THREE.Vector3(0, 1, 0), kind: 'stone' }; private lastBeat = 0; private nBeat = 0; private lastBar = 0; private spin = new THREE.Vector4(); private frame = -1; private fired = 0; private mirCam = new THREE.PerspectiveCamera(); private m4 = new THREE.Matrix4(); private own: { dispose(): void }[] = [];
   beats_ = 0; dropAt = 0.4;
   beats: { id: string; position: THREE.Vector3; radius: number }[] = [];
 
@@ -29,7 +30,7 @@ export default class Nave extends Realm {
     for (const m of mods) { this.stone.add(m); await ctx.breathe(); }
     this.tex = await loadLight(ctx, { w: 2048, h: atlasH, key }); const n = this.U; n.tGlass.value = this.tex.glass.texture; n.tRose.value = this.tex.rose; n.tLm.value = this.tex.lm.texture; n.tLd.value = this.tex.ld.texture; n.uLmK.value = this.tex.k; n.uLmSize.value.set(2048, atlasH); this.own.push(this.tex.glass, this.tex.lm, this.tex.ld, (this.tex as any).roseRT);
     await this.probes.load(ctx, this.tex.ok); this.floor = new Floor(ctx, n); const fm = mods.find(m => m.name === 'floor')!, fc = fm.charts.list[0]; this.floor.lm.value.set(fm.inst[0].lx + fc.x, fm.inst[0].ly + fc.y); this.glass = buildGlass(ctx, n); this.sky = buildSky(ctx, n); this.scene.add(this.stone.group, this.stone.mirrorGroup, this.floor.mesh, this.glass, this.sky); this.floor.mirror.hide = [this.stone.group, this.floor.mesh]; await ctx.breathe();
-    this.life = new Life(ctx, n, mods); await this.life.build(this.scene, this.fx, this.floor.mirror); this.cast = new Caster(ctx, n, this.life.joints, this.life.uDance, this.stone.wreck); await ctx.breathe();
+    this.life = new Life(ctx, n, mods); await this.life.build(this.scene, this.fx, this.floor.mirror); this.company = new Company(ctx, n); await this.company.build(this.scene); this.cast = new Caster(ctx, n, this.company, this.stone.wreck); await ctx.breathe();
     // light for everything that is not of stone
     this.sunL = new THREE.DirectionalLight(0xffc070, 1); this.hemi = new THREE.HemisphereLight(0x2c3870, 0xff8a3a, 0.4); this.probeL = new THREE.DirectionalLight(0xffffff, 0); for (const l of [this.sunL, this.probeL]) { this.scene.add(l, l.target); } this.scene.add(this.hemi);
     this.env = new EnvBaker(ctx.renderer, U, NAVE_LIB + 'vec3 env(vec3 d){ vec3 p=vec3(0.0,3.0,-60.0); vec3 c=n_refl(p,d,0.12); float k=clamp(1.0-uKb.w,0.0,1.0); c+=mix(vec3(0.010,0.012,0.022),vec3(0.05,0.028,0.012),smoothstep(0.35,-0.05,abs(d.y)))*(0.35+0.65*k); float b=smoothstep(0.10,0.0,abs(d.y+0.03))*smoothstep(0.1,0.5,abs(d.x)); c+=vec3(1.0,0.45,0.13)*b*0.55*uKa.x; return c; }', n as any);
@@ -44,18 +45,19 @@ export default class Nave extends Realm {
       nave: { pos: [0, eye, -13], target: [0, 15.5, -120], fov: 58, t: 2, awaken: 0, bare: true, player: off }, rose: { pos: [0, 9, -150], target: [0, 33, -208], fov: 46, t: 2, awaken: 0, bare: true, player: off },
       shafts: { pos: [9.2, 2.0, -34], target: [-7, 19, -96], fov: 64, t: 2, awaken: 0, bare: true, player: off }, floor: { pos: [7.7, 0.34, -22.6], target: [9.9, 0.30, -30.5], fov: 44, t: 2, awaken: 0, bare: true, player: off, dof: 0.3, focus: 3.6 },
       vault: { pos: [0, 2, -49.4], target: [0, 60, -50.6], fov: 68, t: 2, awaken: 0, bare: true, player: off }, candle: { pos: [10.22, 0.33, -25.95], target: [9.90, 0.235, -27.35], fov: 32, t: 2, awaken: 0, bare: true, player: off, dof: 0.7, focus: 1.3 },
-      awakened: { pos: [0, 5.6, -57.8], target: [0, 9.4, -128], fov: 62, t: 8.2, awaken: 1, bare: true, player: off }, dance: { pos: [0.9, 1.55, -117.5], target: [0, 5.7, -142], fov: 52, t: 12.25, awaken: 1, bare: true, player: off },
+      awakened: { pos: [-0.3, 1.6, -58], target: [0.3, 17.5, -140], fov: 62, t: 8.2, awaken: 1, bare: true, player: off }, dance: { pos: [0.6, 1.9, -92], target: [-0.4, 15.5, -150], fov: 46, t: 20.0, awaken: 1, bare: true, player: off },
       opened: { pos: [0, 1.6, -98], target: [0, 56, -128], fov: 74, t: 5.24, awaken: 1, bare: true, player: off },
       aisle: { pos: [15.5, 1.6, -16], target: [22.5, 5.2, -46], fov: 60, t: 2, awaken: 0, bare: true, player: off }, crossing: { pos: [-9, 3, -124], target: [9, 26, -152], fov: 62, t: 2, awaken: 0, bare: true, player: off }, gallery: { pos: [-10.6, 28, -66], target: [-5, 25, -120], fov: 58, t: 2, awaken: 0, bare: true, player: off }, cloth: { pos: [-0.5, 14.5, -27], target: [9.4, 19.6, -33.4], fov: 48, t: 2, awaken: 0, bare: true, player: off }, pier: { pos: [7.6, 1.9, -32], target: [12.5, 2.6, -39], fov: 46, t: 2, awaken: 0, bare: true, player: off }, altar: { pos: [0, 2.6, -180], target: [0, 9.5, -207], fov: 54, t: 2, awaken: 0, bare: true, player: off }, play: { player: { pos: [1, 0.7, -40], yaw: 0.05, pitch: 0.04, speed: 30 }, t: 1 },
     };
     this.volume = { glsl: NAVE_LIB + (ctx.quality.level >= 4 ? VOLUME : VOLUME.replace('AIR_N 34', 'AIR_N 28')), uniforms: this.U as any, temporal: 0.92 };
   }
   private bakeEnv() { const k = this.awaken > 0.5 ? 1 : 0; if (k === this.envK) return; this.envK = k; const lo = this.U.uLow.value; this.scene.environment = this.env.bake(0.02); this.U.uLow.value = lo; }
-  enter() { this.frame = -1; }
+  enter() { this.frame = -1; this.seen = -1; }
 
   /** the awakening as a pure function of k: everything the shaders need to know */
   private apply(dt: number, t: number) {
     const k = this.awaken, u = this.U, b = this.ctx.U.uBeat.value; const D = this.dropAt;
+    const FAR = 150; /* metres from the window to the star at night: near enough for its beams to spread like fingers */
     // one clock: the score when it plays, a quiet 118 bpm of our own when it does not
     const live = this.ctx.audio?.unlocked; const own = t * (118 / 60); const ph = live ? b.w : own % 1, bar = live ? b.z : (own / 4) % 1; if (ph < this.lastBeat - 0.5) this.nBeat++; this.lastBeat = ph; void bar; const kick = Math.max(live ? b.x : 0, Math.exp(-ph * 5.5) * (live ? 0.6 : 1)); const beats = live ? this.nBeat + ph : own; this.beats_ = beats;
     const dim = 1 - ss(0.05, 0.28, k), club = ss(D + 0.02, D + 0.3, k); const breath = 0.13 * ss(D, 0.8, k);
@@ -63,8 +65,10 @@ export default class Nave extends Realm {
     u.uKb.value.set(0, ss(D - 0.004, D + 0.012, k) * lerp(1.5, 1, ss(D, D + 0.2, k)), ss(D + 0.10, D + 0.44, k), club); u.uClock.value.set(ph, (beats / 4) % 1, kick, beats);
     // the star: at vespers it stands to the right behind the rose. In the club it is far and high, and the picture of the window wanders over the floor:
     // it rests on every beat and swings to its next place just before the following one. (cx, cz) is where the pupil of the rose lies
-    const on = u.uKb.value.y, near = ss(0.28, D - 0.02, k), go = clamp((ph - 0.42) / 0.58), step = Math.floor(beats) + go * go * go * (go * (6 * go - 15) + 10); const cx = 5.2 * Math.sin((step * Math.PI) / 4), cz = -112 + 25 * Math.cos((step * Math.PI) / 8), dl = Math.hypot(cx, ROSE.y, cz - ROSE.z);
-    const st = u.uStar.value; if (near < 0.5) st.set(STAR_A[0], STAR_A[1], STAR_A[2], 0); else st.set((-cx / dl) * 600, ROSE.y + (ROSE.y / dl) * 600, ROSE.z - ((cz - ROSE.z) / dl) * 600, 0); u.uPool.value.set(cx, 0, cz, 9.5 * on);
+    const on = u.uKb.value.y, near = ss(0.28, D - 0.02, k), go = clamp((ph - 0.42) / 0.58), step = Math.floor(beats) + go * go * go * (go * (6 * go - 15) + 10); /* a tide, not a disco: sixteen bars from side to side, thirty-two down the nave and back */ const cx = 5.0 * Math.cos(((step - 4) * Math.PI) / 32), cz = -112 + 18 * Math.cos(((step - 16) * Math.PI) / 64), dl = Math.hypot(cx, ROSE.y, cz - ROSE.z);
+    const st = u.uStar.value; if (near < 0.5) st.set(STAR_A[0], STAR_A[1], STAR_A[2], 0); else st.set((-cx / dl) * FAR, ROSE.y + (ROSE.y / dl) * FAR, ROSE.z - ((cz - ROSE.z) / dl) * FAR, 0);
+    // the iris: a pinhole before the strike, thrown wide open by it. Every eighth bar the window breathes in and bursts again
+    const bt = ((beats % 32) + 32) % 32; const open = lerp(0.20, 1.18, ss(D - 0.004, D + 0.014, k)) + (0.05 * Math.exp(-ph * 4) + 0.34 * Math.exp(-bt * 1.2) - 0.62 * ss(27.5, 31.7, bt)) * club; if (near >= 0.5) st.w = open; u.uPool.value.set(cx, 0, cz - 5, 7.5 * on * Math.min(1, open));
     const vesper = 50 * dim * flick, night = 44 * on; u.uKey.value.set(vesper + night, 0.80 * vesper + 0.90 * night, 0.52 * vesper + 0.78 * night, near < 0.5 ? 0 : 1); const beat = 0.60 + 0.95 * Math.exp(-ph * 3.6);
     u.uGlow.value.set(0.75, 0.85, 1.25).multiplyScalar(0.52 * Math.max(dim, 0.04) + 0.05 * club); u.uRoseGlow.value.set(1.25, 1.0, 0.82).multiplyScalar(2.7 * Math.max(dim, 0.05) + 2.3 * on * (0.25 + 0.75 * beat));
     const iris = ss(0.29, 1, k) * 0.9 + ss(D, 1, k) * 0.5; const w = ss(0.3, D + 0.1, k), T = (w * step * Math.PI) / 24; u.uRoseRot.value.set(iris * 2.4 + 2 * T, -iris * 1.1 - T, iris * 0.8 + 0.5 * T, -iris * 0.5 - 0.5 * T); // the rings of stone and glass turn like a clockwork, a tooth on every beat
@@ -75,14 +79,14 @@ export default class Nave extends Realm {
   }
   /** what the baked light does to someone who passes through it */
   private fromProbes(p: THREE.Vector3, run: number) {
-    const u = this.U, a = u.uKa.value, b = u.uKb.value, w = this.pw, x = clamp((p.z - ZE) / 224); w[0] = a.x + 0.03 * b.w; w[1] = ss(-5, 5, p.z - a.y); w[2] = 0; w[3] = a.x + 0.36 * b.y * run; w[4] = a.x + b.y * run * (0.5 + x);
+    const u = this.U, a = u.uKa.value, b = u.uKb.value, w = this.pw, x = clamp((p.z - ZE) / 224); w[0] = a.x + 0.012 * b.w; w[1] = ss(-5, 5, p.z - a.y); w[2] = 0; w[3] = a.x + 0.12 * b.y * run; w[4] = a.x + b.y * run * (0.045 + 0.62 * Math.exp((ROSE.z - p.z) * 0.017)); void x;
     if (!this.probes.at(p, w, u.uColC.value)) return; const E = this.probes.E, D = this.probes.D, k = Math.min(0.9, D.length()), m = Math.max(E.x, E.y, E.z, 1e-4); this.probeL.color.setRGB(E.x / m, E.y / m, E.z / m); this.probeL.intensity = m * k * 1.7; if (k > 0.02) this.probeL.position.copy(D).multiplyScalar(50 / D.length()); this.hemi.color.copy(this.probeL.color); this.hemi.groundColor.copy(this.probeL.color); this.hemi.intensity = m * (1 - k) + 0.04;
   }
   update(dt: number, t: number) {
-    const { ctx } = this; this.apply(dt, t); this.bakeEnv(); const pl = ctx.player, cam = ctx.camera; const g = this.ground(pl.pos); this.floor.trace(pl.pos, pl.pos.y - (g?.y ?? 0) - this.physics.hover + 0.2, pl.speed, ctx.U.uTime.value); this.life.update(dt, t, this.awaken, this.beats_);
+    const { ctx } = this; this.apply(dt, t); this.bakeEnv(); const pl = ctx.player, cam = ctx.camera; const g = this.ground(pl.pos); this.floor.trace(pl.pos, pl.pos.y - (g?.y ?? 0) - this.physics.hover + 0.2, pl.speed, ctx.U.uTime.value); this.life.update(dt, t, this.awaken, this.beats_); this.company.update(this.awaken, this.beats_, this.seen < 0); this.seen = 1;
     // while the harness only simulates, nothing needs to be drawn into the mirror
-    const f = ctx.renderer.info.render.frame; if (ctx.shot && dt > 0 && f === this.frame) return; cam.updateMatrixWorld(); const k = ctx.quality.level >= 3 ? 1 : ctx.quality.level >= 1 ? 0.7 : 0.45; this.stone.cull(cam, cam.position, 0, k); this.cast.render(this.U.uKey.value.w > 0.5 && this.U.uKb.value.y > 0.01);
-    if (cam.position.y > 0.01 && this.floorSeen(cam)) { this.stone.cull(this.reflected(cam), cam.position, 1, k); this.stone.mirrorGroup.visible = true; this.U.uLow.value = 1; this.life.mirror(true); try { this.floor.mirror.render([this.scene, this.life.fxMirror]); } finally { this.stone.mirrorGroup.visible = false; this.U.uLow.value = 0; this.life.mirror(false); } }
+    const f = ctx.renderer.info.render.frame; if (ctx.shot && dt > 0 && f === this.frame) return; cam.updateMatrixWorld(); const k = ctx.quality.level >= 3 ? 1 : ctx.quality.level >= 1 ? 0.7 : 0.45; this.stone.cull(cam, cam.position, 0, k); this.company.cull(cam, k); this.cast.render(this.U.uKey.value.w > 0.5 && this.U.uKb.value.y > 0.01);
+    if (cam.position.y > 0.01 && this.floorSeen(cam)) { this.stone.cull(this.reflected(cam), cam.position, 1, k); this.stone.mirrorGroup.visible = true; this.U.uLow.value = 1; this.life.mirror(true); this.company.mirror(true); try { this.floor.mirror.render([this.scene, this.life.fxMirror]); } finally { this.stone.mirrorGroup.visible = false; this.U.uLow.value = 0; this.life.mirror(false); this.company.mirror(false); } }
     this.frame = ctx.renderer.info.render.frame;
   }
   /** a frustum for the world below the floor: the real camera sees it unmirrored, so mirror the boxes and keep the camera */
@@ -124,6 +128,6 @@ export default class Nave extends Realm {
     return keyShot([{ at: 0, pos: [3.4, 3.2, -188], target: [0, 5.4, -200.5], fov: 40 }, { at: 1.6, pos: [0, 4.4, -181], target: [0, 9, -201], fov: 44 }, { at: 4.4, pos: [0, 7, -160], target: [0, 26, -207], fov: 52 }, { at: 6.0, pos: [0, 8.5, -152], target: [0, 33, -207], fov: 54 }, { at: 6.9, pos: [0, 8.0, -138], target: [0, 32, -207], fov: 66 }, { at: 9.2, pos: [1.5, 5.0, -104], target: [0, 30, -175], fov: 68 }, { at: 12.0, pos: [-3.0, 3.0, -88], target: [0, 40, -112], fov: 72 }, { at: 14.2, pos: [-1.0, 1.4, -98], target: [0, 9, -140], fov: 56 }, { at: 16.5, pos: [0, 1.6, -84], target: [0, 17, -170], fov: 60 }], { blendIn: 0.9, blendOut: 1.4, letterbox: 1 });
   }
   awakenDuration = 16;
-  dispose() { this.floor?.dispose(); this.cast?.dispose(); this.life?.dispose(); this.env?.dispose(); this.own.forEach(o => o.dispose()); super.dispose(); }
+  dispose() { this.floor?.dispose(); this.cast?.dispose(); this.life?.dispose(); this.company?.dispose(); this.env?.dispose(); this.own.forEach(o => o.dispose()); super.dispose(); }
 }
 void NB; void HALOS;

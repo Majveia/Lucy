@@ -4,6 +4,7 @@
 // (b) Monte Carlo multiple scattering (reduced medium) per light: moon, sky, dawn, three lightning channels,
 // and renders one panorama seen from the sea. Every light is its own channel, so the realm can relight it live.
 //   g++ -O3 -march=native -ffast-math -pthread clouds.cpp -o clouds && ./clouds out.f32 4096 1024 [spp] [quality]
+//   ./clouds collar out.f32 1024 640 [spp] [quality]   four torn clouds for the collar around the leviathan, each lit from six sides (right, left, top, bottom, behind, front), alpha, depth
 // Output: W,H then 8 float planes: moon, alpha, sky, dawn, boltA, boltB, boltC, shaft
 #include <cstdio>
 #include <cstdlib>
@@ -15,6 +16,7 @@
 #include <functional>
 #include <cstdint>
 #include <cstring>
+#include <string>
 using namespace std;
 typedef float F; const F PI=3.14159265f;
 struct V{F x,y,z;}; static inline V operator+(V a,V b){return{a.x+b.x,a.y+b.y,a.z+b.z};} static inline V operator-(V a,V b){return{a.x-b.x,a.y-b.y,a.z-b.z};} static inline V operator*(V a,F s){return{a.x*s,a.y*s,a.z*s};} static inline F dot(V a,V b){return a.x*b.x+a.y*b.y+a.z*b.z;} static inline F len(V a){return sqrtf(dot(a,a));} static inline V nrm(V a){return a*(1.f/max(len(a),1e-9f));}
@@ -36,7 +38,7 @@ struct Grid{V o;V h;int nx,ny,nz;vector<F> d;void init(V lo,V hi,F H){o=lo;h={H,
  inline F at(V p,F out)const{F x=(p.x-o.x)/h.x,y=(p.y-o.y)/h.y,z=(p.z-o.z)/h.z;if(x<0||y<0||z<0||x>=nx-1||y>=ny-1||z>=nz-1)return out;int X=x,Y=y,Z=z;F ax=x-X,ay=y-Y,az=z-Z;const F*q=&d[ix(X,Y,Z)];size_t dy=nx,dz=size_t(nx)*ny;F a=q[0]*(1-ax)+q[1]*ax,b=q[dy]*(1-ax)+q[dy+1]*ax,c=q[dz]*(1-ax)+q[dz+1]*ax,e=q[dz+dy]*(1-ax)+q[dz+dy+1]*ax;return(a*(1-ay)+b*ay)*(1-az)+(c*(1-ay)+e*ay)*az;}
  V pos(int x,int y,int z)const{return{o.x+x*h.x,o.y+y*h.y,o.z+z*h.z};}};
 struct Obj{int kind;F q,sig,base;V lo,hi;vector<Blob> b;Grid sdf,rho,tau,flu[6];vector<V> bolt[3];V wind;};
-static vector<Obj*> O; static V MOON,DAWN;
+static vector<Obj*> O; static V MOON,DAWN; static vector<V> LX; /* collar mode: six directional lights */
 static inline F amp(const Obj&o){return o.kind==1?620.f*o.q:o.kind==2?390.f:300.f*o.q;}
 static inline F density(const Obj&o,V p,F d,bool fine,F&dn){ if(o.kind==1){V a={p.x*.30f,p.y*1.5f,p.z*.55f};F n=NA.at(a*(1/3600.f)),m=fine?NB.at(a*(1/900.f)):.5f;dn=d-560*o.q*(n-.5f)-170*o.q*(m-.5f);return cl(-dn/(620*o.q))*(.45f+.75f*n);}
  if(o.kind==2){V a={p.x*.4f,p.y*2.2f,p.z*.5f};F n=NA.at(a*(1/3100.f)),m=fine?NB.at(a*(1/820.f)):.5f,h=NB.at(V{p.x*.16f,p.y*.5f,p.z*.2f}*(1/2300.f));dn=d-520*(n-.5f)-210*(m-.5f)+900*max(0.f,h-.50f);return cl(-dn/330.f)*(.25f+.9f*n);}
@@ -61,25 +63,36 @@ static F tauTo(V p,V L,F st){F s=0;for(auto*o:O){F a,b;if(!box(*o,p,L,a,b))conti
 // Monte Carlo multiple scattering in the similarity-reduced medium
 static void photons(Obj&o,int light,int N,uint64_t seed){Grid&r=o.rho;Grid&f=o.flu[light];f=r;fill(f.d.begin(),f.d.end(),0.f);const F red=.16f;F mx=0;for(F v:r.d)mx=max(mx,v);mx*=red;if(mx<=0)return;V C=(o.lo+o.hi)*.5f;F Rb=len(o.hi-o.lo)*.5f;F vol=r.h.x*r.h.y*r.h.z;vector<vector<F>> acc(NT,vector<F>());
  atomic<int> T(0);vector<thread> th;for(int k=0;k<NT;k++)th.emplace_back([&,k]{vector<F>&A=acc[k];A.assign(r.d.size(),0);Rng R(seed+k*991+light*77);int n=N/NT;for(int i=0;i<n;i++){V p,d;F w;
-   if(light==0||light==2){V L=light==0?MOON:DAWN;V t=nrm(fabsf(L.y)<.9f?V{L.z,0,-L.x}:V{1,0,0});V b={L.y*t.z-L.z*t.y,L.z*t.x-L.x*t.z,L.x*t.y-L.y*t.x};F a=2*PI*R.u(),q=Rb*sqrtf(R.u());p=C+L*Rb*1.01f+t*(q*cosf(a))+b*(q*sinf(a));d=L*-1;w=PI*Rb*Rb/n;}
+   if(LX.size()||light==0||light==2){V L=LX.size()?LX[light]:light==0?MOON:DAWN;V t=nrm(fabsf(L.y)<.9f?V{L.z,0,-L.x}:V{1,0,0});V b={L.y*t.z-L.z*t.y,L.z*t.x-L.x*t.z,L.x*t.y-L.y*t.x};F a=2*PI*R.u(),q=Rb*sqrtf(R.u());p=C+L*Rb*1.01f+t*(q*cosf(a))+b*(q*sinf(a));d=L*-1;w=PI*Rb*Rb/n;}
    else if(light==1){V L=R.dir();L.y=fabsf(L.y);V t=nrm(fabsf(L.y)<.9f?V{L.z,0,-L.x}:V{1,0,0});V b={L.y*t.z-L.z*t.y,L.z*t.x-L.x*t.z,L.x*t.y-L.y*t.x};F a=2*PI*R.u(),q=Rb*sqrtf(R.u());p=C+L*Rb*1.01f+t*(q*cosf(a))+b*(q*sinf(a));d=L*-1;w=2*PI*PI*Rb*Rb/n*(.45f+.55f*L.y);}
    else{auto&B=o.bolt[light-3];if(B.size()<2)return;F u=R.u()*(B.size()-1.001f);int j=u;p=B[j]+(B[j+1]-B[j])*(u-j);d=R.dir();w=1.f/n*Rb*Rb;}
-   F a,b;if(light<3){if(!box(o,p,d,a,b))continue;p=p+d*(a+1e-2f);}
+   F a,b;if(LX.size()||light<3){if(!box(o,p,d,a,b))continue;p=p+d*(a+1e-2f);}
    for(int s=0;s<900;s++){p=p+d*(-logf(max(1e-9f,R.u()))/mx);F x=(p.x-r.o.x)/r.h.x,y=(p.y-r.o.y)/r.h.y,z=(p.z-r.o.z)/r.h.z;if(x<0||y<0||z<0||x>=r.nx-1||y>=r.ny-1||z>=r.nz-1)break;int X=x+R.u(),Y=y+R.u(),Z=z+R.u();size_t q=r.ix(X,Y,Z);F sg=r.d[q]*red;if(R.u()*mx<sg){A[q]+=w/(sg*vol);d=R.dir();w*=.9995f;}}}});for(auto&t:th)t.join();
  for(auto&A:acc)if(A.size())for(size_t i=0;i<A.size();i++)f.d[i]+=A[i];
  for(int pass=0;pass<2;pass++){vector<F> s=f.d;par(f.nz,[&](int z){for(int y=0;y<f.ny;y++)for(int x=0;x<f.nx;x++){F a=0,w=0;for(int c=-1;c<=1;c++)for(int b=-1;b<=1;b++)for(int e=-1;e<=1;e++){int X=x+e,Y=y+b,Z=z+c;if(X<0||Y<0||Z<0||X>=f.nx||Y>=f.ny||Z>=f.nz)continue;size_t q=f.ix(X,Y,Z);if(r.d[q]<=o.sig*.02f)continue;F k=(e?1:2)*(b?1:2)*(c?1:2);a+=s[q]*k;w+=k;}f.d[f.ix(x,y,z)]=w>0?a/w:0;}});}}
 static inline F hg(F c,F g){F g2=g*g;return(1-g2)/(4*PI*powf(max(1e-4f,1+g2-2*g*c),1.5f));}
-int main(int c,char**v){const char*out=c>1?v[1]:"clouds.f32";int W=c>2?atoi(v[2]):2048,H=c>3?atoi(v[3]):512,spp=c>4?atoi(v[4]):1;F Q=c>5?atof(v[5]):1.f;if(getenv("NT"))NT=atoi(getenv("NT"));const F D2=PI/180;
+static Obj* clump(uint64_t seed,int type,F&X,F&Y){Rng R(seed);Obj*o=new Obj();o->kind=0;o->base=-1e5f;if(type<3){X=1180;Y=X/1.6f;o->q=.44f;o->sig=.0105f;int n=type==1?8:13;for(int i=0;i<n;i++){F t=(i+R.r(.2f,.8f))/n*2-1,e=sqrtf(max(0.f,1-t*t));F r=(type==1?250.f:170.f)*(.40f+.70f*e)*R.r(.45f,1.45f);V p={t*(type==1?640.f:900.f),(R.r(-.5f,.5f)*330+(type==0?90*sinf(t*4.1f):0))*e+(type==2?t*230:-90.f*t*t),R.r(-.5f,.5f)*460*e};o->b.push_back({p,r,{1,1,1}});
+   if(R.u()<.6f){F q=r;V g=p;int m=2+(int)(R.u()*3);for(int j=0;j<m;j++){g=g+V{R.r(-.5f,.5f)*q,q*R.r(.6f,.95f),R.r(-.4f,.4f)*q};q*=R.r(.62f,.84f);o->b.push_back({g,q,{1,1,1}});}}
+   if(R.u()<.5f){F q=r*.6f;V g=p;for(int j=0;j<3;j++){g=g+V{R.r(-1.1f,1.1f)*q,-q*R.r(.7f,1.2f),R.r(-.4f,.4f)*q};q*=.66f;o->b.push_back({g,q,{1,1,1}});}}}
+  puffs(R,o->b,0,2,4,.46f);}
+ else{o->kind=2;o->q=1;o->sig=.0020f;X=5200;Y=X/1.6f;for(int k=0;k<3;k++){F y0=R.r(-900,900),ph=R.r(0,6);for(int i=0;i<13;i++){F t=(i+.5f)/13*2-1,e=sqrtf(max(0.f,1-t*t));if(R.u()<.18f)continue;o->b.push_back({{t*3600+R.r(-200,200),y0+420*sinf(t*2.4f+ph)+160*sinf(t*7+ph),R.r(-700,700)},1,{R.r(380,820),(150+430*powf(R.u(),1.7f))*(.3f+.7f*e),R.r(400,800)}});}}}
+ return o;}
+static int collar(int c,char**v){const char*out=v[2];int W=c>3?atoi(v[3]):1024,H=c>4?atoi(v[4]):640,spp=c>5?atoi(v[5]):8;F Q=c>6?atof(v[6]):1.f;if(getenv("NT"))NT=atoi(getenv("NT"));{int f[3]={5,10,21};F w[3]={.56f,.28f,.16f};NA.make(192,f,w,3,11);int g[3]={6,13,28};F u[3]={.5f,.3f,.2f};NB.make(192,g,u,3,91);}
+ const F t=.18f;LX={nrm({1,t,.0f}),nrm({-1,t,.0f}),{0,1,0},{0,-1,0},nrm({0,t,1}),nrm({0,t,-1})};const F cm[6]={0,0,0,0,.93f,-.93f};vector<F> px(size_t(W)*H*8,0.f);int w=W/2,h=H/2;
+ for(int k=0;k<4;k++){O.clear();F X,Y;Obj*o=clump(301+k*7,k,X,Y);O.push_back(o);build(*o,(o->kind?48.f:13.f)/min(Q,1.3f),o->kind?110.f:42.f);Grid ta[6];for(int l=0;l<6;l++){ta[l]=o->rho;Grid&g=ta[l];par(g.nz,[&](int z){for(int y=0;y<g.ny;y++)for(int x=0;x<g.nx;x++)g.d[g.ix(x,y,z)]=tauTo(g.pos(x,y,z)+LX[l]*(g.h.x*.5f),LX[l],o->kind?120:60);});photons(*o,l,(int)(900000*Q),7+l*31+k);}
+  F z0=o->lo.z,z1=o->hi.z;par(h,[&](int y){Rng R(y*77+3+k*999);for(int x=0;x<w;x++){F a8[8]={0};for(int s=0;s<spp;s++){V o0={((x+R.u())/w*2-1)*X,((y+R.u())/h*2-1)*Y,z0-10},d={0,0,1};F T=1,t=R.u()*20,L[6]={0},zd=0;while(T>.004f&&t<z1-z0+20){V p=o0+d*t;F q=o->sdf.at(p,1e4f),am=amp(*o);if(q>am){t+=min(400.f,q-am+6);continue;}F dn,r=density(*o,p,q,true,dn);if(r<=0){t+=max(4.f,min(200.f,dn*.55f));continue;}F sg=r*o->sig,ds=o->kind?40.f:7.f,st=expf(-sg*ds),g=T*(1-st);for(int l=0;l<6;l++){F tau=0,sp=o->kind?40.f:7.f,tt=sp*R.r(.4f,1.f);for(int j=0;j<5;j++){V m=p+LX[l]*tt;F q2=o->sdf.at(m,1e4f),dm;if(q2<am)tau+=density(*o,m,q2,true,dm)*o->sig*sp;tt+=sp;sp*=1.75f;}tau+=ta[l].at(p+LX[l]*tt,0);F S=0;F wt[3]={1,.55f,.30f},ex[3]={1,.32f,.1f};for(int i=0;i<3;i++){F gg=powf(.62f,i);S+=wt[i]*(.8f*hg(cm[l],.86f*gg)+.2f*hg(cm[l],-.15f*gg))*expf(-ex[i]*tau);}L[l]+=g*(S+o->flu[l].at(p,0)*(1/(4*PI)));}zd+=g*(t/(z1-z0));T*=st;t+=ds;}
+     for(int l=0;l<6;l++)a8[l]+=L[l]/spp;a8[6]+=(1-T)/spp;a8[7]+=zd/spp;}
+    for(int j=0;j<8;j++)px[size_t(j)*W*H+size_t(y+(k/2)*h)*W+x+(k%2)*w]=j==7?(a8[6]>1e-4f?a8[7]/a8[6]:.5f):a8[j];}});fprintf(stderr,"clump %d\n",k);}
+ FILE*f=fopen(out,"wb");int hd[2]={W,H};fwrite(hd,4,2,f);fwrite(px.data(),4,px.size(),f);fclose(f);return 0;}
+int main(int c,char**v){if(c>2&&string(v[1])=="collar")return collar(c,v);const char*out=c>1?v[1]:"clouds.f32";int W=c>2?atoi(v[2]):2048,H=c>3?atoi(v[3]):512,spp=c>4?atoi(v[4]):1;F Q=c>5?atof(v[5]):1.f;if(getenv("NT"))NT=atoi(getenv("NT"));const F D2=PI/180;
  F el=7*D2;MOON={0,sinf(el),cosf(el)};{F a=64*D2,e=3*D2;DAWN={sinf(a)*cosf(e),sinf(e),cosf(a)*cosf(e)};}
  {int f[3]={5,10,21};F w[3]={.56f,.28f,.16f};NA.make(192,f,w,3,11);int g[3]={6,13,28};F u[3]={.5f,.3f,.2f};NB.make(192,g,u,3,91);}fprintf(stderr,"noise\n");
  // ---- the skyline: az in degrees from the moon, distance, radius, height
- tower(11,-29*D2,27000,3300,11200,11,.05f);anvil(12,-28*D2,27500,11500,1,15500,2100);anvil(13,-30*D2,27000,11300,-1,8500,1800);
- tower(21,24*D2,25000,2200,7600,9,-.05f);tower(23,14.2f*D2,21000,1050,3500,5,-.04f);tower(27,34*D2,30000,2300,6200,7,0);
- tower(31,-72*D2,33000,3000,10400,9,.05f);anvil(32,-72*D2,33000,10700,1,10500,1700);tower(41,70*D2,30000,3700,12600,11,-.05f);anvil(42,70*D2,30500,12700,-1,14000,2000);
- tower(51,122*D2,36000,3000,8800,8,.04f);tower(61,-126*D2,32000,3500,11800,10,.03f);anvil(62,-126*D2,32000,12000,1,12000,1800);tower(71,176*D2,30000,3200,9400,9,.05f);
- tower(81,-50*D2,38000,2100,5600,7,.03f);tower(83,-13.5f*D2,30000,900,2500,4,.02f);tower(85,47*D2,39000,2000,5200,7,0);
- {Rng R(5);for(int i=0;i<44;i++){F a=(i+R.u())*360/44.f;if(a>180)a-=360;if(fabsf(a)<9.5f)continue;F d=R.r(17000,52000),r=R.r(260,820);tower(100+i,a*D2,d,r,r*R.r(1.2f,2.7f),3+(int)(R.u()*3),R.r(-.08f,.1f),R.r(380,900));}}
- wisp(201,-11.5f*D2,7.5f*D2,50000,2100,3700,620);wisp(202,1.5f*D2,12.5f*D2,57000,6900,6100,430);wisp(203,-20*D2,-10*D2,54000,5200,5900,380);
+ // one cathedral per frame (right of the moon, far left, behind), every other formation under half its size and far off in the haze
+ tower(21,33*D2,27000,4700,15200,13,-.04f);tower(11,-30*D2,43000,2500,6000,8,.05f);tower(23,16.5f*D2,46000,1200,3200,5,-.04f);tower(83,-15*D2,48000,1300,2900,4,.02f);
+ tower(31,-84*D2,30000,4300,13800,11,.05f);tower(81,-52*D2,46000,2300,5400,7,.03f);tower(41,72*D2,45000,2700,6600,8,-.05f);tower(85,55*D2,50000,2000,4600,7,0);
+ tower(51,122*D2,36000,3000,8800,8,.04f);tower(61,-138*D2,31000,4300,13200,11,.03f);tower(71,172*D2,42000,2600,6800,8,.05f);
+ {Rng R(5);for(int i=0;i<44;i++){F a=(i+R.u())*360/44.f;if(a>180)a-=360;if(fabsf(a)<11.f)continue;F d=R.r(38000,66000),r=R.r(420,1050);tower(100+i,a*D2,d,r,r*R.r(1.2f,2.7f),3+(int)(R.u()*3),R.r(-.08f,.1f),R.r(380,900));}}
  int big=0;for(auto*o:O){F vx=o->kind==1?(110):o->kind==2?70:max(26.f,62*o->q),lt=o->kind==1?300:o->kind==2?170:max(50.f,165*o->q);build(*o,vx/min(Q,1.3f),lt);big++;}fprintf(stderr,"built %d\n",big);
  for(size_t i=0;i<O.size();i++){Obj&o=*O[i];Grid&g=o.tau;g=o.rho;par(g.nz,[&](int z){for(int y=0;y<g.ny;y++)for(int x=0;x<g.nx;x++)g.d[g.ix(x,y,z)]=tauTo(g.pos(x,y,z)+MOON*(g.h.x*.5f),MOON,150);});int n=(int)((o.kind==0?(o.q>.5f?1500000:150000):500000)*Q);for(int l=0;l<6;l++){if(l>=3&&(o.kind||o.q<.5f))continue;photons(o,l,l>=3?n/2:n,7+i);}}fprintf(stderr,"lit\n");
  vector<F> px(size_t(W)*H*8,0.f);const F C=2.f,e0=-1.5f*D2,e1=45*D2;atomic<int> rows(0);
@@ -87,7 +100,7 @@ int main(int c,char**v){const char*out=c>1?v[1]:"clouds.f32";int W=c>2?atoi(v[2]
    F T=1,t=1e9;for(int i=0;i<n;i++)t=min(t,h[i].a);F r8[8]={0};F cm=dot(d,MOON),cd=dot(d,DAWN);F ph[3],pd=.7f*hg(cd,.75f)+.3f*hg(cd,-.1f);for(int i=0;i<3;i++){F g=powf(.62f,i);ph[i]=.8f*hg(cm,.86f*g)+.2f*hg(cm,-.15f*g);}t+=R.u()*30;int guard=0;
    while(T>.004f&&guard++<1400){F nx=1e9;bool any=false;F best=1e9;F rho[24];F sg=0;for(int i=0;i<n;i++){rho[i]=0;if(t>=h[i].b)continue;if(t<h[i].a){nx=min(nx,h[i].a);continue;}any=true;V p=o0+d*t;F q=h[i].o->sdf.at(p,1e4f);F am=amp(*h[i].o);if(q>am){best=min(best,q-am+8);continue;}F dn;F r=density(*h[i].o,p,q,true,dn);if(r<=0){best=min(best,max(14.f*h[i].o->q+4,dn*.55f));continue;}rho[i]=r*h[i].o->sig;sg+=rho[i];best=min(best,h[i].o->kind?(h[i].o->kind==1?170.f:60.f):max(9.f,24*h[i].o->q));}
      if(!any){if(nx>9e8f)break;t=nx+R.u()*15;continue;}F ds=min(best,1200.f);if(sg>0){V p=o0+d*t;F tau=0;for(int i=0;i<n;i++)if(rho[i]>0){Obj&o=*h[i].o;if(o.kind==0){F st=22*o.q,tt=st*R.r(.4f,1.f);for(int k=0;k<5;k++){V m=p+MOON*tt;F q=o.sdf.at(m,1e4f),dn;if(q<amp(o))tau+=density(o,m,q,true,dn)*o.sig*st;tt+=st;st*=1.75f;}tau+=o.tau.at(p+MOON*tt,0);}else tau+=o.tau.at(p,0);}
-       F st=expf(-sg*ds),g=T*(1-st);F S=ph[0]*expf(-tau)+.55f*ph[1]*expf(-.32f*tau)+.30f*ph[2]*expf(-.1f*tau);F hz=0;{V q=p;F Y=max(q.y,1.f)/2600.f;hz=expf(-(t/72000.f)*(1-expf(-Y))/Y);}
+       F st=expf(-sg*ds),g=T*(1-st);F S=ph[0]*expf(-tau)+.55f*ph[1]*expf(-.32f*tau)+.30f*ph[2]*expf(-.1f*tau);F hz=0;{V q=p;F Y=max(q.y,1.f)/2600.f;hz=expf(-(powf(t/52000.f,1.6f))*(1-expf(-Y))/Y*1.15f);}
        F L[6]={0};for(int i=0;i<n;i++)if(rho[i]>0){F w=rho[i]/sg;for(int l=0;l<6;l++)if(h[i].o->flu[l].d.size())L[l]+=w*h[i].o->flu[l].at(p,0)*(1/(4*PI));}
        r8[0]+=g*(S+L[0])*hz;r8[2]+=g*L[1]*hz;r8[3]+=g*(L[2]+pd*.6f*expf(-tau*.2f)*.2f)*hz;r8[4]+=g*L[3]*hz;r8[5]+=g*L[4]*hz;r8[6]+=g*L[5]*hz;T*=st;}
      t+=ds;}

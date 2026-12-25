@@ -21,7 +21,7 @@ export const NAVE_LIB = /* glsl */ `
 const float N_BAY=${g1(BAY)}, N_ZW=${g1(ZW)}, N_ZX0=${g1(ZX0)}, N_ZX1=${g1(ZX1)}, N_ZC=${g1(ZC)}, N_ZE=${g1(ZE)}, N_ZG=${g1(ROSE.z)}, N_RY=${g1(ROSE.y)}, N_RR=${g1(ROSE.r)}, N_XG=${g1(HW + CLR.glass)}, N_XA=${g1(AX + AWN.glass)};
 uniform highp sampler2DArray tGlass; uniform sampler2D tRose; uniform vec4 uRoseRot;
 uniform vec3 uGlow, uRoseGlow, uColC;
-uniform vec4 uStar; /* where the star stands */
+uniform vec4 uStar; /* where the star stands, w = how far the iris of the window is open at night */
 uniform vec4 uKey; /* colour and strength of its light, w = 1 once it has left its place at vespers */
 uniform highp sampler2D tCast; uniform float uCast;
 uniform vec4 uPool; /* where the pupil of the rose lies on the floor of the club, w = how bright the picture is */
@@ -42,13 +42,21 @@ bool n_lan(vec2 q,out vec3 t){ float i=floor(q.x/${g1(LAN.step)}+0.5); float u=(
 vec3 n_east(vec2 q,float b){ vec2 r=(q-vec2(0.0,N_RY))/N_RR; float l=dot(r,r); if(l<1.0) return n_rose(r,log2(max(1.0,b/0.0117)))*smoothstep(1.0,0.965,l); vec3 t; if(q.y<26.0&&n_lan(q,t)) return n_tile(t,log2(max(1.0,b/0.013))); return vec3(0.0); }
 /* the stone tracery of the rose casts its own shadow: rings, and the spokes between the petals, turning with them. m in metres from the pupil */
 float n_bars(vec2 m,float b){ float r=length(m), w=b*0.8+0.025; float d=min(min(abs(r-1.5),abs(r-4.3)),abs(r-8.3))-0.19; d=min(d,abs(r-10.35)-0.12); if(r>4.3&&r<8.3){ float a=(atan(m.y,m.x)-uRoseRot.y)*1.9098593; d=min(d,abs(fract(a+0.5)-0.5)/1.9098593*r-0.13); } return smoothstep(-w,w,d); }
+/* the law of the night: this window is the only light there is, and it is uneven. A hot heart a little below its middle, a seventh of that at the rim, five
+   strong beams and dark ones between them that turn with the petals, and an iris. r = place in the window, -1..1 */
+float n_gate(vec2 r){ float l=length(r), a=atan(r.x,r.y)+uRoseRot.y*0.5; float s=0.46+0.30*cos(a*5.0+0.9)+0.26*cos(a*3.0-1.1)+0.16*cos(a*8.0+2.2); s=mix(1.0,mix(0.05,1.30,smoothstep(0.12,0.86,s)),smoothstep(0.10,0.42,l)); float f=length((r-vec2(0.0,-0.16))*vec2(1.0,0.86)); return s*mix(1.0,0.12,smoothstep(0.10,0.90,f))*smoothstep(uStar.w,uStar.w-0.16,l); }
 /* the beat leaves the rose and runs down the nave */
 float n_pulse(float z){ return mix(1.0,0.60+0.95*exp(-fract(uClock.x-(z-N_ZG)*0.0012)*3.6),uKb.w); }
 /* light of the star where it arrives. soft: blur in metres at the window */
-vec3 n_star(vec3 p,float soft){ float dz=p.z-N_ZG, D=N_ZG-uStar.z; if(dz<0.0||uKey.x<0.001) return vec3(0.0); float k=D/(D+dz); vec2 q=uStar.xy+(p.xy-uStar.xy)*k; if(q.y>50.7||q.y<7.4||abs(q.x)>12.1) return vec3(0.0); float bl=dz*0.0009*k+soft; vec3 c=n_east(q,bl); if(bl<0.9&&q.y>26.0) c*=n_bars(q-vec2(0.0,N_RY),bl); if(uKey.w>0.002){ if(q.y<26.0) c*=1.0-0.55*uKey.w; else c=mix(c,c*(0.42+1.05*l_max3(c)),uKey.w); /* jewels: the deep panes deeper, the bright ones brighter */ } return c*uKey.rgb*k*n_pulse(p.z); }
+vec3 n_star(vec3 p,float soft){ float dz=p.z-N_ZG, D=N_ZG-uStar.z; if(dz<0.0||uKey.x<0.001) return vec3(0.0); float k=D/(D+dz); vec2 q=uStar.xy+(p.xy-uStar.xy)*k; if(q.y>50.7||q.y<7.4||abs(q.x)>12.1) return vec3(0.0); float bl=dz*mix(0.0009,0.0030,uKey.w)*k+soft; /* at night the star has the width of a sun: after a hundred metres the leading has dissolved and only patches of colour arrive */ vec3 c=n_east(q,bl); if(bl<0.9&&q.y>26.0) c*=n_bars(q-vec2(0.0,N_RY),bl); if(uKey.w>0.002){ if(q.y<26.0) c*=1.0-0.75*uKey.w; else { vec3 j=c*(0.42+1.05*l_max3(c)); /* jewels: the deep panes deeper, the bright ones brighter */ j=mix(vec3(l_luma(j)),j,0.80)*n_gate((q-vec2(0.0,N_RY))/N_RR); c=mix(c,j,uKey.w); } } return c*uKey.rgb*k*n_pulse(p.z); }
 /* who stands between the window and this place: a soft edge that widens with the distance of the body */
-float n_cast(vec3 p){ if(uCast<0.5) return 1.0; float dz=p.z-N_ZG, D=N_ZG-uStar.z; vec2 q=uStar.xy+(p.xy-uStar.xy)*D/(D+dz); vec2 e=1.0/vec2(25.2,44.4), uv=(q-vec2(0.0,29.0))*e+0.5; if(min(uv.x,uv.y)<0.01||max(uv.x,uv.y)>0.99) return 1.0; float lim=dz-0.45, near_=900.0; float an=l_hash12(p.xz*37.0+p.y*11.0)*6.2832; vec2 u=vec2(cos(an),sin(an)), v=vec2(-u.y,u.x);
+float n_castb(vec3 p,float bias){ if(uCast<0.5) return 1.0; float dz=p.z-N_ZG, D=N_ZG-uStar.z; vec2 q=uStar.xy+(p.xy-uStar.xy)*D/(D+dz); vec2 e=1.0/vec2(25.2,44.4), uv=(q-vec2(0.0,29.0))*e+0.5; if(min(uv.x,uv.y)<0.01||max(uv.x,uv.y)>0.99) return 1.0; float lim=dz-bias, near_=900.0; float an=l_hash12(p.xz*37.0+p.y*11.0)*6.2832; vec2 u=vec2(cos(an),sin(an)), v=vec2(-u.y,u.x);
   float a0=textureLod(tCast,uv,0.0).r, a1=textureLod(tCast,uv+u*0.13*e,0.0).r, a2=textureLod(tCast,uv-u*0.13*e,0.0).r, a3=textureLod(tCast,uv+v*0.13*e,0.0).r, a4=textureLod(tCast,uv-v*0.13*e,0.0).r; near_=min(min(min(a0,a1),min(a2,a3)),a4); if(near_>lim) return 1.0; float w=clamp((dz-near_)*0.0075,0.018,0.20); vec2 d1=(u*0.75+v*0.35)*w, d2=(v*0.80-u*0.30)*w; float s=step(lim,a0)+step(lim,textureLod(tCast,uv+d1*e,0.0).r)+step(lim,textureLod(tCast,uv-d1*e,0.0).r)+step(lim,textureLod(tCast,uv+d2*e,0.0).r)+step(lim,textureLod(tCast,uv-d2*e,0.0).r); return s*0.2; }
+float n_cast(vec3 p){ return n_castb(p,0.45); }
+/* through the arcade into the aisle: the light has to pass between two piers and under their arch, so every pier cuts a dark slab out of it */
+float n_arcade(vec3 p){ float s=p.x<0.0?-1.0:1.0, ax=abs(p.x); if(ax<13.0) return 1.0; float t=(ax-13.0)/max(ax-uStar.x*s,1.0); vec3 c=mix(p,uStar.xyz,t); if(c.z<N_ZX1+2.4) return 0.0; float w=0.12+t*0.9; if(c.z<N_ZX0+2.4) return smoothstep(-w,w,N_ZX0-2.4-c.z); float f=abs(fract((N_ZW-c.z)/N_BAY)-0.5)*N_BAY; return smoothstep(w,-w,f-3.75)*smoothstep(0.7,-0.7,c.y-15.2-sqrt(max(0.0,70.0-(f+4.5)*(f+4.5)))); }
+/* the same question asked by the air: one look, and the grain of the march does the rest */
+float n_cast1(vec3 p){ if(uCast<0.5) return 1.0; float dz=p.z-N_ZG, D=N_ZG-uStar.z; vec2 uv=(uStar.xy+(p.xy-uStar.xy)*D/(D+dz)-vec2(0.0,29.0))/vec2(25.2,44.4)+0.5; if(min(uv.x,uv.y)<0.01||max(uv.x,uv.y)>0.99) return 1.0; return step(dz-0.3,textureLod(tCast,uv,0.0).r); }
 /* the picture on the floor is itself a light: it shines back up onto everything that stands around it, and wanders with it */
 vec3 n_glow(vec3 p,vec3 N){ if(uPool.w<0.01) return vec3(0.0); vec3 d=vec3(uPool.x+clamp(p.x-uPool.x,-8.0,8.0),0.0,uPool.z+clamp(p.z-uPool.z,-16.0,20.0))-p; float l2=dot(d,d)+0.5; vec3 u=d/sqrt(l2); float a=(max(-u.y,0.0)+0.10)*(max(dot(N,u),0.0)*0.85+0.15)/(1.0+l2*0.0075); float far_=length(p.xz-uPool.xz)*0.045; return mix(vec3(1.0,0.56,0.30),vec3(0.52,0.26,1.0),clamp(far_,0.0,1.0))*a*uPool.w*n_pulse(p.z); }
 /* a wall that the light only grazes still shows it: stone is rough, and this is a painting */
@@ -76,11 +84,11 @@ export const LM_LIB = /* glsl */ `
 uniform highp sampler2DArray tLm, tLd; uniform float uLmK[5]; uniform vec2 uLmSize;
 vec3 n_dec(vec3 c){ return c*c*c; }
 /* irradiance E, luminance weighted direction D, vis = how much of the star is seen from here (baked for its place at vespers and for both ends of its swing) */
-void n_lm(vec2 px,vec3 w,out vec3 E,out vec3 D,out float vis){ vec2 uv=px/uLmSize; E=vec3(0.0); D=vec3(0.0); vec4 a=textureLod(tLm,vec3(uv,0.0),0.0); vis=a.a; vec3 c=n_dec(a.rgb)*uLmK[0]*(uKa.x+0.03*uKb.w); vec3 d=textureLod(tLd,vec3(uv,0.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c);
+void n_lm(vec2 px,vec3 w,out vec3 E,out vec3 D,out float vis){ vec2 uv=px/uLmSize; E=vec3(0.0); D=vec3(0.0); vec4 a=textureLod(tLm,vec3(uv,0.0),0.0); vis=a.a; vec3 c=n_dec(a.rgb)*uLmK[0]*(uKa.x+uKb.w*(0.008+0.55*smoothstep(22.0,54.0,w.y))); vec3 d=textureLod(tLd,vec3(uv,0.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c);
   float k=n_cand(w.z); a=textureLod(tLm,vec3(uv,1.0),0.0); if(uKey.w>0.001) vis=mix(vis,mix(textureLod(tLm,vec3(uv,2.0),0.0).a,a.a,smoothstep(-14.0,14.0,uStar.x)),uKey.w); if(k>0.001){ float fl=1.0+0.05*sin(uTime*7.3+w.z*0.7)*sin(uTime*3.1+w.x*0.4); c=n_dec(a.rgb)*uLmK[1]*k*fl; d=textureLod(tLd,vec3(uv,1.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
   k=n_col(w.z); if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,2.0),0.0).rgb)*uLmK[2]*k*uColC; d=textureLod(tLd,vec3(uv,2.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
-  k=uKa.x+uKb.y*n_pulse(w.z)*0.44; if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,3.0),0.0).rgb)*uLmK[3]*k; d=textureLod(tLd,vec3(uv,3.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
-  k=uKa.x+uKb.y*n_pulse(w.z)*(0.5+1.0*clamp((w.z-N_ZE)/224.0,0.0,1.0)); if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,4.0),0.0).rgb)*uLmK[4]*k; d=textureLod(tLd,vec3(uv,4.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); } }
+  k=uKa.x+uKb.y*n_pulse(w.z)*0.14; if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,3.0),0.0).rgb)*uLmK[3]*k; d=textureLod(tLd,vec3(uv,3.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); }
+  k=uKa.x+uKb.y*n_pulse(w.z)*(0.045+0.62*exp((N_ZG-w.z)*0.017)); if(k>0.001){ c=n_dec(textureLod(tLm,vec3(uv,4.0),0.0).rgb)*uLmK[4]*k; d=textureLod(tLd,vec3(uv,4.0),0.0).rgb*2.0-1.0; E+=c; D+=d*l_luma(c); } }
 `;
 
 /** air: the shaft of the star with the picture of the window in it, candle warmth, violet dusk far away. Also used for the shafts seen in the floor */
@@ -90,13 +98,17 @@ export const AIR_LIB = /* glsl */ `
 #else
 #define AIR_BL 0.05
 #endif
-vec4 n_air(vec3 ro,vec3 rd,float m,float jit,out float dist){ vec3 L=vec3(0.0); float T=1.0; vec3 pr=normalize(uStar.xyz-ro); float ct=dot(rd,pr); float pS=mix(l_hg(ct,0.48)*0.95+0.035,l_hg(ct,0.46)*0.75+0.040,uKb.w); float wd=0.0,ws=0.0; vec3 rl=uRiderLight.rgb*0.066; float day=uKa.x; /* the eye reads the window first and the light in front of it second */ if(rd.z<-1e-3){ vec2 eq=ro.xy+rd.xy*((N_ZG-ro.z)/rd.z); pS*=mix(mix(0.13,0.42,uKb.w),1.0,smoothstep(0.75,2.1,length((eq-vec2(0.0,32.0))/vec2(13.0,21.0)))); }
-  for(int i=0;i<AIR_N;i++){ float x=(float(i)+jit)/float(AIR_N); float t=m*x*(0.35+0.65*x); float dt=m*(0.35+1.3*x)/float(AIR_N); vec3 p=ro+rd*t; float ax=abs(p.x); if(p.y<0.0||p.y>66.0||ax>36.0) continue; float far_=smoothstep(-40.0,-195.0,p.z); float d=mix(0.0030*(0.36+0.36*far_),0.0036,uKb.w)*(1.0+0.8*exp(-p.y*0.22));
+vec4 n_air(vec3 ro,vec3 rd,float m,float jit,out float dist){ vec3 L=vec3(0.0); float T=1.0; vec3 pr=normalize(uStar.xyz-ro); float ct=dot(rd,pr); float pS=mix(l_hg(ct,0.48)*0.95+0.035,l_hg(ct,0.55)*0.80+0.055,uKb.w); float wd=0.0,ws=0.0; vec3 rl=uRiderLight.rgb*0.066; float day=uKa.x; /* the eye reads the window first and the light in front of it second */ if(rd.z<-1e-3){ vec2 eq=ro.xy+rd.xy*((N_ZG-ro.z)/rd.z); pS*=mix(mix(0.13,0.30,uKb.w),1.0,smoothstep(0.75,2.1,length((eq-vec2(0.0,32.0))/vec2(13.0,21.0)))); }
+  for(int i=0;i<AIR_N;i++){ float x=(float(i)+jit)/float(AIR_N); float t=m*x*(0.35+0.65*x); float dt=m*(0.35+1.3*x)/float(AIR_N); vec3 p=ro+rd*t; float ax=abs(p.x); if(p.y<0.0||p.y>66.0||ax>36.0) continue; float far_=smoothstep(-40.0,-195.0,p.z); float d=mix(0.0030*(0.36+0.36*far_),0.0040*(0.55+0.45*far_),uKb.w)*(1.0+0.8*exp(-p.y*0.22));
 #ifndef AIR_CHEAP
-    d*=0.45+1.1*l_n3(p*vec3(0.021,0.028,0.021)+vec3(0.0,-uTime*0.0035,uTime*0.002)).r;
+    float hz=l_n3(p*vec3(0.021,0.028,0.021)+vec3(0.0,-uTime*0.0035,uTime*0.002)).r; d*=mix(0.45+1.1*hz,0.25+1.9*hz*hz+0.25*hz,uKb.w);
 #endif
-    vec3 s=vec3(0.0); float lim=11.9; if(p.z<-126.5&&p.z>-152.5) lim=abs(uStar.x+(sign(p.x)*11.9-uStar.x)*(p.z-uStar.z)/(-152.5-uStar.z)); /* in the crossing the light widens past the last pier */ if(ax<lim){ vec3 a=n_star(p,mix(AIR_BL,0.75,uKb.w)); a*=smoothstep(0.004,mix(0.11,0.05,uKb.w),l_luma(a)/max(uKey.x*n_pulse(p.z),1.0))*mix(1.2,0.17,sqrt(uKb.w)); a=mix(a,l_luma(a)*vec3(1.7,1.0,0.42),0.42*day); s+=a*pS*smoothstep(lim,lim-1.0,ax); }
-    s+=vec3(0.030,0.022,0.088)*day*(0.25+0.75*far_)*(1.0-0.55*smoothstep(20.0,58.0,p.y));
+    vec3 s=vec3(0.0); float lim=11.9; float ais=0.0; if(uKb.w>0.01&&ax>12.6&&ax<24.8&&p.y<22.5&&p.z>N_ZX0) ais=n_arcade(p)*uKb.w; if(p.z<-126.5&&p.z>-152.5) lim=abs(uStar.x+(sign(p.x)*11.9-uStar.x)*(p.z-uStar.z)/(-152.5-uStar.z)); /* in the crossing the light widens past the last pier */ if(ax<lim||ais>0.003){ vec3 a=n_star(p,mix(AIR_BL,0.30,uKb.w)); a*=smoothstep(mix(0.004,0.010,uKb.w),mix(0.11,0.16,uKb.w),l_luma(a)/max(uKey.x*n_pulse(p.z),1.0))*mix(1.2,0.30,sqrt(uKb.w)); if(uKb.w>0.01){ /* dust does not weigh colours: ruby and cobalt stand in the air beside the gold */ float la=l_luma(a)/max(uKey.x,1.0); a*=mix(1.0,0.30/sqrt(la+0.004),uKb.w); }
+#ifndef AIR_CHEAP
+    if(uKb.w>0.01) a*=n_cast1(p);
+#endif
+    a=mix(a,l_luma(a)*vec3(1.7,1.0,0.42),0.42*day); s+=a*pS*max(smoothstep(lim,lim-1.0,ax),ais); }
+    s+=vec3(0.030,0.022,0.088)*day*(0.25+0.75*far_)*(1.0-0.55*smoothstep(20.0,58.0,p.y))+vec3(0.006,0.013,0.046)*uKb.w*smoothstep(16.0,50.0,p.y);
     float zi=(N_ZW-p.z)/N_BAY; vec2 q=vec2(ax-11.4,(zi-floor(zi+0.5))*N_BAY); float r2=dot(q,q); float cg=n_cand(p.z); if(cg>0.01) s+=vec3(1.0,0.42,0.11)*cg*0.055*exp(-p.y*0.5)/(1.0+r2*0.35);
     vec3 rp=p-uPlayer-vec3(0.0,1.0,0.0); s+=rl/(1.0+dot(rp,rp)*1.4);
     float e=d*dt; vec3 g=s*e*T; L+=g; float lw=l_luma(g); wd+=lw*t; ws+=lw; T*=exp(-e); }

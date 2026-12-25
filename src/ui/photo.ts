@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import type { Ctx } from '../core/types';
 import type { Look } from '../core/post-types';
-import { clamp, damp, lerp, smooth } from '../core/math';
-import { GOLD, INK, el, sheet, svg } from './dom';
-import { circle, crosses, leaf, mini, rays, ticks } from './halo';
+import { clamp, damp, lerp } from '../core/math';
+import { edges, el, svg } from './dom';
+import { circle, hand, leaf, mini, ticks } from './halo';
 import { disc, type Icon } from './icons';
+import type { Ring } from './ring';
+import type { Settings } from './settings';
 
 const RAD = Math.PI / 180; const mmOf = (fov: number) => 12 / Math.tan((fov * RAD) / 2), fovOf = (mm: number) => (2 * Math.atan(12 / mm)) / RAD; const lg = Math.log2;
 interface Film { name: string; ev?: number; contrast?: number; sat?: number; gain?: [number, number, number]; lift?: [number, number, number]; gamma?: [number, number, number]; grain?: number; vignette?: number; bloom?: number; halation?: number }
@@ -14,19 +16,23 @@ const FILMS: Film[] = [
   { name: 'old paper', sat: 0.66, contrast: 0.9, lift: [0.016, 0.012, 0.007], gain: [1.04, 1, 0.9], grain: 0.035, vignette: 0.12 }, { name: 'rose water', gain: [1.06, 0.95, 1.02], gamma: [1.05, 0.98, 1.03], sat: 0.94, contrast: 0.97, bloom: 1.35 }, { name: 'deep colour', sat: 1.3, contrast: 1.09 },
 ];
 interface Dial { id: string; min: number; max: number; px: number; tick: number; major: number; step: number; /** engraved values */ marks: [number, string][]; stops?: string[]; get(): number; set(u: number): void; say(u: number): string; snap?: number }
-export interface PhotoHost { hold(on: boolean): void; label(): string }
+export interface PhotoHost { settings: Settings; hold(on: boolean): void; label(): string; /** back to the open menu; `menuOpen`: it stands there and holds the world itself */ menu(): void; menuOpen(): boolean }
 
-/** Time stands still and the lens is free. Two minutes in here should end with a picture somebody wants to show. */
+/**
+ * Time stands still and the lens is free. Two minutes in here should end with a picture somebody wants to show.
+ * The scale at the lower edge is the menu's own ring (ring.ts), rolled down; here are the values that go on it.
+ */
 export class Photo {
-  open = false; need = 96; private leaving = false; private root: HTMLElement; private hud: HTMLElement; private words: HTMLElement; private tape; private value: HTMLElement; private shutter: HTMLButtonElement; private panel: HTMLElement; private A = { R: 600, cx: 170, cy: 0 }; private p = 0; private lines: SVGSVGElement; private spot: HTMLElement; private print: HTMLElement; private blink: HTMLElement;
+  open = false; need = 96; private leaving = false; private root: HTMLElement; private hud: HTMLElement; private words: HTMLElement; private tape: HTMLElement; private value: HTMLElement; private wide = 1; private ruler: CanvasRenderingContext2D; private fromMenu = false; private shutter: HTMLButtonElement; private p = 0; private lines: SVGSVGElement; private spot: HTMLElement; private print: HTMLElement; private blink: HTMLElement;
   private T = { yaw: 0, pitch: 0, dist: 5, fov: 45, roll: 0, x: 0, y: 0, focus: 5, ap: 3, ev: 0 }; private C = { ...this.T, dof: 0 }; private first = { ...this.T }; private film = 0; private guide = 0; private bare = false; private follow = true; private spotAt: THREE.Vector3 | null = null;
   private dials: Dial[]; private cur = 0; private shown = 0; private n = 0; private quiet = 0; private want: { res: (b: Blob) => void; rej: (e: any) => void; t: number } | null = null; private shooting = false; private url = ''; private fingers = new Map<number, { x: number; y: number; sx: number; sy: number; far: number; t: number; on: 'view' | 'tape'; btn: number }>(); private keep: any = null; private dl: any = null; private framed = false; private slow = 0;
-  constructor(parent: HTMLElement, private ctx: Ctx, private host: PhotoHost) {
-    const r = (this.root = el('div', 'photo', parent)); r.setAttribute('role', 'application'); r.setAttribute('aria-label', 'Photo mode. Drag to move around, use the ring below, press space to take the picture.'); (r as any).inert = true; this.blink = el('div', 'blink', r); this.lines = svg('0 0 100 100', '', 'guides', r); this.spot = el('i', 'spot', r); svg('-160 -160 320 320', mini(100), '', this.spot); const h = (this.hud = el('div', 'hud', r));
-    const icon = (label: string, ic: Icon, cls: string, word: string, f: () => void) => { const b = el('button', 'round ' + cls, h); b.type = 'button'; b.setAttribute('aria-label', label); svg('-34 -34 68 68', disc(ic, 24), 'key', b); el('span', '', b, word); b.addEventListener('click', f); return b; };
-    const out = el('button', 'corner', h); out.type = 'button'; out.setAttribute('aria-label', 'leave photo mode'); svg('-34 -34 68 68', disc('back', 24), 'key', out); el('span', '', out, 'back'); el('kbd', '', out, 'esc'); out.addEventListener('click', () => this.close(true));
+  constructor(parent: HTMLElement, private ctx: Ctx, private host: PhotoHost, private ring: Ring) {
+    const r = (this.root = el('div', 'photo', parent)); r.setAttribute('role', 'application'); r.setAttribute('aria-label', 'Photo mode. Drag to move around, use the ring below, press space to take the picture.'); (r as any).inert = true; this.blink = el('div', 'blink', r); this.lines = svg('0 0 100 100', '', 'guides', r); this.spot = el('i', 'spot', r); svg('-120 -120 240 240', mini(100), '', this.spot); const h = (this.hud = el('div', 'hud', r));
+    // a button keeps its name until it has been used three times
+    const known = host.settings.known, icon = (label: string, ic: Icon, cls: string, word: string, f: () => void) => { const b = el('button', 'round ' + cls, h); let used = 0; b.type = 'button'; b.setAttribute('aria-label', label); svg('-34 -34 68 68', disc(ic, 25), 'key', b); el('span', '', b, word); b.classList.toggle('known', known.includes(cls)); b.addEventListener('click', () => { f(); if (++used === 3 && !known.includes(cls)) known.push(cls); }); return b; };
+    const out = el('button', 'corner', h); out.type = 'button'; out.setAttribute('aria-label', 'leave photo mode'); svg('-34 -34 68 68', disc('back', 25), 'key', out); el('span', '', out, 'back'); el('kbd', '', out, 'esc'); out.addEventListener('click', () => this.close(true));
     icon('guides', 'thirds', 'guide', 'guides', () => this.guides((this.guide + 1) % 3)); icon('hide or show the rider', 'rider', 'body', 'rider', () => this.hide(!this.bare));
-    const panel = (this.panel = el('div', 'dials', h)); this.tape = sheet(340, 60, 'tape', panel); this.value = el('output', 'value', panel); this.tape.c.setAttribute('role', 'slider'); this.tape.c.tabIndex = 0; this.words = el('div', 'names', panel); this.words.setAttribute('role', 'tablist');
+    this.tape = el('div', 'tape', h); this.value = el('output', 'value', h); this.tape.setAttribute('role', 'slider'); this.tape.tabIndex = 0; this.words = el('div', 'names', h); this.ruler = document.createElement('canvas').getContext('2d')!; this.words.setAttribute('role', 'tablist');
     const T = this.T, near = (v: number[]) => v.map(m => [lg(m), m >= 1000 ? `${m / 1000}k` : m < 1 ? String(m).slice(1) : String(m)] as [number, string]); this.dials = [
       { id: 'focus', min: lg(0.35), max: lg(4000), px: 52, tick: 0.25, major: 4, step: 0.125, marks: [...near([0.5, 1, 2, 5, 10, 20, 50, 100, 300, 1000]), [lg(4000), '∞']], get: () => lg(T.focus), set: u => { T.focus = 2 ** u; this.follow = false; this.spotAt = null; }, say: u => { const m = 2 ** u; return m > 3900 ? '∞' : m < 10 ? `${m.toFixed(1)} m` : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`; } },
       { id: 'aperture', min: 0, max: 7, px: 50, tick: 0.25, major: 4, step: 0.5, marks: [0, 1, 2, 3, 4, 5, 6].map(u => [u, (1.2 * 2 ** (u * 0.5)).toFixed(1)] as [number, string]), get: () => T.ap, set: u => { T.ap = u; }, say: u => (u > 6.9 ? 'all sharp' : `f ${(1.2 * 2 ** (u * 0.5)).toFixed(1)}`) },
@@ -36,48 +42,57 @@ export class Photo {
       { id: 'film', min: 0, max: FILMS.length - 1, px: 96, tick: 0.125, major: 8, step: 1, marks: [], stops: FILMS.map(f => f.name), get: () => this.film, set: u => { this.film = Math.round(u); }, say: u => FILMS[Math.round(u)].name },
     ];
     this.dials.forEach((d, i) => { const b = el('button', 'name', this.words); b.type = 'button'; b.setAttribute('role', 'tab'); el('span', '', b, d.id); b.addEventListener('click', () => this.pick(i)); });
-    // the shutter is her halo: its engraving lights up while the picture settles, the crown opens when it is ready
-    const s = (this.shutter = el('button', 'shutter', h)); s.type = 'button'; s.setAttribute('aria-label', 'take the picture'); svg('-140 -140 280 280', `<circle r="96" class="glass"/><circle r="72" class="disc"/><path d="${circle(100)}" class="ring"/><path d="${ticks(60, 0, 59, 10, 5)}" class="cut"/><g class="crown"><path d="${crosses}"/><path d="${rays}"/></g>`, '', s); svg('-140 -140 280 280', `<path d="${ticks(60, 0, 59, 10, 5)}"/><path d="${circle(100)}"/>`, 'lit', s); s.addEventListener('click', () => void this.shoot());
+    // the shutter is a small sister of the ring: its hand goes round once while the picture settles, and stands at the top when it is ready
+    const s = (this.shutter = el('button', 'shutter', h)); s.type = 'button'; s.setAttribute('aria-label', 'take the picture'); svg('-120 -120 240 240', `<circle r="100" class="glass"/><circle r="72" class="disc"/><path d="${circle(100)}" class="ring"/><path d="${ticks(60, 0, 59, 10, 5)}" class="cut"/>`, '', s); svg('-120 -120 240 240', `<path d="${ticks(60, 0, 59, 10, 5)}"/><path d="${circle(100)}"/>`, 'lit', s); svg('-120 -120 240 240', hand(1.3), 'turn', s); s.addEventListener('click', () => void this.shoot());
     this.print = el('div', 'print', r); this.pick(0); addEventListener('resize', () => this.open && this.layout()); try { this.framed = window.self !== window.top; } catch { this.framed = true; }
     // the host page may offer downloads; asking can take a while, so it is asked long before anyone presses the shutter
     try { const c = (window as any).claude; if (c?.use) Promise.resolve(c.use('downloads')).then((d: any) => { this.dl = d?.save ? d : null; }, () => {}); } catch { /* not offered */ }
     addEventListener('pointermove', e => this.move(e)); const up = (e: PointerEvent) => this.up(e); addEventListener('pointerup', up); addEventListener('pointercancel', up); r.addEventListener('wheel', e => { e.preventDefault(); if (!this.open) return; if (e.ctrlKey || !e.shiftKey) this.T.dist = clamp(this.T.dist * Math.exp(clamp(e.deltaY, -90, 90) * (e.ctrlKey ? 0.008 : 0.0016)), 0.5, 600); else this.T.fov = clamp(this.T.fov * Math.exp((e.deltaY || e.deltaX) * 0.0012), fovOf(240), fovOf(12)); }, { passive: false }); for (const k of ['touchstart', 'touchmove', 'contextmenu']) r.addEventListener(k, e => { if (!(e.target as HTMLElement).closest('.sheet')) e.preventDefault(); }, { passive: false });
   }
   // ------------------------------------------------------------------ in and out
-  enter() {
-    const { ctx } = this; if (this.open || !ctx.realm) return; this.open = true; this.leaving = false; const i = ctx.input, p = ctx.player, F = ctx.rig.photo; this.host.hold(true); i.blocked = true; i.letGo(); i.releaseLock(); const piv = new THREE.Vector3().copy(p.body).addScaledVector(p.up, 1.05); ctx.rig.photoFrom(piv); const T = this.T; Object.assign(T, { yaw: F.yaw, pitch: F.pitch, dist: F.dist, fov: F.fov, roll: Math.abs(F.roll) < 0.02 ? 0 : F.roll, x: F.x, y: F.y, focus: F.dist, ap: 4, ev: 0 }); Object.assign(this.C, T, { dof: 0, roll: F.roll }); this.first = { ...T, x: F.x, y: F.y }; this.film = 0; this.follow = true; this.spotAt = null; this.n = 0; this.p = -1; this.bare = false; this.root.querySelector('.body')?.setAttribute('aria-pressed', 'false'); this.guides(0); this.pick(0); this.layout(); this.root.classList.add('fresh'); this.named = 4.5;
-    const q = ctx.quality; this.keep = { dynamic: q.dynamic, scale: q.scale }; if (!ctx.shot) q.dynamic = false; this.slow = 0; this.root.classList.add('on'); (this.root as any).inert = false; this.quiet = 0; ctx.audio.play('ui');
+  /** open, and not already on its way out */
+  get on() { return this.open && !this.leaving; }
+  /** `menu`: the ring comes from the open menu, and goes back there */
+  enter(menu = false) {
+    const { ctx } = this; if (this.on || !ctx.realm) return; this.fromMenu = menu; const again = this.open; this.open = true; this.leaving = false; const i = ctx.input, p = ctx.player, F = ctx.rig.photo; this.host.hold(true); i.blocked = true;
+    // turned round half way: nothing starts again, it only comes back
+    if (again) { this.root.classList.add('on'); this.ring.foot.classList.add('on'); (this.root as any).inert = false; this.ring.go('photo'); i.letGo(); i.releaseLock(); return; }
+    i.letGo(); i.releaseLock(); const piv = new THREE.Vector3().copy(p.body).addScaledVector(p.up, 1.05); ctx.rig.photoFrom(piv); const T = this.T; Object.assign(T, { yaw: F.yaw, pitch: F.pitch, dist: F.dist, fov: F.fov, roll: Math.abs(F.roll) < 0.02 ? 0 : F.roll, x: F.x, y: F.y, focus: F.dist, ap: 4, ev: 0 }); Object.assign(this.C, T, { dof: 0, roll: F.roll }); this.first = { ...T, x: F.x, y: F.y }; this.film = 0; this.follow = true; this.spotAt = null; this.n = 0; this.p = -1; this.bare = false; this.root.querySelector('.body')?.setAttribute('aria-pressed', 'false'); this.guides(0); this.pick(0, true); this.layout();
+    const q = ctx.quality; this.keep = { dynamic: q.dynamic, scale: q.scale }; if (!ctx.shot) q.dynamic = false; this.slow = 0; this.root.classList.add('on'); this.ring.foot.classList.add('on'); this.ring.go('photo'); (this.root as any).inert = false; this.quiet = 0; ctx.audio.play('ui');
   }
-  /** the lens glides home before time goes on */
-  close(click = false) { if (!this.open || this.leaving) return; this.leaving = true; this.root.classList.remove('on'); (this.root as any).inert = true; this.ctx.pipeline.accumulate = 0; if (this.bare) this.hide(false); this.want?.rej('left'); this.want = null; this.fingers.clear(); this.ctx.input.blocked = false; if (click && this.ctx.input.device === 'mouse') this.ctx.input.requestLock(); this.ctx.input.blocked = true; this.ctx.audio.play('ui'); (document.activeElement as HTMLElement)?.blur?.(); }
-  private done() { const { ctx } = this; this.open = this.leaving = false; ctx.rig.photo.on = false; ctx.rig.photo.k = 0; const q = ctx.quality; if (this.keep && !ctx.shot) { q.dynamic = this.keep.dynamic; if (q.scale !== this.keep.scale) { q.scale = this.keep.scale; dispatchEvent(new Event('resize')); } } this.keep = null; ctx.input.blocked = false; ctx.input.letGo(); this.host.hold(false); }
+  /** the lens glides home before time goes on; the ring goes back where it came from */
+  close(click = false, menu = this.fromMenu) {
+    if (!this.on) return; const i = this.ctx.input; this.leaving = true; this.root.classList.remove('on'); this.ring.foot.classList.remove('on'); this.ring.quiet = false; (this.root as any).inert = true; this.ctx.pipeline.accumulate = 0; if (this.bare) this.hide(false); this.want?.rej('left'); this.want = null; this.fingers.clear(); (document.activeElement as HTMLElement)?.blur?.();
+    if (menu) { this.host.menu(); return; } this.ring.go('rest'); i.blocked = false; if (click && i.device === 'mouse') i.requestLock(); i.blocked = true; this.ctx.audio.play('ui');
+  }
+  private done() { const { ctx } = this; this.open = this.leaving = false; ctx.rig.photo.on = false; ctx.rig.photo.k = 0; const q = ctx.quality; if (this.keep && !ctx.shot) { q.dynamic = this.keep.dynamic; if (q.scale !== this.keep.scale) { q.scale = this.keep.scale; dispatchEvent(new Event('resize')); } } this.keep = null; if (this.host.menuOpen()) return; ctx.input.blocked = false; ctx.input.letGo(); this.host.hold(false); }
   private hide(v: boolean) { this.bare = v; this.ctx.rider.setVisible(!v); this.root.querySelector('.body')?.setAttribute('aria-pressed', String(v)); this.n = 0; }
   private guides(n: number) {
     this.guide = n; const W = innerWidth, H = innerHeight; this.lines.setAttribute('viewBox', `0 0 ${W} ${H}`); this.root.querySelector('.guide')?.setAttribute('aria-pressed', String(n > 0)); let s = ''; if (n === 1) s = `<path d="M${W / 3} 0V${H}M${(W * 2) / 3} 0V${H}M0 ${H / 3}H${W}M0 ${(H * 2) / 3}H${W}"/>`;
     if (n === 2) { const R = Math.min(W, H) * 0.46; s = `<g transform="translate(${W / 2} ${H / 2})">${[0, 1, 2, 3].map(i => `<path d="${leaf(R, (i * Math.PI) / 2)}"/>`).join('')}<circle r="${R}"/><path class="dim" d="M0 ${-H / 2}V${H / 2}M${-W / 2} 0H${W / 2}"/></g>`; } this.lines.innerHTML = s;
   }
-  private pick(i: number) { this.cur = i; const d = this.dials[i]; this.shown = d.get(); [...this.words.children].forEach((b, k) => { b.setAttribute('aria-selected', String(k === i)); }); this.tape.c.setAttribute('aria-label', d.id); }
-  /** the dial is the lower edge of one great ring around the picture: values engraved inside it, names outside */
+  private pick(i: number, still = false) { const side = still ? 0 : Math.sign(i - this.cur); this.cur = i; const d = this.dials[i]; this.shown = d.get(); [...this.words.children].forEach((b, k) => { b.setAttribute('aria-selected', String(k === i)); }); this.tape.setAttribute('aria-label', d.id); this.ring.engrave({ ...d, px: d.px * this.wide }, side); }
+  /** the ring has rolled down until only its upper edge looks over the lower edge of the picture: engraving and value on it, the six words in one straight line below */
   private layout() {
-    const W = innerWidth, H = innerHeight, tall = H > W; this.root.classList.toggle('tall', tall); const w = Math.round(tall ? W : Math.min(W - 300, 680)), R = tall ? W * 1.2 : Math.max(560, w * 1.15), h = Math.round(R - Math.sqrt(R * R - (w * w) / 4) + 54); if (this.tape.w !== w || this.tape.h !== h) this.tape.size(w, h); this.panel.style.width = w + 'px'; this.panel.style.height = h + 'px'; this.A = { R, cx: w / 2, cy: h - 8 - R };
-    const g = this.tape.g; g.font = '500 15px "Lucy Tools",sans-serif'; const wide = this.dials.map(d => g.measureText(d.id).width + d.id.length * 0.6), sum = wide.reduce((a, b) => a + b, 0), gap = Math.min(32, Math.max(18, (w - 24 - sum) / 5.6)), Q = R + 29; let x = -(sum + gap * 5) / 2; wide.forEach((v, i) => { const t = (x + v / 2) / Q, b = this.words.children[i] as HTMLElement; b.style.width = (v + gap).toFixed(1) + 'px'; b.style.transform = `translate(-50%,-50%) translate(${(w / 2 + Q * Math.sin(t)).toFixed(1)}px,${(this.A.cy + Q * Math.cos(t)).toFixed(1)}px) rotate(${(-t).toFixed(4)}rad)`; x += v + gap; }); this.guides(this.guide);
+    const W = innerWidth, H = innerHeight, tall = H > W, e = edges(), phone = Math.min(W, H) < 520; this.root.classList.toggle('tall', tall); this.ring.foot.classList.toggle('tall', tall); this.wide = phone ? 1 : 1.2;
+    const base = H - (tall ? e.b + 108 : Math.max(34, e.b + 8)), up = H - base + 68, R = tall ? Math.max(W * 1.35, 520) : clamp(W * 0.86, 640, 1250), px = (k: string, v: number) => this.root.style.setProperty(k, v.toFixed(1) + 'px'); this.ring.place('photo', W / 2, H - up, R); this.ring.reach = R * Math.sin(Math.acos(clamp((R - 49) / (R - 33), 0, 1))); px('--top', H - up); px('--base', base); px('--span', Math.min(W - e.l - e.r, 2 * R * Math.sin(Math.acos(1 - Math.min(up, 60) / R)))); this.guides(this.guide); this.pick(this.cur, true);
   }
 
   // ------------------------------------------------------------------ hands
   /** every pointer lands here first; true = it is ours */
   down(e: PointerEvent) {
-    if (this.leaving) return true; const t = e.target as HTMLElement; if (t.closest?.('.sheet,.thumb')) return true; if (t.closest?.('button')) return true; const q = this.panel.getBoundingClientRect(), ring = Math.hypot(e.clientX - q.left - this.A.cx, e.clientY - q.top - this.A.cy) - this.A.R; const on = e.clientX > q.left && e.clientX < q.right && ring > -44 && ring < 52 ? 'tape' : 'view'; this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0, t: performance.now(), on, btn: e.button }); return true;
+    if (this.leaving) return true; const t = e.target as HTMLElement; if (t.closest?.('.sheet,.thumb')) return true; if (t.closest?.('button')) return true; const G = this.ring.at.photo, on = Math.hypot(e.clientX - G.x, e.clientY - G.top - G.r) < G.r + 26 ? 'tape' : 'view'; // everything on the wheel turns the wheel this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, far: 0, t: performance.now(), on, btn: e.button }); return true;
   }
   private move(e: PointerEvent) {
-    if (!this.open || this.leaving) return; const f = this.fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; const T = this.T; if (f.on === 'tape') { f.x = e.clientX; f.y = e.clientY; f.far += Math.abs(dx); const d = this.dials[this.cur]; this.turn(d, this.raw - dx / d.px); return; }
+    if (!this.open || this.leaving) return; const f = this.fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; const T = this.T; if (f.on === 'tape') { f.x = e.clientX; f.y = e.clientY; f.far += Math.abs(dx); const d = this.dials[this.cur]; this.turn(d, this.raw - dx / (d.px * this.wide)); return; }
     const all = [...this.fingers.values()].filter(q => q.on === 'view'); const scale = (2 * Math.tan((T.fov * RAD) / 2)) / innerHeight; f.far = Math.max(f.far, Math.hypot(e.clientX - f.sx, e.clientY - f.sy));
     if (all.length >= 2) { const [a, b] = all, d0 = Math.hypot(a.x - b.x, a.y - b.y), an0 = Math.atan2(a.y - b.y, a.x - b.x); f.x = e.clientX; f.y = e.clientY; const d1 = Math.hypot(a.x - b.x, a.y - b.y); let da = Math.atan2(a.y - b.y, a.x - b.x) - an0; da = Math.atan2(Math.sin(da), Math.cos(da)); T.dist = clamp((T.dist * d0) / Math.max(d1, 1), 0.5, 600); T.roll = clamp(T.roll + da, -0.8, 0.8); const s = T.dist * scale * 0.5; T.x -= dx * s; T.y += dy * s; }
     else { f.x = e.clientX; f.y = e.clientY; if (f.btn === 2 || f.btn === 1 || e.shiftKey) { const s = Math.max(T.dist, 1.5) * scale; T.x -= dx * s; T.y += dy * s; } else { const k = 0.0042 * Math.min(1.2, T.fov / 42); T.yaw -= dx * k; T.pitch = clamp(T.pitch - dy * k, -1.5, 1.5); } }
     if (f.far > 5) this.quiet = 0.35;
   }
   private up(e: PointerEvent) { const f = this.fingers.get(e.pointerId); if (!f) return; this.fingers.delete(e.pointerId); if (!this.open || this.leaving || e.type === 'pointercancel') return; const tap = performance.now() - f.t < 320 && f.far < 7; if (f.on === 'tape') { this.raw = this.dials[this.cur].get(); return; } if (tap && f.btn !== 2) this.focusAt(f.x, f.y); }
-  private raw = 0; private named = 0;
-  private turn(d: Dial, u: number) { this.raw = clamp(u, d.min, d.max); let v = this.raw; if (d.snap !== undefined && Math.abs(v - d.snap) * d.px < 7) v = d.snap; d.set(d.stops ? Math.round(v) : v); }
+  private raw = 0;
+  private turn(d: Dial, u: number) { this.raw = clamp(u, d.min, d.max); let v = this.raw; if (d.snap !== undefined && Math.abs(v - d.snap) * d.px * this.wide < 7) v = d.snap; d.set(d.stops ? Math.round(v) : v); }
   /** touch the picture: whatever is there becomes sharp */
   private focusAt(x: number, y: number) {
     const { ctx } = this, P = ctx.pipeline as any, r = ctx.renderer, gl = r.getContext() as WebGL2RenderingContext, rt = P.lin as THREE.WebGLRenderTarget; let z = 0; try { const b = new Float32Array(4), old = r.getRenderTarget(); r.setRenderTarget(rt); gl.readPixels(clamp(Math.round((x / innerWidth) * rt.width), 0, rt.width - 1), clamp(Math.round((1 - y / innerHeight) * rt.height), 0, rt.height - 1), 1, 1, gl.RGBA, gl.FLOAT, b); r.setRenderTarget(old); z = b[0]; } catch { return; } if (!(z > 0.05)) return; z = Math.min(z, 4000);
@@ -89,7 +104,7 @@ export class Photo {
   }
   // ------------------------------------------------------------------ frame
   update(dt: number) {
-    if (this.named > 0 && (this.named -= dt) <= 0) this.root.classList.remove('fresh'); if (!this.open) return; const { ctx } = this, T = this.T, C = this.C, F = ctx.rig.photo, i = ctx.input;
+    if (!this.open) return; const { ctx } = this, T = this.T, C = this.C, F = ctx.rig.photo, i = ctx.input;
     if (this.leaving) { F.k = Math.max(0, F.k - dt / 0.62); if (F.k <= 0) this.done(); this.grade(1 - Math.min(1, F.k)); return; }
     // keys and pad
     const N = i.nav, h = (...k: string[]) => (i.held(...k) ? 1 : 0), pan = Math.max(T.dist, 1.5) * Math.tan((T.fov * RAD) / 2) * 1.3 * dt; const px = h('KeyD') - h('KeyA') + N.lx, py = h('KeyW') - h('KeyS') - N.ly, ro = h('KeyQ') - h('KeyE') + (N.lb ? 1 : 0) - (N.rb ? 1 : 0), dz = N.lt - N.rt; if (px || py) { T.x += px * pan; T.y += py * pan; } if (ro) T.roll = clamp(T.roll + ro * 0.5 * dt, -0.8, 0.8); if (dz) T.dist = clamp(T.dist * Math.exp(dz * 1.2 * dt), 0.5, 600); if (N.rx || N.ry) { T.yaw -= N.rx * 1.6 * dt; T.pitch = clamp(T.pitch - N.ry * 1.2 * dt, -1.5, 1.5); }
@@ -99,12 +114,12 @@ export class Photo {
     const cam = ctx.camera, fw = cam.getWorldDirection(_f); if (this.follow) T.focus = Math.max(0.35, _p.copy(F.pivot).sub(cam.position).dot(fw)); else if (this.spotAt) T.focus = Math.max(0.35, _p.copy(this.spotAt).sub(cam.position).dot(fw));
     const k = damp(dt, 0.075); let move = this.fingers.size > 0 && this.quiet > 0 ? 1 : 0; const go = (key: 'yaw' | 'pitch' | 'dist' | 'fov' | 'roll' | 'x' | 'y', eps: number) => { const e = T[key] - C[key]; if (Math.abs(e) < eps) { C[key] = T[key]; return; } C[key] += e * k; move = 1; }; const s = Math.max(T.dist, 1) * 1e-4; go('yaw', 1e-4); go('pitch', 1e-4); go('dist', s); go('fov', 0.004); go('roll', 1e-4); go('x', s); go('y', s);
     const want = T.ap > 6.9 ? 0 : 2.4 * 0.62 ** T.ap; if (Math.abs(want - C.dof) > 0.004) { C.dof += (want - C.dof) * damp(dt, 0.12); move = Math.max(move, 0.5); } else C.dof = want; const lf = lg(T.focus) - lg(C.focus); if (Math.abs(lf) > 0.004) { C.focus = 2 ** (lg(C.focus) + lf * damp(dt, 0.11)); move = Math.max(move, 0.5); } else C.focus = T.focus; C.ev += (T.ev - C.ev) * damp(dt, 0.06);
-    F.yaw = C.yaw; F.pitch = C.pitch; F.dist = C.dist; F.fov = C.fov; F.roll = C.roll; F.x = C.x; F.y = C.y; F.focus = C.focus; F.dof = C.dof; F.k = 1; this.grade(0);
+    F.yaw = C.yaw; F.pitch = C.pitch; F.dist = C.dist; F.fov = C.fov; F.roll = C.roll; F.x = C.x; F.y = C.y; F.focus = C.focus; F.dof = C.dof; F.k = Math.min(1, F.k + dt / 0.35); this.grade(0);
     // the picture settles while the hands are still; depth of field is applied afterwards, so it may change without losing a sample
     const P = ctx.pipeline, q = ctx.quality; if (move >= 1) { this.n = 0; P.accumulate = 0; } else { if (this.n === 2 && !ctx.shot && q.scale < q.maxScale - 0.02) { q.scale = q.maxScale; dispatchEvent(new Event('resize')); } P.accumulate = this.need; this.n++; } if (move >= 1 && !ctx.shot && this.keep && q.scale > this.keep.scale) { this.slow = this.slow * 0.9 + dt * 0.1; if (this.slow > 0.05) { q.scale = this.keep.scale; this.slow = 0; dispatchEvent(new Event('resize')); } }
     const g = clamp(this.n / this.need); if (Math.abs(g - this.p) > 0.004) { this.p = g; this.shutter.style.setProperty('--p', g.toFixed(3)); } this.shutter.classList.toggle('ready', g >= 1);
     if (this.want) { this.want.t += dt; if (g >= 1 || (this.want.t > 6 && this.n > 8)) { const w = this.want; this.want = null; i.after(() => { try { (ctx.renderer.domElement as HTMLCanvasElement).toBlob(b => (b ? w.res(b) : w.rej('empty')), 'image/png'); } catch (e) { w.rej(e); } }); } }
-    this.quiet = Math.max(0, this.quiet - dt); this.hud.classList.toggle('quiet', this.quiet > 0 && this.fingers.size > 0); this.drawTape(dt);
+    this.quiet = Math.max(0, this.quiet - dt); const hush = this.quiet > 0 && [...this.fingers.values()].some(f => f.on === 'view'); this.hud.classList.toggle('quiet', hush); this.ring.quiet = hush; this.ring.foot.classList.toggle('quiet', hush); this.feed(dt);
   }
   /** swap the world's look for one frame; it is handed back as soon as the frame is drawn */
   private grade(out: number) {
@@ -112,15 +127,10 @@ export class Photo {
     const L: Look = { ...S, exposure: S.exposure * 2 ** ((this.C.ev + (f.ev ?? 0)) * k), contrast: S.contrast * m(f.contrast), saturation: S.saturation * m(f.sat), gain: mul(S.gain, f.gain), gamma: mul(S.gamma, f.gamma), lift: S.lift.map((v, i) => v + (f.lift?.[i] ?? 0) * k) as any, grain: S.grain + (f.grain ?? 0) * k, vignette: S.vignette + (f.vignette ?? 0) * k, bloom: S.bloom * m(f.bloom), halation: S.halation + (f.halation ?? 0) * k, motionBlur: 0, letterbox: S.letterbox * out, dof: { ...S.dof, amount: S.dof.amount * out } }; (L as any).__photo = true;
     r.look = L; this.ctx.input.after(() => { if (r.look === L) r.look = S; });
   }
-  private drawTape(dt: number) {
-    const d = this.dials[this.cur], { g, w, h } = this.tape, { R, cx, cy } = this.A, u = d.get(); if (!this.fingers.size) this.raw = u; const aim = [...this.fingers.values()].some(f => f.on === 'tape') ? this.raw : u; this.shown += (aim - this.shown) * damp(dt, 0.045); const v = this.shown; g.clearRect(0, 0, w, h); const say = d.say(u); if (this.value.textContent !== say) { this.value.textContent = say; this.tape.c.setAttribute('aria-valuetext', say); }
-    const lim = Math.asin(Math.min(1, w / 2 / R)), fade = (t: number) => { const q = 1 - Math.abs(t) / lim; return q <= 0 ? 0 : Math.min(1, q * 2.4); }, P = (r: number, t: number): [number, number] => [cx + r * Math.sin(t), cy + r * Math.cos(t)]; const q = g.createLinearGradient(0, 0, w, 0); for (const [k, a] of [[0, 0], [0.28, 0.75], [0.72, 0.75], [1, 0]]) q.addColorStop(k, `rgba(${INK},${a})`); g.lineCap = 'round'; g.strokeStyle = q;
-    for (const [r, l] of [[R, 1.5], [R + 4, 0.7]]) { g.beginPath(); g.arc(cx, cy, r, Math.PI / 2 - lim, Math.PI / 2 + lim); g.lineWidth = l; g.stroke(); }
-    const n = Math.ceil((lim * R) / (d.px * d.tick)) + 1, i0 = Math.round(v / d.tick); for (let i = i0 - n; i <= i0 + n; i++) { const t = i * d.tick; if (t < d.min - 1e-6 || t > d.max + 1e-6) continue; const a = ((t - v) * d.px) / R, f = fade(a); if (f <= 0) continue; const big = ((i % d.major) + d.major) % d.major === 0, mid = d.major % 2 === 0 && ((i % (d.major / 2)) + d.major / 2) % (d.major / 2) === 0; g.beginPath(); g.moveTo(...P(R - 4, a)); g.lineTo(...P(R - (big ? 17 : mid ? 12 : 9), a)); g.strokeStyle = `rgba(${INK},${(f * (big ? 0.95 : 0.6)).toFixed(3)})`; g.lineWidth = big ? 1.5 : 1; g.stroke(); }
-    // values stand upright on the ring, as on a lens; they make room for the one that is being read
-    const text = (s: string, t: number, r: number, al: number) => { const a = ((t - v) * d.px) / R, f = fade(a) * al; if (f <= 0.01) return; const [x, y] = P(r, a); g.save(); g.translate(x, y); g.rotate(-a); g.fillStyle = `rgba(${INK},${f.toFixed(3)})`; g.fillText(s, 0, 0); g.restore(); }; g.textAlign = 'center';
-    if (d.stops) { g.font = 'italic 700 17px "Lucy Voice",Georgia,serif'; d.stops.forEach((s, i) => text(s, i, R - 27, 0.85 * smooth(0.45, 0.8, Math.abs(i - v)))); } else { g.font = '500 11.5px "Lucy Tools",sans-serif'; for (const [t, s] of d.marks) text(s, t, R - 26, 0.85 * smooth(20, 46, Math.abs(t - v) * d.px)); }
-    g.beginPath(); g.moveTo(cx, cy + R - 27); g.lineTo(cx, cy + R + 1); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 5; g.stroke(); g.strokeStyle = `rgb(${GOLD})`; g.lineWidth = 2.2; g.stroke(); g.fillStyle = `rgb(${GOLD})`; g.beginPath(); g.moveTo(cx, cy + R - 2); g.lineTo(cx + 4.5, cy + R + 3); g.lineTo(cx, cy + R + 8); g.lineTo(cx - 4.5, cy + R + 3); g.fill();
+  /** what the ring shows: the value glides, the words below the hand say it */
+  private feed(dt: number) {
+    const d = this.dials[this.cur], u = d.get(); if (!this.fingers.size) this.raw = u; const aim = [...this.fingers.values()].some(f => f.on === 'tape') ? this.raw : u; this.shown += (aim - this.shown) * damp(dt, 0.045); this.ring.value = this.shown; const say = d.say(u);
+    if (this.value.textContent !== say) { this.value.textContent = say; this.tape.setAttribute('aria-valuetext', say); this.ruler.font = 'italic 700 24px "Lucy Voice",Georgia,serif'; this.ring.room = this.ruler.measureText(say).width / 2; }
   }
   // ------------------------------------------------------------------ keeping it
   async shoot() {

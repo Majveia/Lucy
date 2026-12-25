@@ -42,6 +42,8 @@ void main(){
   float px=dist*0.0012; float det=1.0-smoothstep(18.0,70.0,dist);
   vec4 n1=texture(tNoise2,u*0.073+sd), n2=texture(tNoise2,u*0.37+sd*0.7); vec4 n3=low?vec4(0.5):texture(tNoise2,u*1.7); vec4 n4=(low||dist>14.0)?vec4(0.5):texture(tNoise2,u*7.3);
   vec3 alb=vec3(0.02), emi=vec3(0.0); float ro=0.5, me=0.0, h=0.0; float hand=smoothstep(2.7,1.5,vW.y)*smoothstep(0.5,1.1,vW.y);
+  /* no two piers have lived the same life. f0: which bay, f1..f3: how it fared. Soot climbs from the candles on some, some were struck, on some the gold was taken */
+  float pz=(N_ZW-vW.z)/N_BAY, pk=floor(pz+0.5); bool pier=abs(abs(vW.x)-13.0)<2.9&&abs(pz-pk)<0.27&&vW.y<40.0&&abs(N.y)<0.9; vec4 fate=vec4(l_hash22(vec2(pk,vW.x>0.0?3.0:8.0)),l_hash22(vec2(pk+17.0,vW.x>0.0?5.0:2.0))); if(mod(pk+(vW.x>0.0?1.0:0.0),2.0)<0.5) fate.xy=fate.xy*0.45; else fate.xy=0.55+fate.xy*0.45;
   float ridge=n1.g*0.65+n2.g*0.35; vec2 id=vec2(0.0); float up=clamp(N.y,0.0,1.0); float dust=clamp(cav*0.9+up*0.75+ (n2.r-0.5)*0.7,0.0,1.0)*smoothstep(0.1,0.7,cav+up);
   if(m==1){ /* obsidian: conchoidal gloss, mahogany flow, kintsugi seams */
     float flow=texture(tNoise2,vec2(u.x*0.21+n1.r*0.5,u.y*0.035)+sd).r; alb=mix(vec3(0.009,0.010,0.013),vec3(0.024,0.0085,0.0060),smoothstep(0.52,0.74,flow)); ro=mix(0.10,0.34,smoothstep(0.35,0.75,n2.r))+0.12*n3.r*n2.r; ro=mix(ro,0.09,hand*0.7);
@@ -50,7 +52,7 @@ void main(){
   else if(m==2){ /* gold: hammered, leaf worn where hands reach, dark in the folds */
     alb=mix(vec3(1.0,0.70,0.29),vec3(0.98,0.56,0.20),n2.r); me=1.0; ro=0.24+0.26*n2.r*n1.r*1.6; h=0.0016*n3.b+0.0005*n4.b; float worn=smoothstep(0.55,0.72,n2.r*0.55+n3.r*0.35+0.55*hand+0.24*e*n1.r-0.12); worn*=0.35+0.65*hand+0.25*e; vec3 bole=vec3(0.13,0.030,0.014); alb=mix(alb,bole,worn*0.85); me=mix(me,0.0,worn*0.85); ro=mix(ro,0.55,worn); float pat=smoothstep(0.25,0.85,cav*0.9+n2.r*0.5-0.2); alb=mix(alb,vec3(0.10,0.050,0.020),pat*0.75); me=mix(me,0.25,pat*0.7); ro=mix(ro,0.72,pat*0.7); }
   else if(m==0||m==8){ /* basalt and tuff: coursed, chiselled */
-    bool tf=m==8, drum=pipeW&&abs(N.y)<0.04; /* shafts are stacked from drums, walls from ashlar */ float j=n_course(u,tf?vec2(1.10,0.46):(drum?vec2(23.0,1.10):vec2(0.96,0.42)),(n3.r-0.5)*0.014,id);
+    bool tf=m==8, drum=pipeW&&abs(N.y)<0.04; /* shafts are stacked from drums, walls from ashlar */ float j=n_course(u,tf?vec2(1.10,0.46):(drum?vec2(23.0,pier?mix(0.78,1.75,fate.w):1.10):vec2(0.96,0.42)),(n3.r-0.5)*0.014,id);
 #ifdef FIG
     if(tf){ j=1.0; id=vec2(3.0); }
 #endif
@@ -72,6 +74,10 @@ void main(){
   else if(m==6){ /* a rod of black glass in the groove */ alb=vec3(0.012); ro=0.10; }
   else if(m==10){ alb=vec3(0.35,0.22,0.07); me=0.8; ro=0.4; }
   else { alb=vec3(0.004); ro=0.6; }
+  if(pier&&(m==0||m==1||m==2)){ float an=atan(vW.z-N_ZW+pk*N_BAY,abs(vW.x)-13.0);
+    if(m==2){ /* the hoops: whole on one pier, on the next taken off down to the stone, on others only a crescent is left */ float bare=smoothstep(0.44,0.56,fate.x+0.42*(n1.r-0.5)+0.30*sin(an+fate.z*6.2832)+0.10*(n3.r-0.5)); alb=mix(alb,vec3(0.120,0.108,0.100)*(0.5+0.8*n3.r),bare); me*=1.0-bare; ro=mix(ro,0.82,bare); h-=0.012*bare; alb*=0.55+0.45*fate.w; }
+    else { alb*=mix(0.62,1.30,fate.z); /* where it was struck the skin has come off in shells, raw and pale, with a dark lip */ float sp=texture(tNoise2,vec2(u.x*0.19,u.y*0.13)+fate.zw*7.0).b*0.8+0.2*n2.b+0.05*(n3.r-0.5), lvl=mix(0.90,0.60,smoothstep(0.50,1.0,fate.y))+0.012*max(vW.y-7.0,0.0); float sh=smoothstep(lvl,lvl+0.035,sp), lip=smoothstep(lvl-0.05,lvl,sp)*(1.0-sh); alb=mix(alb,(m==1?vec3(0.050,0.047,0.050):vec3(0.215,0.195,0.175))*(0.55+0.8*n3.g),sh*0.85); alb*=1.0-0.6*lip; ro=mix(ro,m==1?0.42:0.88,sh); me*=1.0-sh; h-=0.045*sh+0.02*sh*n3.r; float cr=abs(texture(tNoise2,vec2(u.x*0.11+fate.w,u.y*0.045)).r-0.5); float ck=(1.0-smoothstep(0.0012,0.0045+px*0.05,cr))*step(0.62,fate.x)*det; alb*=1.0-0.85*ck; h-=0.02*ck; }
+    float soot=smoothstep(0.0,1.0,(2.0+11.0*fate.y-vW.y)*0.22+1.6*(n1.r-0.5)+0.7*(n2.r-0.5))*smoothstep(0.30,0.60,fate.w)*0.85; alb*=1.0-0.82*soot; ro=mix(ro,0.88,soot*0.7); me*=1.0-0.55*soot; }
 #ifdef VAULT
   if(m==2&&aux>0.3&&uKb.x>0.002){ float ln=smoothstep(0.3,0.8,aux); emi+=mix(vec3(1.0,0.62,0.24),vec3(1.0,0.16,0.20),smoothstep(45.0,60.0,vW.y))*n_rib(vW.y,vW.z)*ln*3.4; }
 #endif
@@ -79,7 +85,7 @@ void main(){
   if(vS.y>0.002&&m==7){ /* the painted sky turns to leaded glass from the springing up: one petal of the rose in every web, its leading runs to the crown */
     float w=aux, tr=smoothstep(w*0.75,w*0.75+0.22,vS.y); float ca=clamp(u.x/(4.5*max(w,0.03)),-0.5,0.5); float A=(ca+floor(vS.x*12.0)+0.5)*0.5236, Q=mix(0.21,0.985,w); vec2 q=Q*vec2(sin(A),cos(A)); vec4 g4=textureLod(tRose,vec2(q.x,-q.y)*0.5+0.5,log2(max(1.0,px*1.1/0.0117))); float lead=smoothstep(0.38,0.62,g4.a)*(1.0-smoothstep(0.62,0.80,cav)); vec3 c=pow(max(g4.rgb*g4.rgb,1e-5),vec3(0.80+0.5*n1.r));
     float run=w-fract(uClock.x-(vW.z-N_ZG)*0.0016)*1.5+0.12; run=exp(-run*run*13.0); vec3 rd=-V; vec2 sg=rd.xz/max(rd.y,0.08)*34.0; vec2 sc=floor(sg); vec2 sh=l_hash22(sc); float star=exp(-dot(fract(sg)-0.2-0.6*sh,fract(sg)-0.2-0.6*sh)*190.0)*step(0.70,sh.x)*sh.y; float far_=1.0-0.45*clamp((vW.z-N_ZE)/224.0,0.0,1.0);
-    vec3 gl=c*(vec3(0.42,0.52,1.0)*(0.12+0.18*n1.g)+vec3(1.0,0.84,0.64)*run*0.95*uKb.y)*far_*lead+vec3(0.75,0.86,1.0)*star*2.2*lead*smoothstep(0.02,0.12,l_luma(c)+0.05); gl+=vec3(1.0,0.72,0.38)*exp(-pow((cav-0.70)*11.0,2.0))*0.10*(0.4+run); alb=mix(alb,vec3(0.012,0.013,0.018),tr); me*=1.0-tr; ro=mix(ro,mix(0.5,0.10,lead),tr); h=mix(h,(1.0-lead)*0.02,tr); emi+=gl*tr+vec3(1.0,0.66,0.30)*tr*(1.0-tr)*4.0*(1.0-step(0.985,vS.y))*1.2; }
+    vec3 gl=mix(c,l_luma(c)*vec3(0.35,0.75,2.1),0.62)*(vec3(0.42,0.62,1.15)*(0.26+0.40*n1.g)+vec3(0.5,0.6,1.0)*run*0.16*uKb.y)*far_*lead+vec3(0.75,0.86,1.0)*star*2.2*lead*smoothstep(0.02,0.12,l_luma(c)+0.05); gl+=vec3(1.0,0.72,0.38)*exp(-pow((cav-0.70)*11.0,2.0))*0.10*(0.4+run); alb=mix(alb,vec3(0.012,0.013,0.018),tr); me*=1.0-tr; ro=mix(ro,mix(0.5,0.10,lead),tr); h=mix(h,(1.0-lead)*0.02,tr); emi+=gl*tr+vec3(1.0,0.66,0.30)*tr*(1.0-tr)*4.0*(1.0-step(0.985,vS.y))*1.2; }
 #endif
 #ifdef CONES
   if(aux>0.9&&m==2){ emi+=uColC*uKb.w*uClock.z*0.25; }
@@ -98,7 +104,7 @@ void main(){
   vec3 base=E/L_PI*((1.0-conc)*(0.55+0.45*R.y)+conc*pow(max(dot(R,dn),0.0),mix(16.0,2.0,ro))*mix(6.0,1.8,ro));
   if(me>0.3||m==1) base*=mix(1.0,n_studio(R,ro,vW.z*0.11),m==1?0.85:me)*(m==1?0.62:1.0);
   vec3 rf=n_refl(vW+Ng*0.05,R,ro)*occ; vec3 dif=alb*(1.0-me)*E/L_PI; vec3 amb=dif+Fe*(base+rf); vec3 col=amb;
-  { /* the star, seen through the window from here */ if(vis>0.004&&uKey.x>0.001){ vec3 s=n_star(vW,0.02+0.02*uKb.w); if(uKb.w>0.01) s=mix(s,s*1.5+n_wash(vW)*0.45,uKb.w); s*=vis; if(s.r+s.g+s.b>0.0005){ if(!low) s*=n_cast(vW+Ng*0.02); vec3 L=normalize(uStar.xyz-vW); float nl=max(dot(N,L),0.0)*smoothstep(-0.02,0.06,dot(Ng,L)); vec3 a_=alb*(1.0-me)/L_PI*n_rake(nl)*s+l_brdf(N,V,L,alb*me,max(ro,0.20+0.08*uKb.w),me)*s*mix(1.0,mix(0.16,0.8,me),uKb.w); col+=a_/(1.0+l_max3(a_)*mix(0.95,1.0,uKb.w)); /* a soft shoulder: stone never burns, in no colour */ } } }
+  { /* the star, seen through the window from here */ if(uKey.w>0.5&&abs(vW.x)>14.9&&vW.y<23.0&&vW.z>N_ZX0) vis=n_arcade(vW); if(vis>0.004&&uKey.x>0.001){ vec3 s=n_star(vW,0.02+0.02*uKb.w); if(uKb.w>0.01) s=mix(s,s*1.5+n_wash(vW)*0.45,uKb.w); s*=vis; if(s.r+s.g+s.b>0.0005){ if(!low) s*=n_cast(vW+Ng*0.02); vec3 L=normalize(uStar.xyz-vW); float nl=max(dot(N,L),0.0)*smoothstep(-0.02,0.06,dot(Ng,L)); vec3 a_=alb*(1.0-me)/L_PI*n_rake(nl)*s+l_brdf(N,V,L,alb*me,max(ro,0.20+0.08*uKb.w),me)*s*mix(1.0,mix(0.16,0.8,me),uKb.w); col+=a_/(1.0+l_max3(a_)*mix(0.95,1.0,uKb.w)); /* a soft shoulder: stone never burns, in no colour */ } } }
   { vec3 l=uPlayer+vec3(0.0,1.1,0.0)-vW; float r2=dot(l,l); float w=clamp(1.0-r2/(uRiderLight.w*uRiderLight.w),0.0,1.0); if(w>0.0) col+=l_brdf(N,V,l/sqrt(r2+1e-4),alb,max(ro,0.14),me)*uRiderLight.rgb*(w*w/(r2+0.6))*3.0; }
   if(uPool.w>0.01) col+=(alb*(1.0-me)/L_PI+Fe*0.10)*n_glow(vW,N)*occ;
   float pl=l_pulse(vW,34.0,1.3); if(pl>0.002) col+=(alb+Fe*0.6)*vec3(1.0,0.62,0.26)*pl*1.4;

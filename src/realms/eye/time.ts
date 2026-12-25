@@ -66,4 +66,9 @@ export const NAVE_END = RIBS[RIBS.length - 1].z, Z_IRIS = zAt(T.drop);
 /** the nave draws in before it lets go: where that begins and ends (metres from the first rib), and how narrow it gets */
 export const SQ = [ZN - zAt(T.build + 0.5 * BAR), ZN - NAVE_END - 60, 0.44] as const;
 export const squeeze = (z: number) => lerp(1, SQ[2], smooth(SQ[0], SQ[1], ZN - z));
+/** the light at the heart, the only key in the whole flight: how many metres ahead of her it hangs, how strong it is, how large (m), how far it reaches (m), how much the dust takes of it */
+export function heartAt(t: number) {
+  const k = clamp((t - T.build) / (T.drop - T.build)), b = (t - T.nave) / BAR; const d = lerp(lerp(160, 122, smooth(SECT[0], SECT[1], b)), 104, smooth(SECT[4], SECT[6], b));
+  return { d, power: smooth(T.rose + 0.9, T.nave + 0.6, t) * lerp(lerp(1.75, 2.35, smooth(T.nave, T.build, t)), 3.4, smooth(0.0, 0.6, k)), size: lerp(lerp(4.2, 8.4, smooth(T.nave, T.build, t)), 16, smooth(0.05, 0.6, k)), reach: lerp(47, 90, smooth(SECT[4], SECT[6] + 6, b)), dust: lerp(1, 1.5, smooth(T.nave, T.build, t)) };
+}
 export { clamp, lerp, smooth, smoother };

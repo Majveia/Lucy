@@ -4,6 +4,7 @@ import { SUN_SHADOW_GLSL, sunShadowUniforms } from '../../core/scene-kit';
 import type { AerialSpec, VolumeSpec } from '../../core/post-types';
 import { PANO_GLSL, type Sky } from './sky';
 import { LAYOUT_GLSL } from './layout';
+import { RAIN_GLSL } from './rain';
 
 /** Air and water as media: horizon haze, sea smoke, the wall of the storm, moon shafts; below the skin blue-black water with god rays. The line between the two is decided per pixel. */
 export const WATER_GLSL = /* glsl */ `
@@ -19,15 +20,16 @@ vec3 gazeAir(vec3 ro, vec3 rd, float tM){ vec3 u=uGzB.xyz-uLvE.xyz; float C=dot(
 vec3 deepCol(vec3 rd, float y, float gl){ float up=rd.y*0.5+0.5; vec3 c=mix(vec3(0.00006,0.0006,0.0021),vec3(0.0008,0.0075,0.0175),up*up*up)*exp(min(y,0.0)*0.014); vec3 M=normalize(vec3(uMoonD.x*0.74,0.67,uMoonD.z*0.74)); float an=acos(clamp(dot(rd,M),-1.0,1.0)); c+=gl*(vec3(0.09,0.42,0.48)*0.90*exp(-l_sq(an/0.23))+vec3(0.010,0.105,0.150)*0.50*exp(-l_sq(an/0.52)))*exp(min(y,0.0)*0.0105); return c*(0.35+0.65*uMoonE.g*0.7); }
 `;
 export function makeAerial(sky: Sky, w: Record<string, { value: any }>): AerialSpec {
-  return { glsl: LAYOUT_GLSL + PANO_GLSL + WATER_GLSL + /* glsl */ `
+  return { glsl: LAYOUT_GLSL + PANO_GLSL + WATER_GLSL + RAIN_GLSL + /* glsl */ `
 vec3 aerial(vec3 c, vec3 w, vec3 ro, vec3 rd, float d, bool sky){
   float ld=uWl.w<4.0?lineDist(ro,rd):(ro.y<uWl.x?-1.0:1.0); if(ld<0.0){ if(sky) d=4000.0; vec3 T=exp(-SIG*min(d,900.0)); c=c*T+deepCol(rd,ro.y,sky?1.0:mix(mix(0.30,1.0,smoothstep(-8.5,-2.5,w.y)),1.0,smoothstep(55.0,120.0,d)))*(1.0-T); if(ld>-0.0035) c*=0.35+0.65*smoothstep(0.0,-0.0035,ld); return c; }
-  if(!sky){ float h=max(w.y,0.0); float t=1.0-exp(-pow(d/uSea.x,1.35)*exp(-h*0.0016)); vec3 f=normalize(vec3(rd.x,0.030,rd.z)); vec4 e=skyEnv(f,3.0); float g=exp(-max(length(normalize(rd.xz)-normalize(uMoonD.xz))-0.05,0.0)*5.0); c=mix(c,e.rgb*(0.80+0.25*g),t); }
+  if(!sky){ float h=max(w.y,0.0); float t=1.0-exp(-pow(d/uSea.x,1.35)*exp(-h*0.0016)); vec3 f=normalize(vec3(rd.x,0.030,rd.z)); vec4 e=skyEnv(f,3.0); float g=exp(-max(length(normalize(rd.xz)-normalize(uMoonD.xz))-0.05,0.0)*5.0); c=mix(c,e.rgb*(0.80+0.25*g),t);
+    /* she makes her own weather: air thickens with height and distance along her */ if(uRnC.w>0.0&&w.y>3.0&&distance(w.xz,uLvA.xz)<330.0){ float mu=max(dot(rd,uMoonD.xyz),0.0); float k=uRnC.w*(1.0-exp(-max(d-55.0,0.0)*0.0011*(0.55+2.6*smoothstep(20.0,210.0,w.y)))); vec3 hz=skyEnv(normalize(vec3(rd.x,0.10,rd.z)),4.0).rgb+uMoonE*vec3(0.62,0.80,1.12)*(0.016+0.085*pow(mu,7.0)); c=mix(c,hz,k*smoothstep(3.0,22.0,w.y)); } }
   if(ld<0.004) c=mix(c*1.25+vec3(0.01,0.02,0.025),c,smoothstep(0.0,0.004,ld)); return c; }`, uniforms: { ...sky.uniforms, ...w } };
 }
 export function makeVolume(ctx: Ctx, sky: Sky, sun: any, w: Record<string, { value: any }>): VolumeSpec {
   const N = [12, 14, 18, 22, 36][ctx.quality.level];
-  return { scale: 0.5, temporal: 0.93, glsl: SUN_SHADOW_GLSL + LAYOUT_GLSL + PANO_GLSL + WATER_GLSL + /* glsl */ `
+  return { scale: 0.5, temporal: 0.93, glsl: SUN_SHADOW_GLSL + LAYOUT_GLSL + PANO_GLSL + WATER_GLSL + RAIN_GLSL + /* glsl */ `
 float shaft(vec3 p){ vec3 M=normalize(vec3(uMoonD.x*0.75,1.0,uMoonD.z*0.75)); vec2 q=p.xz-M.xz/M.y*p.y; float a=l_n2(q*0.0085+vec2(uTime*0.0021,0.0),1.0).g, b=l_n2(q*0.023-vec2(0.0,uTime*0.0033),1.0).g; return smoothstep(0.55,1.35,a+b*0.75); }
 void volume(vec3 ro, vec3 rd, float tMax, vec4 b, vec2 uv, out vec3 L, out float T, out float dist){ L=vec3(0.0); T=1.0; dist=60.0; bool wet=uWl.w<4.0?inWater(ro,rd):ro.y<uWl.x;
   if(wet){ float m=min(tMax,150.0), t=0.0; float ph=0.25+2.4*pow(max(dot(rd,normalize(vec3(uMoonD.x,1.15,uMoonD.z)))*0.5+0.5,0.0),5.0); vec3 acc=vec3(0.0); for(int i=0;i<${N};i++){ float a=(float(i)+b.x)/float(${N}); t=m*a*a; float dt=m*2.0*a/float(${N}); vec3 p=ro+rd*t; float s=shaft(p)*exp(min(p.y,0.0)*0.030); acc+=exp(-SIG*(t-min(p.y,0.0)*0.6))*s*dt; } L=acc*vec3(0.12,0.42,0.56)*0.0046*ph*uMoonE+heartAir(ro,rd,tMax)*vec3(0.25,0.35,0.25)+gazeAir(ro,rd,tMax)*2.2;
@@ -35,6 +37,8 @@ void volume(vec3 ro, vec3 rd, float tMax, vec4 b, vec2 uv, out vec3 L, out float
   float mu=dot(rd,uMoonD.xyz); float ph=(l_hg(mu,0.72)*0.75+l_hg(mu,0.2)*0.4); vec3 amb=skyEnv(vec3(0.0,1.0,0.0),5.0).rgb*1.2, mc=uMoonE*0.95*mix(vec3(0.62,0.86,1.22),vec3(1.0),smoothstep(0.80,0.99,mu));
   /* sea smoke near the camera */
   float m=min(tMax,uLvM.x>0.0?760.0:420.0), md=0.0; if(uSea.z>0.0){ float pr=0.0; for(int i=0;i<${N};i++){ float a=(float(i)+b.x)/float(${N}), t=m*a*a, dt=m*2.0*a/float(${N}); vec3 p=ro+rd*t; float h=max(p.y+1.5,0.0); if(h>(uLvM.x>0.0?130.0:46.0)) continue; vec4 n=l_n3(vec3(p.x,p.y*2.2,p.z)*0.0052+vec3(uTime*0.0024,uTime*0.0011,0.0)); vec4 n2=l_n3(vec3(p.x,p.y*1.8,p.z)*0.021+vec3(uTime*0.007,0.0,0.0)); float de=uSea.z*exp(-h*0.16)*smoothstep(0.40,0.95,n.r+0.35*n2.g); if(uLvM.x>0.0){ vec2 q=p.xz-uHeartP.xy-uAx.xy*70.0-uAx.zw*40.0; de+=uLvM.x*0.0032*exp(-dot(q,q)/36000.0)*exp(-h*0.050)*smoothstep(0.30,0.92,n.r+0.4*n2.g); } if(de<1e-5) continue; float st=exp(-de*dt); L+=T*(1.0-st)*(mc*ph*l_sunShadow(p)*capShadow(p)*1.6+amb+vec3(1.0,0.52,0.18)*uLvH.w*0.55/(1.0+dot(p-uLvH.xyz,p-uLvH.xyz)/1600.0)); T*=st; md+=t*(1.0-st); pr+=1.0-st; } if(pr>0.0) dist=md/pr; }
+  /* where the curtain lands: the ray crosses a thin wall of spray, solved in closed form */
+  if(uRnB.w>0.003){ vec2 q0=rainQ(ro.xz), q1=rainQ(ro.xz+rd.xz*90.0); float dx=(q1.x-q0.x)/90.0; if(abs(dx)>1e-3){ float hw=uRnB.z*1.5, tc=-q0.x/dx; for(int i=0;i<2;i++){ vec2 q=rainQ(ro.xz+rd.xz*max(tc,0.0)); tc-=q.x/dx; } float tw=hw/abs(dx), a=max(tc-tw,0.0), e=min(tc+tw,tMax); if(e>a){ float tm=0.5*(a+e); vec3 p=ro+rd*tm; float q=rainQ(p.xz).y, on=smoothstep(-0.09,0.05,q)*smoothstep(1.12,0.94,q); if(on>0.0){ float h=max(p.y,0.0); vec4 n=l_n3(vec3(p.x,p.y*0.8-uTime*3.0,p.z)*0.016), n2=l_n3(vec3(p.x,p.y-uTime*2.0,p.z)*0.047); float ragged=0.45+1.1*n.r*n2.r+0.4*n2.g; float od=uRnB.w*on*min(e-a,60.0)*(0.030*ragged*exp(-h/(9.0+16.0*n.r))+0.0050*(0.4+n.r)*smoothstep(uRnC.z*1.15+40.0,20.0,h)); float st=exp(-od); L+=T*(1.0-st)*(uMoonE*(rainPhase(mu)*0.95+0.05*exp(-h/16.0)+moonbow(mu)*0.050)*vec3(0.95,0.99,1.04)+amb*1.1); T*=mix(1.0,st,0.85); dist=mix(dist,tm,0.5); } } } }
   L+=heartAir(ro,rd,tMax)*0.30+gazeAir(ro,rd,tMax);
   /* the heart shines out between the ribs: shafts in the mist, turning with her breath */
   if(uLvH.w>0.02&&uLvM.x>0.0){ float b0=dot(uLvH.xyz-ro,rd); vec2 ax=uAx.xy*0.9396926+uAx.zw*0.3420201; vec3 g=vec3(0.0); for(int i=0;i<12;i++){ float t=b0-135.0+270.0*(float(i)+b.z)/12.0; if(t<2.0||t>tMax) continue; vec3 p=ro+rd*t, q=p-uLvH.xyz; float al=dot(q.xz,ax), cr=dot(q.xz,vec2(-ax.y,ax.x)), rh=max(length(vec2(cr,q.y)),1.0), x=al*52.0/rh; float gap=smoothstep(3.0,7.0,abs(fract(x/30.0+0.5)-0.5)*30.0), in_=step(rh,50.0); gap=max(gap,in_); gap*=smoothstep(-34.0,-16.0,q.y*min(52.0/rh,1.0))*smoothstep(190.0,90.0,abs(x)); vec4 n=l_n3(vec3(p.x,p.y*1.4,p.z)*0.0075+vec3(uTime*0.0021,-uTime*0.0016,0.0)); float de=smoothstep(0.30,0.95,n.r+0.35*n.g)*exp(-max(p.y,0.0)*0.011); g+=vec3(1.0,0.50,0.16)*gap*de/(1.0+dot(q,q)/2100.0); } L+=T*g*uLvH.w*uLvM.x*(270.0/12.0)*0.0030; }

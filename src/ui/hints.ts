@@ -1,7 +1,7 @@
 import type { Ctx } from '../core/types';
 import { SONGS } from '../core/types';
 import { ACT, HINT, type Act } from './glyphs';
-import { circle, crosses, leaf, rays, ticks } from './halo';
+import { circle, hand, leaf, ticks } from './halo';
 import { el, svg } from './dom';
 
 /** four leaves inside the ring. `full`: songs awake, `part` 0..1: how much of a world has been gathered */
@@ -28,7 +28,7 @@ export class Hints {
   private put(text: string, seconds: number) {
     this.fade(); const e = el('div', 'hint', this.box); const act = this.kind(text), song = /\bawake$/i.test(text);
     if (song) { svg('-112 -112 224 224', this.petals(-1), 'mark', e); el('span', '', e, text); }
-    else if (act) { for (const t of HINT[act][this.ctx.input.device]) if (typeof t === 'string') el('span', '', e, t); else { const s = svg(`0 0 ${t.w} ${t.h ?? 30}`, t.b, 'sign', e); s.style.width = t.w + 'px'; s.style.height = (t.h ?? 30) + 'px'; } e.setAttribute('aria-label', text); }
+    else if (act) { for (const t of HINT[act][this.ctx.input.device]) if (typeof t === 'string') { const l = el('span', '', e); t.split('*').forEach((w, i) => (i % 2 ? el('b', '', l, w) : l.append(w))); } else { const s = svg(`0 0 ${t.w} ${t.h}`, t.b, 'sign', e); s.style.height = t.em + 'em'; s.style.width = ((t.em * t.w) / t.h).toFixed(3) + 'em'; } e.setAttribute('aria-label', text); }
     else el('span', '', e, text);
     void e.offsetWidth; e.classList.add('on'); this.cur = { e, act, left: seconds, done: -1, text }; this.moved = 0;
   }
@@ -36,10 +36,10 @@ export class Hints {
   /** four leaves, for a moment */
   rose(seconds: number, fresh = -1) { if (this.cur || this.quiet) return; const e = el('div', 'hint', this.box); svg('-112 -112 224 224', this.petals(fresh), 'mark', e); void e.offsetWidth; e.classList.add('on'); this.cur = { e, act: null, left: seconds, done: -1, text: '\u0000rose' }; }
   private fade() { const c = this.cur; if (!c) return; this.cur = null; this.gone = 0.35; c.e.classList.remove('on'); c.e.classList.add('off'); setTimeout(() => c.e.remove(), 900); }
-  /** an invitation in the lower third: her halo opens around a star. "begin" */
+  /** the invitation: the ring opens around a star, its hand goes round. "begin" */
   prompt(text: string) {
     const old = this.ask; if (!text) { if (old) { this.ask = null; old.classList.remove('on'); old.classList.add('off'); setTimeout(() => old.remove(), 1400); } return; } if (old) { old.querySelector('span')!.textContent = text; return; }
-    const b = (this.ask = el('button', 'ask', this.parent)); b.type = 'button'; svg('-134 -134 268 268', `<g class="turn"><path d="${ticks(120)}" class="cut"/></g><path d="${circle(100)}" class="line"/><g class="crown"><path d="${crosses}"/><path d="${rays}"/></g><path d="${circle(100)}" class="wave"/><path d="${circle(100)}" class="wave late"/>`, '', b); el('span', '', b, text); void b.offsetWidth; b.classList.add('on');
+    const b = (this.ask = el('button', 'ask', this.parent)); b.type = 'button'; svg('-134 -134 268 268', `<path d="${ticks(120)}" class="cut"/><path d="${circle(100)}" class="line"/><g class="turn">${hand(1.15)}</g><path d="${circle(100)}" class="wave"/><path d="${circle(100)}" class="wave late"/>`, '', b); el('span', '', b, text); void b.offsetWidth; b.classList.add('on');
     // assistive technology clicks without a pointer: hand that on as the touch everyone is waiting for
     b.addEventListener('click', e => { if (e.detail === 0 && this.ask === b) dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' })); });
   }
