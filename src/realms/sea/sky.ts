@@ -34,7 +34,7 @@ vec3 dawn(vec3 d){ if(uSkyP.z<=0.001) return vec3(0.0); float c=dot(normalize(d.
 /* sky without disc and stars; k.x = cloud transmittance, k.y = moon visibility of the haze */
 vec3 skyAir(vec3 d, float sh){ float y=max(d.y,0.0); vec3 a=atmSky(vec3(d.x,max(d.y,0.004),d.z)); float al=l_luma(a); a=mix(a,al*vec3(0.30,0.78,2.35),0.72)*0.62; float an=max(acos(clamp(dot(d,uMoonD.xyz),-1.0,1.0))-uMoonD.w,0.0);
   vec3 gl=vec3(0.95,0.84,0.66)*0.15*exp(-an*30.0)+vec3(0.62,0.68,0.78)*0.060*exp(-an*8.0)+vec3(0.24,0.36,0.62)*0.022*exp(-an*2.6); return a*uSkyP.w*(0.35+0.65*sh)+gl*uSkyP.w*sh+dawn(d); }
-vec4 cloudA(vec2 uv, float lod){ vec4 q=textureLod(tCloudA,uv,lod); q=q*q*vec4(1.6,1.0,0.75,0.6); return q*step(uv.y,1.0); }
+vec4 cloudA(vec2 uv, float lod){ vec4 q=textureLod(tCloudA,uv,lod); q=q*q*vec4(1.6,1.0,0.75,0.6); /* when she wakes the sky draws its towers in: what is left lies low in the haze */ return q*step(uv.y,1.0)*(1.0-uSkyP.y*(0.42+0.40*smoothstep(0.10,0.30,uv.y))); }
 vec3 cloudLight(vec4 a, vec3 b){ return a.x*uMoonE+a.z*vec3(0.0085,0.024,0.066)*uSkyP.w+a.w*uDawnC+(b.x*uBolt.x*vec3(1.0,0.62,0.40)+b.y*uBolt.y*vec3(1.0,0.70,0.52)+b.z*uBolt.z*vec3(0.95,0.56,0.46)); }
 vec2 cloudUV(vec3 d){ vec2 u=vec2(panoU(d).x,(asin(clamp(d.y,-1.0,1.0))+0.0261799)/0.8115781); vec4 n=l_n3(vec3(d.x,d.y-uTime*0.00035,d.z)*2.1); vec4 m=l_n3(vec3(d.x,d.y-uTime*0.0007,d.z)*9.0); return u+(n.rg-0.5)*vec2(0.0016,0.0040)+(m.rg-0.5)*vec2(0.0006,0.0017); }
 vec3 skyFull(vec3 d, float px, float disc){ vec2 uv=cloudUV(d); float lod=max(0.0,log2(px*1290.0)); vec4 a=cloudA(uv,lod); vec4 b=textureLod(tCloudB,uv,max(lod-1.0,0.0)); b*=b; float cov=0.0; vec3 bg=skyAir(d,b.w); vec3 mo=moonDisc(d,px,cov); bg=mix(bg,bg*0.25+mo*disc,cov*min(disc,1.0));
@@ -63,7 +63,7 @@ export class Sky {
   /** a: 0..1 awakening */
   update(dt: number, a: number) {
     const ss = THREE.MathUtils.smoothstep, U = this.uniforms, t = this.ctx.U.uTime.value; this.full = ss(a, 0.3, 0.6); this.el = THREE.MathUtils.lerp(MOON.el, 8.9 * RAD, ss(a, 0.05, 0.34)); this.place(); (U.uMoonL.value as THREE.Vector3).set(this.full, 0, 0);
-    const hush = 1 - 0.45 * ss(a, 0, 0.05) * (1 - ss(a, 0.2, 0.36)), dawn = 0.30 * ss(a, 0.84, 1), au = 0; this.gain = hush; U.uMoonE.value.setRGB(1.62, 1.44, 1.16).multiplyScalar(hush * (1 - 0.25 * dawn)); U.uDawnC.value.setRGB(1.5, 0.62, 0.42).multiplyScalar(dawn); U.uSkyP.value.set(0.9 + 0.6 * ss(a, 0.1, 0.3), au, dawn, 0.75 * hush + 0.25);
+    const hush = 1 - 0.45 * ss(a, 0, 0.05) * (1 - ss(a, 0.2, 0.36)), dawn = 0.30 * ss(a, 0.84, 1), au = ss(a, 0.30, 0.70); this.gain = hush; U.uMoonE.value.setRGB(1.62, 1.44, 1.16).multiplyScalar(hush * (1 - 0.25 * dawn)); U.uDawnC.value.setRGB(1.5, 0.62, 0.42).multiplyScalar(dawn); U.uSkyP.value.set(0.9 + 0.6 * ss(a, 0.1, 0.3), au, dawn, 0.75 * hush + 0.25);
     const calm = 1 - ss(a, 0.02, 0.12); for (let i = 0; i < 3; i++) { let q = t - this.boltT[i]; if (q > 3.4) { this.boltT[i] = t + 2.5 + ((Math.abs(Math.sin(t * 12.9898 + i * 78.233)) * 43758.5453) % 1) * (i === 1 ? 13 : 8); q = -1; } let v = 0; if (q > 0) { const n = 0.62 + 0.38 * Math.sin(q * 17 + i * 2) * Math.sin(q * 31 + i); v = ss(q, 0, 0.16) * Math.exp(-q * 1.5) * n; if (dt > 0 && q < 0.05 && this.thunder < t && calm > 0.5) this.thunder = t + 4.5; } this.bolt.setComponent(i, v * calm * [0.55, 0.16, 0.6][i]); }
   }
   /** composes the reflection map; call inside a render prepass */

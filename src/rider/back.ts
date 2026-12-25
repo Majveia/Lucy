@@ -36,7 +36,7 @@ export class Backlight {
     at(b.x + ahead.x * 500, b.y + ahead.y * 500, b.z + ahead.z * 500, u.uAhead2.value); const M = this.measure.u; at(b.x, b.y + 1.1, b.z, M.uM.value); M.uM.value.z = this.fresh ? 1 : 0.22; M.uAs.value = P.h / Math.max(1, P.w); M.uEx.value = ex; this.fresh = false;
     this.pass.u.uB.value.x = z; this.pass.set('tPic', P.taa.read.texture); const t = r.getRenderTarget(); this.pass.render(r, this.rt); this.measure.set('tOld', this.key.read.texture).render(r, this.key.write); this.key.swap(); u.tKey.value = this.key.read.texture; r.setRenderTarget(t);
     /* the lit edge is some 3 cm wide from afar and never less than a pixel and a half: thin limbs must survive at a hundred pixels. Near the lens it shrinks to millimetres, a portrait must not get an outline */
-    const m = (2 * U.uCamNF.value.z * z) / Math.max(1, P.h), w = Math.min(Math.max((2.35 * P.h) / 540, 0.0065 / m), 0.036 / m); q.set(0.42 + 0.58 * smooth(0.005, 0.013, m), Math.min(16, Math.max(1.5, w)), ex, ctx.realm?.scene.environment ? 0.3 : 1);
+    const m = (2 * U.uCamNF.value.z * z) / Math.max(1, P.h), w = Math.min(Math.max((2.5 * P.h) / 540, 0.0065 / m), 0.036 / m); q.set(0.42 + 0.58 * smooth(0.005, 0.013, m), Math.min(16, Math.max(1.5, w)), ex, ctx.realm?.scene.environment ? 0.3 : 1);
   }
 }
 
@@ -60,8 +60,8 @@ vec4 r_rim(vec3 prevW, vec3 nV, float soft, out vec3 wrap){
   vec2 P=uv*uRes, d=vec2(0.0); float s=0.0, ro=l_blue(gl_FragCoord.xy,uFrame).x;
   for(int i=0;i<RIM_N;i++){ float a=(float(i)+ro)*(L_TAU/float(RIM_N)); vec2 k=vec2(cos(a),sin(a)); float e=texelFetch(tLinP,clamp(ivec2(P+k*uRim.y),ivec2(0),ivec2(uRes)-1),0).r-z; float h=0.46*smoothstep(0.07,0.26,e)+0.54*smoothstep(0.6,2.4,e); s+=h; d+=k*h; }
   s/=float(RIM_N); if(s<=0.01) return vec4(0.0); vec2 n=d/max(length(d),1e-3); vec3 nb=r_back(uv+n*as*0.022,0.8), E=0.45*nb+0.75*r_back(uv+n*as*0.12,2.6)+0.5*r_back(uv+n*as*0.24,3.8); float L=r_lum(E)*uRim.z;
-  float w=(0.02+0.98*smoothstep(-0.10,0.80,dot(n,ld)))*mix(0.55,1.0,saturate(L/(1.3*K.z+2.0e-3))); /* where he already stands dark against something bright there is nothing to rescue */ w*=1.0-0.72*smoothstep(0.30,1.10,r_lum(nb)*uRim.z);
-  vec3 hue=mix(kc,E/max(r_lum(E),1e-4),0.45*smoothstep(0.0005,0.02,L)); return vec4(hue*top*w,smoothstep(0.02,0.42,s)*mix(0.45,1.0,max(g,soft))); }
+  /* the light stands behind him: both sides of him catch it, the upper edges most */ float bk=max(1.0-smoothstep(0.20,1.0,length(K.xy)),smoothstep(0.35,0.90,dot(normalize(prevW-uCam),uSunDir))*step(0.05,dot(uSunCol,vec3(0.3333)))); float far=smoothstep(0.50,1.0,uRim.x), w=max(0.02+0.98*smoothstep(-0.10,0.80,dot(n,ld)),/* from afar it draws him, near the lens it only touches him: a line all round is a sticker */ mix(0.14,0.42,far)*bk*smoothstep(mix(-0.35,-1.05,far),mix(0.75,0.25,far),n.y))*mix(0.70,1.0,saturate(L/(1.3*K.z+2.0e-3))); /* where he already stands dark against something bright there is nothing to rescue */ w*=1.0-0.72*smoothstep(0.30,1.10,r_lum(nb)*uRim.z);
+  vec3 hue=mix(kc,E/max(r_lum(E),1e-4),0.45*smoothstep(0.0005,0.02,L)); return vec4(hue*max(top,0.34*uRim.x)*w*mix(1.10,0.95,far)*mix(vec3(1.0),vec3(1.06,0.88,0.66),0.75*far),smoothstep(0.02,0.34,s)*mix(0.62,1.0,max(g,soft))); }
 /* the same light as it flashes on metal and satin where they are turned towards it */
 vec3 r_glint(vec3 nV, vec2 uv, float sharp){ if(uRim.x<=0.0) return vec3(0.0); vec4 K=texelFetch(tKey,ivec2(0),0); vec3 kc=mix(texelFetch(tKey,ivec2(1,0),0).rgb,vec3(1.04,0.99,0.93),0.28); vec2 go=(uAhead2-uv)/vec2(uRes.y/uRes.x,1.0), ld=K.xy*1.3+go/max(length(go),1e-3)*0.42; ld/=max(length(ld),1e-3); float q=saturate(dot(nV,vec3(ld*0.80,0.60))); return kc*min(1.30*pow(K.z+1.0e-5,0.31),1.30)*pow(q,sharp)*mix(0.45,1.0,uRim.w)*(1.0-0.45*K.w); }
 `;

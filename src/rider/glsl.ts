@@ -14,8 +14,6 @@ export function riderUniforms() {
     /** x speed01, y surge, z |carve|, w flash after a pulse */
     uRide: { value: new THREE.Vector4() },
     /** world to board, and where the two soles stand on it: x, z, heading, height */
-    /** 1 while the player steers: then the mantle turns to gauze where it crosses the point he flies to */
-    uClear: { value: 0 },
     uBlade: { value: new THREE.Matrix4() }, uSole: { value: [new THREE.Vector4(0, -0.3, 2, 0), new THREE.Vector4(0, 0.3, 1.5, 0)] },
   };
 }
@@ -27,7 +25,9 @@ export const RIDER_GLSL = /* glsl */ `
 #endif
 ${BACK_GLSL}${RIM_GLSL}
 uniform vec4 uSeam; uniform vec3 uGoldE; uniform float uCosmos; uniform vec4 uRide;
-const vec3 R_GOLD = vec3(1.00, 0.69, 0.32);
+const vec3 R_GOLD = vec3(1.00, 0.61, 0.215);
+/* 0 by night .. 1 under a strong sun: then gold is metal and carries no light of its own */
+float r_day(){ return max(r_noon(),smoothstep(3.0,8.0,dot(uSunCol,vec3(0.3333)))); }
 /* what is drawn in light must stay a drawing: brighter at noon, and far away, where a hundred lines share a pixel, only the longest speak */
 float r_glow(){ return mix(1.0,1.7,r_noon()); }
 float r_far(float w){ return smoothstep(0.0035,0.0125,w); }

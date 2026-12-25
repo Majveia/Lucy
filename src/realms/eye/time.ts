@@ -69,6 +69,6 @@ export const squeeze = (z: number) => lerp(1, SQ[2], smooth(SQ[0], SQ[1], ZN - z
 /** the light at the heart, the only key in the whole flight: how many metres ahead of her it hangs, how strong it is, how large (m), how far it reaches (m), how much the dust takes of it */
 export function heartAt(t: number) {
   const k = clamp((t - T.build) / (T.drop - T.build)), b = (t - T.nave) / BAR; const d = lerp(lerp(160, 122, smooth(SECT[0], SECT[1], b)), 104, smooth(SECT[4], SECT[6], b));
-  return { d, power: smooth(T.rose + 0.9, T.nave + 0.6, t) * lerp(lerp(1.75, 2.35, smooth(T.nave, T.build, t)), 3.4, smooth(0.0, 0.6, k)), size: lerp(lerp(4.2, 8.4, smooth(T.nave, T.build, t)), 16, smooth(0.05, 0.6, k)), reach: lerp(47, 90, smooth(SECT[4], SECT[6] + 6, b)), dust: lerp(1, 1.5, smooth(T.nave, T.build, t)) };
+  return { d, power: smooth(T.rose + 0.9, T.nave + 0.6, t) * lerp(lerp(lerp(2.5, 1.95, smooth(SECT[0], SECT[1], b)), 2.35, smooth(SECT[1], SECT[6], b)), 3.4, smooth(0.0, 0.6, k)), size: lerp(lerp(4.2, 8.4, smooth(T.nave, T.build, t)), 16, smooth(0.05, 0.6, k)), reach: lerp(lerp(66, 47, smooth(SECT[0], SECT[1], b)), 90, smooth(SECT[4], SECT[6] + 6, b)), dust: lerp(lerp(1.25, 1.1, smooth(SECT[0], SECT[1], b)), 1.5, smooth(SECT[1], SECT[6] + 6, b)) };
 }
 export { clamp, lerp, smooth, smoother };
