@@ -4,6 +4,8 @@ import { inflate, loadBytes } from '../core/bytes';
 /** Material ids, in step with `enum Mat` in tools/rider/kit.h */
 export const MAT = { SUIT: 0, OBSIDIAN: 1, CERAMIC: 2, MANTLE: 3, TROUSER: 4, LINEN: 5, HAND: 6, MASK: 7, BOOT: 8, GOLD: 9, LINING: 10, SASH: 11 };
 export const NB = 57;
+/** where the mantle is sewn on: how far round the shoulders to each side of the spine (radians), how far above the hem of the shoulder cape (m) */
+export const YOKE = { half: 1.62, drop: 0.125 };
 
 /** A point of the garment that cloth is sewn to: bind position, normal and skin weights. */
 export interface Pin { p: THREE.Vector3; n: THREE.Vector3; b: number[]; w: number[] }
@@ -28,7 +30,9 @@ export async function loadRider(url: string): Promise<RiderMesh> {
     let x = qn[i * 2] / 32767, y = qn[i * 2 + 1] / 32767; const z = 1 - Math.abs(x) - Math.abs(y); const t = Math.max(-z, 0); x += x >= 0 ? -t : t; y += y >= 0 ? -t : t; const l = 32767 / (Math.hypot(x, y, z) || 1); nrm[i * 4] = x * l; nrm[i * 4 + 1] = y * l; nrm[i * 4 + 2] = z * l;
   }
   mendFingers(n, pos, bi, bw, mi, bind);
-  const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(index as Uint16Array, 1));
+  /* the shoulder cape goes under the mantle, which is sewn on 12 cm above its hem from shoulder to shoulder: what nobody can see is not drawn, and nothing pokes through */
+  const under = (i: number) => { const m = mi[i * 4 + 3]; if (m !== MAT.MANTLE && m !== MAT.LINING) return false; const u = uv[i * 2] / 8000, v = uv[i * 2 + 1] / 8000; return u < 2.6 && v < YOKE.drop - 0.022 && Math.abs(around(u)) < YOKE.half - 0.13; }; let kept = 0; for (let t = 0; t < nt; t++) { const a = index[t * 3], b = index[t * 3 + 1], c = index[t * 3 + 2]; if (under(a) && under(b) && under(c)) continue; index[kept * 3] = a; index[kept * 3 + 1] = b; index[kept * 3 + 2] = c; kept++; }
+  const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(index.slice(0, kept * 3) as Uint16Array, 1));
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true));
   geo.setAttribute('aFd', new THREE.BufferAttribute(fd, 4, true)); geo.setAttribute('aUvm', new THREE.BufferAttribute(uv, 2, true));
   geo.setAttribute('aBi', new THREE.BufferAttribute(bi, 4)); geo.setAttribute('aBw', new THREE.BufferAttribute(bw, 4, true)); geo.setAttribute('aMi', new THREE.BufferAttribute(mi, 4, true));
@@ -37,7 +41,7 @@ export async function loadRider(url: string): Promise<RiderMesh> {
   /** points along the shoulder line of the mantle, from the rider's left over the back to the right */
   const pins = (count: number, half: number, drop: number): Pin[] => {
     const cand: { i: number; th: number; v: number }[] = [];
-    for (let i = 0; i < n; i++) { if (mi[i * 4 + 3] !== MAT.MANTLE) continue; const u = uv[i * 2] / 8000, v = uv[i * 2 + 1] / 8000; if (u > 2.6 || v < 0.12) continue; let t = u / 2.06; for (let k = 0; k < 4; k++) t = u / (0.53 + Math.PI * 2 * 0.74 * (0.332 + 0.02 * Math.cos(Math.PI * 2 * t))); let th = t * Math.PI * 2; if (th > Math.PI) th -= Math.PI * 2; if (Math.abs(th) < half + 0.3) cand.push({ i, th, v: 0.332 + 0.02 * Math.cos(th) - v }); }
+    for (let i = 0; i < n; i++) { if (mi[i * 4 + 3] !== MAT.MANTLE) continue; const u = uv[i * 2] / 8000, v = uv[i * 2 + 1] / 8000; if (u > 2.6 || v < 0.12) continue; const th = around(u); if (Math.abs(th) < half + 0.3) cand.push({ i, th, v: 0.332 + 0.02 * Math.cos(th) - v }); }
     const out: Pin[] = [];
     for (let k = 0; k < count; k++) {
       const th = half - (2 * half * k) / (count - 1); const best = cand.map(c => ({ c, d: ((c.th - th) * 0.13) ** 2 + (c.v - drop) ** 2 })).sort((a, b) => a.d - b.d).slice(0, 4);
@@ -48,8 +52,10 @@ export async function loadRider(url: string): Promise<RiderMesh> {
     for (let it = 0; it < 3; it++) { const c = out.map(q => q.p.clone()); for (let k = 1; k < count - 1; k++) out[k].p.copy(c[k]).multiplyScalar(0.5).addScaledVector(c[k - 1], 0.25).addScaledVector(c[k + 1], 0.25); }
     return out;
   };
-  return { geo, bind, parent, tris: nt, pins };
+  return { geo, bind, parent, tris: kept, pins };
 }
+/** angle round his neck of a point of the shoulder cape, 0 at the spine, from its place along the hem */
+function around(u: number) { let t = u / 2.06; for (let k = 0; k < 4; k++) t = u / (0.53 + Math.PI * 2 * 0.74 * (0.332 + 0.02 * Math.cos(Math.PI * 2 * t))); const th = t * Math.PI * 2; return th > Math.PI ? th - Math.PI * 2 : th; }
 
 /** The first export gave every fingertip below one metre to the pelvis (fixed in kit.h, kept here for meshes baked before): hand it to the nearest finger. */
 function mendFingers(n: number, pos: Float32Array, bi: Uint8Array, bw: Uint8Array, mi: Uint8Array, bind: THREE.Vector3[]) {

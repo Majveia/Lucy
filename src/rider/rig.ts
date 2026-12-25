@@ -55,6 +55,8 @@ export class Rig {
   readonly boardP = V(); readonly boardQ = Q();
   /** measured by the cape: how far it has lifted from his back (radians); the mantle opens under it */
   capeLift = 0;
+  /** the board lies in the ground as it is under nose and tail, not only in its middle: turned nose up by this angle, radians */
+  pitch = 0;
   /** 0..1 strength of a grab, for effects */
   grab = 0; pulseK = 0;
   private x = new Float64Array(NP); private v = new Float64Array(NP); private t = new Float64Array(NP); private k = new Float64Array(NP); private fz = new Float64Array(NP);
@@ -133,7 +135,7 @@ export class Rig {
   private child(i: number, p: number) { return this.X[i].copy(this.bind[i]).sub(this.bind[p]).applyQuaternion(this.R[p]).add(this.X[p]); }
 
   private solve() {
-    const { x, X, R, bind } = this, B = BONE; this.boardP.set(0, x[I.b + 3], 0); this.boardQ.setFromAxisAngle(EY, x[I.b] * D).multiply(q0.setFromAxisAngle(EX, x[I.b + 1] * D)).multiply(q0.setFromAxisAngle(EZ, -x[I.b + 2] * D));
+    const { x, X, R, bind } = this, B = BONE; this.boardP.set(0, x[I.b + 3], 0); this.boardQ.setFromAxisAngle(EY, x[I.b] * D).multiply(q0.setFromAxisAngle(EX, x[I.b + 1] * D)).multiply(q0.setFromAxisAngle(EZ, -x[I.b + 2] * D)); if (Math.abs(this.pitch) > 1e-4) this.boardQ.premultiply(q0.setFromAxisAngle(EX, this.pitch));
     /* pelvis, kept within reach of both ankles */
     tilt(x[I.P], x[I.P + 1], x[I.P + 2], R[0]); X[0].set(x[I.p], DECK + Math.max(0.40, x[I.p + 1]), x[I.p + 2]);
     for (let s = 0; s < 2; s++) { const o = s ? I.fr : I.fl, yaw = x[o + 3] * D, r = R[B.FOOT + s * RL].setFromAxisAngle(EY, yaw - this.footYaw[s]).multiply(q1.setFromAxisAngle(EX, x[o + 4] * D)).premultiply(this.boardQ); void r; /* a foot that changes its place is lifted, not dragged */ const step = Math.min(0.045, 0.10 * Math.hypot(this.v[o], this.v[o + 2])); X[B.FOOT + s * RL].set(x[o] - Math.sin(yaw) * 0.062, DECK + ANKLE + x[o + 1] + step, x[o + 2] - Math.cos(yaw) * 0.062).applyQuaternion(this.boardQ).add(this.boardP); }

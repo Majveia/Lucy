@@ -2,6 +2,7 @@
 #pragma once
 #include "sdf.h"
 #include "head.h"
+#include "masonry.h"
 // ---- shared parts ---------------------------------------------------------
 // right hand: wrist at 0, fingers +Y, palm +Z, thumb +X, length 1
 static float hand(V p, const float curl[5], float spread, int missing = -1) {
@@ -62,9 +63,9 @@ static float queenBody(V p) {
   // the rose behind her head
   { float r = roseDisc(p - V(0, 201, -50)); r = bite(p, r, V(-47, 232, -50), 21, 5); r = bite(p, r, V(56, 188, -50), 9, 11); d = std::min(d, r); d = smin(d, box(p - V(0, 160, -52), V(24, 22, 6.5), 2.f), 3.f); }
   { // the door of the sun: jambs lean, the ceiling climbs towards the back
-    float top = mixf(53.f, 38.5f, clampf((p.z + 66) / 118.f, 0, 1)); float w = 7.4f - 0.030f * (p.y - 10.5f); float hole = std::max(q.x - w, std::max(10.2f - p.y, p.y - top)); d = smax(d, -hole, 0.35f);
-    float fr = box(V(q.x, p.y - 40.6f, p.z - 53.5f), V(9.4f, 2.1f, 3.4f), 0.3f); for (int i = 0; i < 2; i++) fr = std::min(fr, box(V(q.x - 2.9f - 3.9f * i, p.y - 40.6f, p.z - 57.2f), V(1.05f, 1.05f, 1.2f), 0.3f)); d = std::min(d, fr);
-    float bk = std::max(std::max(q.x - 10.6f, std::fabs(p.y - 35.f) - 22.f), std::fabs(p.z + 65.2f) - 1.6f); bk = std::max(bk, -hole); d = std::min(d, bk); }
+    float top = mixf(66.f, 51.5f, clampf((p.z + 66) / 118.f, 0, 1)); float w = 7.4f - 0.030f * (p.y - 10.5f); float hole = std::max(q.x - w, std::max(10.2f - p.y, p.y - top)); d = smax(d, -hole, 0.35f);
+    float fr = box(V(q.x, p.y - 53.6f, p.z - 53.5f), V(9.4f, 2.1f, 3.4f), 0.3f); for (int i = 0; i < 2; i++) fr = std::min(fr, box(V(q.x - 2.9f - 3.9f * i, p.y - 53.6f, p.z - 57.2f), V(1.05f, 1.05f, 1.2f), 0.3f)); d = std::min(d, fr);
+    float bk = std::max(std::max(q.x - 10.6f, std::fabs(p.y - 41.f) - 28.f), std::fabs(p.z + 65.2f) - 1.6f); bk = std::max(bk, -hole); d = std::min(d, bk); }
   d = bite(p, d, V(49, 165, -8), 13, 2); d = bite(p, d, V(31, 84, 66), 12, 8); d = bite(p, d, V(-52, 76, 22), 15, 3); d = bite(p, d, V(-44, 180, -56), 14, 9); d = bite(p, d, V(66, 5, 98), 14, 21);
    
   return weather(p, d, 0.85f);
@@ -93,12 +94,13 @@ static float strider(V p) {
     for (int i = 0; i < 5; i++) { float u = (i - 2) * 3.15f, big = i == 0 ? 1.28f : 1.f; float s = a.x > 0 ? 1.f : -1.f; float x = -u * s; float z = 19.6f - (i > 0 ? 0.42f * (i - 1) * (i - 1) : -0.2f); V t0 = f0 + V(x * 0.90f, 3.3f, 13.f), t1 = f0 + V(x, 1.9f, z + 3.6f); float t = roundCone(p, t0, t1, 1.75f * big, 1.45f * big); t = smax(t, -(ellipsoid(p - (t1 + V(0, 1.35f * big, 0.55f)), V(1.0f * big, 0.42f, 1.15f * big))), 0.12f); l = smin(l, t, 0.45f); }
     return smax(l, foot - p.y, 0.5f); };
   float l = leg(V(12, 96, -2), V(15, 52, 15), V(16, 9, 30), 0.f), r = leg(V(-12, 96, -3), V(-14, 52, -2), V(-15, 9, -13), 0.f); d = smin(d, std::min(l, r), 2.f);
-  { float k = roundCone(p, V(0, 100, -1), V(0, 74, 4), 21.f, 26.f); k = smax(k, 62.f + 0.22f * p.z - p.y, 1.5f); k += 0.55f * std::sin(p.x * 1.5f + p.y * 0.25f) * sstep(104, 96, p.y); k = smin(k, box(rotX(p - V(0, 82, 25), -0.16f), V(9.5, 22, 3.2), 1.f), 1.2f); d = smin(d, k, 1.5f); d = smin(d, std::max(std::fabs(p.y - 104.f) - 3.2f, hyp(p.x, (p.z + 1) * 1.35f) - 22.5f), 0.6f); }
-  float t = ellipsoid(p - V(0, 112, -2), V(19.5, 18, 12.5)); t = smin(t, ellipsoid(p - V(0, 134, -2), V(26, 22, 15.5)), 9.f); t = smin(t, capsule(p, V(-25, 146, -3), V(25, 146, -3), 9.5f), 8.f); t = smin(t, ellipsoid(q - V(11, 137, 8), V(12, 8.5, 6)), 6.f); d = smin(d, t, 2.f);
-  { float a = roundCone(p, V(32, 146, -3), V(37, 112, -1), 9.2f, 7.4f); float b = roundCone(p, V(-32, 146, -3), V(-37, 100, -2), 9.2f, 7.2f); d = smin(d, a, 2.f); d = smin(d, b, 2.f); d = bite(p, d, V(39, 104, -1), 15, 4); d = bite(p, d, V(-38, 92, -2), 13, 12); }
-  d = smin(d, roundCone(p, V(0, 146, -3), V(0, 164, -1), 10.5f, 8.4f), 3.f); for (int i = 0; i < 3; i++) d = smin(d, torusY(p - V(0, 153.f + 2.7f * i, -2.2f), 9.1f, 1.3f), 0.3f);
-  { V c = p - V(0, 177, 1.5); HeadOpt o; o.dress = 1; d = smin(d, headSDF(rotX(c, -0.04f) / 17.f, o) * 17.f, 1.f); }
-  d = bite(p, d, V(-17, 206, -4), 12, 6); d = bite(p, d, V(18, 74, 30), 9, 5); d = crack(p, d, norm(V(0.75, 0.6, 0.1)), 88, 0.4f); d = crack(p, d, norm(V(-0.5, 0.85, 0.1)), 72, 0.35f); return weather(p, d, 0.70f);
+  { float t = clampf((104.f - p.y) / 44.f, 0, 1.15f), rz = mixf(13.8f, 19.8f, t), rx = mixf(19.f, 25.f, std::sqrt(t)), zc = mixf(-1.f, 5.2f, t * t), an = std::atan2(p.x * rz / rx, p.z - zc); float k = (hyp(p.x * rz / rx, p.z - zc) - rz) * 0.86f + 0.3f; k += (0.95f * std::cos(an * 9.f + 0.05f * p.y + 0.6f * std::sin(an * 2.f)) + 0.40f * std::cos(an * 21.f - 0.04f * p.y)) * sstep(0.05f, 0.5f, t); k = smax(k, p.y - 104.f, 1.f); k = smax(k, 59.f + 0.10f * p.z + 1.4f * std::cos(an * 9.f) - p.y, 0.8f); d = smin(d, k, 1.5f); d = smin(d, std::max(std::fabs(p.y - 104.f) - 3.2f, hyp(p.x, (p.z + 1) * 1.35f) - 22.5f), 0.6f); }
+  const V PV(0, 98, -2); const V u = rotX(p - PV, -0.075f) + PV, w(std::fabs(u.x), u.y, u.z);
+  float t = ellipsoid(u - V(0, 112, -2), V(19.5, 18, 12.5)); t = smin(t, ellipsoid(u - V(0, 134, -2), V(26, 22, 15.5)), 9.f); t = smin(t, capsule(u, V(-25, 146, -3), V(25, 146, -3), 9.5f), 8.f); t = smin(t, ellipsoid(w - V(11, 137, 8), V(12, 8.5, 6)), 6.f); d = smin(d, t, 2.f);
+  { float a = roundCone(u, V(32, 146, -3), V(37, 112, -1), 9.2f, 7.4f); float b = roundCone(u, V(-32, 146, -3), V(-37, 100, -2), 9.2f, 7.2f); d = smin(d, a, 2.f); d = smin(d, b, 2.f); d = bite(u, d, V(39, 104, -1), 15, 4); d = bite(u, d, V(-38, 92, -2), 13, 12); }
+  d = smin(d, roundCone(u, V(0, 146, -3), V(0, 168, -1), 10.5f, 8.2f), 3.f); for (int i = 0; i < 4; i++) d = smin(d, torusY(u - V(0, 154.f + 2.7f * i, -2.2f), 9.1f, 1.3f), 0.3f);
+  { V c = u - V(0, 181, 2.0); HeadOpt o; d = smin(d, headSDF(rotY(rotZ(rotX(c, 0.17f), -0.05f), 0.62f) / 16.2f, o) * 16.2f, 1.f); /* he looks back, down at those who cross his shadow */ }
+  d = bite(p, d, V(13, 151, -20), 13, 23); d = bite(p, d, V(-30, 152, -10), 9, 31); d = bite(p, d, V(18, 74, 30), 9, 5); d = crack(p, d, norm(V(0.75, 0.6, 0.1)), 88, 0.4f); d = crack(p, d, norm(V(-0.5, 0.85, 0.1)), 72, 0.35f); return weather(p, d, 0.70f);
 }
 // ---- mother and child -------------------------------------------------------------
 static float mother(V p) {
@@ -108,16 +110,21 @@ static float mother(V p) {
   { float r = roundCone(p, V(21, 129, -1), V(29, 100, 6), 7.f, 5.6f); r = smin(r, roundCone(p, V(29, 100, 6), V(33, 74, 9), 5.6f, 4.2f), 2.f); float l = roundCone(p, V(-21, 129, -1), V(-26, 101, 4), 7.f, 5.8f); l = smin(l, roundCone(p, V(-26, 101, 4), V(-9, 107, 17), 5.7f, 4.2f), 2.f); d = smin(d, std::min(r, l), 1.8f); static const float c[5] = {0.24f, 0.22f, 0.24f, 0.28f, 0.2f}; static const Frame h1 = frame(V(33, 76, 9), V(0.10, -1, 0.30), V(0.1, -0.35, 1)), h2 = frame(V(-10, 107, 16.5), V(1, 0.16, 0.12), V(0, 0.05, -1)); d = smin(d, handAt(p, h1, 19.f, true, c, 0.07f), 0.8f); d = smin(d, handAt(p, h2, 19.f, true, c, 0.05f), 0.8f); }
   d = smin(d, roundCone(p, V(0, 130, -2), V(1.5, 144, 1), 8.f, 6.8f), 2.5f); for (int i = 0; i < 4; i++) d = smin(d, torusY(p - V(0.3f * i, 135.f + 2.2f * i, -0.8f + 0.3f * i), 7.6f, 1.05f), 0.25f);
   { V c = p - V(3.5, 155, 4.5); c = rotY(rotZ(rotX(c, 0.34f), -0.16f), 0.50f); d = smin(d, headSDF(c / 14.6f) * 14.6f, 0.8f); }
-  // the child: upright, face to the sky
-  { V k = p - V(35, 0, 17); if (len(k - V(0, 38, 0)) < 62) { V m(std::fabs(k.x), k.y, k.z); float c = roundCone(m, V(4.4, 32, 0), V(4.8, 5, 0.5), 5.0f, 3.6f); c = smin(c, box(m - V(4.9, 2.4, 3.4), V(3.2, 2.6, 6.6), 1.8f), 1.5f); c = smin(c, ellipsoid(k - V(0, 38, 0.8), V(9.4, 10, 8)), 4.f); c = smin(c, ellipsoid(k - V(0, 49, -0.6), V(9.8, 9, 6.8)), 4.f); c = smin(c, roundCone(m, V(9.6, 54, -1), V(12.8, 41, -0.5), 3.4f, 2.7f), 1.6f); c = smin(c, roundCone(m, V(12.8, 41, -0.5), V(14.0, 31, 3.0), 2.7f, 2.1f), 1.f); static const float cc[5] = {0.2f, 0.2f, 0.2f, 0.2f, 0.2f}; static const Frame hc = frame(V(13.9, 32, 2.8), V(0.22, -1, 0.35), V(-0.35, 0.3, 1)); c = smin(c, handAt(m, hc, 9.f, false, cc, 0.08f), 0.5f);
-      c = smin(c, roundCone(k, V(0, 55, -1), V(0, 62, -2.2), 4.6f, 4.0f), 1.5f); V h = rotX(k - V(0, 69.5, -4.0), -0.62f); c = smin(c, headSDF(h / 10.4f) * 10.4f, 0.6f); d = std::min(d, c); } }
+  // the child: wrapped in one long cloth, one hand in the folds of the skirt, face to the sky
+  { V k = p - V(35, 0, 17); if (len(k - V(0, 38, 0)) < 62) { float an = std::atan2(k.x, k.z), hy = k.y; float R = mixf(12.2f, 7.6f, sstep(4, 47, hy)) + 0.8f * std::exp(-sq((hy - 35) / 6.f)); float gather = an + 0.55f * sstep(46, 6, hy) * std::sin(an - 0.5f); float f1 = 0.5f + 0.5f * std::cos(gather * 8.f + 0.4f * std::sin(hy * 0.11f)), f2 = 0.5f + 0.5f * std::cos(gather * 19.f + 1.f + 0.05f * hy); R += (1.75f * f1 * f1 + 0.45f * f2 - 0.75f) * sstep(48, 26, hy);
+      float c = std::max((hyp(k.x, (k.z - 0.2f) * 1.20f) - R) * 0.78f, std::max(hy - 50.f, -hy)); c = smin(c, ellipsoid(k - V(0, 48, -0.4f), V(9.2, 9.4, 6.9)), 3.f); c = smin(c, capsule(k, V(-7.4f, 53.4f, -0.8f), V(7.4f, 53.4f, -0.8f), 3.7f), 2.4f);
+      { V nn = norm(V(-0.62f, 0.78f, 0.05f)); float s = dot(k - V(0, 44, 0), nn); float bd = std::max(std::fabs(s) - 5.2f, std::min(ellipsoid(k - V(0, 47.5f, -0.3f), V(10.5f, 11.6f, 8.2f)), std::max(hyp(k.x, k.z * 1.2f) - R - 0.8f, hy - 46.f))); bd += 0.36f * std::sin(s * 2.3f + 0.5f * std::sin(an * 3.f)); c = smin(c, bd, 0.5f); }                       // the end of the cloth goes over one shoulder
+      { float tail = roundCone(k, V(8.4f, 54, -4.6f), V(9.8f, 30, -7.2f), 2.4f, 3.4f) + 0.5f * std::sin(k.x * 2.1f + hy * 0.12f); c = smin(c, tail, 0.9f); }
+      float l = roundCone(k, V(9.0f, 53.6f, -0.9f), V(12.6f, 41.5f, -0.4f), 3.5f, 2.9f); l += 0.30f * std::sin(hy * 1.5f + k.x) * sstep(43, 47, hy); l = smin(l, roundCone(k, V(12.6f, 41.5f, -0.4f), V(14.2f, 31, 2.6f), 2.5f, 1.8f), 1.f); static const float cc[5] = {0.30f, 0.24f, 0.22f, 0.26f, 0.2f}, cg[5] = {0.95f, 0.95f, 0.95f, 0.95f, 0.8f}; static const Frame hc = frame(V(14.2, 31.5, 2.6), V(0.16, -1, 0.32), V(-0.45, 0.25, 1)); l = smin(l, handAt(k, hc, 9.4f, false, cc, 0.08f), 0.5f);
+      float r = roundCone(k, V(-9.0f, 53.4f, -0.9f), V(-14.3f, 43.4f, -1.4f), 3.5f, 2.9f); r += 0.30f * std::sin(hy * 1.5f - k.x) * sstep(44, 48, hy); r = smin(r, roundCone(k, V(-14.3f, 43.4f, -1.4f), V(-15.2f, 39.0f, -5.0f), 2.6f, 2.0f), 1.f); static const Frame hg = frame(V(-15.0, 39.4, -4.6), V(-0.35, -0.75, -0.6), V(0.85, -0.2, -0.45)); r = smin(r, handAt(k, hg, 8.6f, true, cg, 0.04f), 0.5f); r = smin(r, roundCone(k, V(-16.2f, 35.5f, -7.0f), V(-15.0f, 16, -6.0f), 1.4f, 3.0f), 1.6f); c = smin(c, std::min(l, r), 1.1f);
+      c = smin(c, roundCone(k, V(0, 55, -1), V(0, 62, -2.2), 4.4f, 3.8f), 1.5f); for (int i = 0; i < 2; i++) c = smin(c, torusY(k - V(0, 57.4f + 1.7f * i, -1.4f - 0.3f * i), 4.6f, 0.75f), 0.2f); V h = rotX(k - V(0, 69.5, -4.0), -0.62f); c = smin(c, headSDF(h / 10.4f) * 10.4f, 0.6f); c = bite(p, c, V(46, 21, 24), 7, 41); c = bite(p, c, V(41, 56, 21), 4.5f, 43); c = crack(p, c, norm(V(0.7, 0.7, 0.2)), 62, 0.22f, 2.f); d = std::min(d, c); } }
   d = bite(p, d, V(-22, 126, -8), 9, 4); d = bite(p, d, V(-24, 12, 14), 11, 14); d = crack(p, d, norm(V(0.8, 0.55, 0.1)), 66, 0.35f); return weather(p, d, 0.55f);
 }
 // ---- arms that fell from the walker: a canyon along Z -------------------------------
 static float fallen(V p) {
   static const float c[5] = {0.42f, 0.38f, 0.42f, 0.46f, 0.3f}; float d = 1e9f;
-  { V a = p - V(-37, 0, 0); float l = roundCone(a, V(3, 6, -92), V(-2, 8, -12), 23.f, 19.5f); l = smin(l, roundCone(a, V(-2, 8, -12), V(4, 9, 58), 19.5f, 12.8f), 6.f); static const Frame h = frame(V(4, 9, 54), V(-0.05, 0.10, 1), V(0.35, 1, 0)); l = smin(l, handAt(a, h, 66.f, false, c, 0.12f), 3.f); for (int i = 0; i < 3; i++) l = smin(l, std::max(hyp(a.x - 1, a.y - 7) - 24.2f, std::fabs(a.z + 62.f - 9.f * i) - 2.6f), 0.8f); l = bite(a, l, V(3, 8, -112), 30, 9); d = std::min(d, l); }
-  { V a = p - V(38, 0, 0); float l = roundCone(a, V(-2, 6, 88), V(3, 8, 6), 23.f, 19.5f); l = smin(l, roundCone(a, V(3, 8, 6), V(-4, 8, -58), 19.5f, 12.8f), 6.f); static const Frame h = frame(V(-4, 8, -54), V(0.08, 0.05, -1), V(-0.5, 1, 0)); l = smin(l, handAt(a, h, 66.f, true, c, 0.12f, 1), 3.f); l = bite(a, l, V(-2, 8, 108), 30, 19); l = bite(a, l, V(8, 30, 30), 13, 29); d = std::min(d, l); }
+  { V a = p - V(-37, 0, 0); float l = roundCone(a, V(3, 6, -92), V(-2, 8, -12), 23.f, 19.5f); l = smin(l, roundCone(a, V(-2, 8, -12), V(4, 9, 58), 19.5f, 12.8f), 6.f); static const Frame h = frame(V(4, 9, 54), V(-0.05, 0.10, 1), V(0.35, 1, 0)); l = smin(l, handAt(a, h, 66.f, false, c, 0.12f), 3.f); for (int i = 0; i < 3; i++) l = smin(l, std::max(hyp(a.x - 1, a.y - 7) - 24.2f, std::fabs(a.z + 62.f - 9.f * i) - 2.6f), 0.8f); { float cz = -a.z - 90.f + 0.30f * (a.y - 6) - 0.22f * a.x + 5.5f * std::floor(2.2f * vn(a * 0.085f) + 0.5f) + 1.6f * vn(a * 0.33f); l = smax(l, cz, 0.35f); l = smax(l, -std::max(hyp(a.x - 2.f, a.y - 7.f) - 6.5f - 1.2f * vn(a * 0.4f), -a.z - 200.f + (a.z > -64.f ? 999.f : 0.f)), 0.5f); } d = std::min(d, l); }
+  { V a = p - V(38, 0, 0); float l = roundCone(a, V(-2, 6, 88), V(3, 8, 6), 23.f, 19.5f); l = smin(l, roundCone(a, V(3, 8, 6), V(-4, 8, -58), 19.5f, 12.8f), 6.f); static const Frame h = frame(V(-4, 8, -54), V(0.08, 0.05, -1), V(-0.5, 1, 0)); l = smin(l, handAt(a, h, 66.f, true, c, 0.12f, 1), 3.f); { float cz = a.z - 86.f + 0.38f * (a.y - 6) + 0.25f * a.x + 5.5f * std::floor(2.2f * vn(a * 0.085f + V(3, 0, 0)) + 0.5f) + 1.6f * vn(a * 0.33f); l = smax(l, cz, 0.35f); l = smax(l, -std::max(hyp(a.x + 1.f, a.y - 7.f) - 6.5f - 1.2f * vn(a * 0.4f), a.z < 60.f ? 999.f : -50.f), 0.5f); } l = bite(a, l, V(8, 30, 30), 13, 29); d = std::min(d, l); }
   d = crack(p, d, V(0.1f, 0, 1), -34, 0.9f, 6.f); d = crack(p, d, V(-0.1f, 0.1f, 1), 26, 0.7f, 6.f); return weather(V(p.y, p.x, p.z), d, 0.95f);
 }
 // ---- the ribs: a hollow chest that became a temple, tunnel along Z --------------------
@@ -135,17 +142,19 @@ static float keeper(V p) {
   d = smin(d, roundCone(q, V(13, 32, -5), V(14.0, 21, 1), 3.8f, 3.1f), 1.f); d = smin(d, roundCone(q, V(14.0, 21, 1), V(9.4, 20, 11), 3.1f, 2.4f), 0.8f); { V r = p - V(0, 21, 13); float R = hyp(r.x, r.y); float w = std::max(std::fabs(R - 8.4f) - 1.5f, std::fabs(r.z) - 1.5f); float a = std::atan2(r.x, r.y), k = TAU / 8, b = a - k * std::floor(a / k + 0.5f); w = std::min(w, std::max(std::fabs(hyp(std::sin(b) * R, std::cos(b) * R - 5.2f) - 2.1f) - 0.45f, std::fabs(r.z) - 1.0f)); d = std::min(d, w); }
   d = smin(d, roundCone(p, V(0, 33, -5), V(0, 38, -4), 4.0f, 3.4f), 1.f); d = smin(d, headSDF(rotX(p - V(0, 44, -2.5), 0.f) / 7.4f) * 7.4f, 0.5f); d = bite(p, d, V(-12, 34, -4), 5, 3); d = bite(p, d, V(11, 3, 19), 6, 5); return weather(p, d, 0.34f);
 }
-static Figure makeFigure(const std::string& n) {
+static Figure rawFigure(const std::string& n) {
   if (n == "head") return {n, [](V p) { return headSDF(p / 25.f) * 25.f; }, V(-26, -28, -28), V(26, 28, 30), 0.5f, 40000, -26, 0};
-  if (n == "queen") return {n, queenBody, V(-68, -3, -70), V(68, 262, 104), 0.86f, 62000, 0, 26};
-  if (n == "queenhead") return {n, queenHead, V(-28, -5, -26), V(28, 58, 40), 0.48f, 26000, -99, 13};
+  if (n == "queen") return {n, queenBody, V(-68, -3, -70), V(68, 262, 104), 0.88f, 54000, 0, 26};
+  if (n == "queenhead") return {n, queenHead, V(-28, -5, -26), V(28, 58, 40), 0.50f, 21000, -99, 13};
   if (n == "queenall") return {n, [](V p) { return std::min(queenBody(p), queenHead(rotX(p - QNECK, 0.36f))); }, V(-68, -3, -70), V(68, 262, 104), 0.86f, 74000, 0, 0};
-  if (n == "drowned") return {n, drowned, V(-78, -10, -66), V(108, 66, 66), 0.70f, 44000, 0, 19};
-  if (n == "hands") return {n, hands, V(-64, -8, -36), V(66, 124, 52), 0.66f, 36000, 0, 15};
-  if (n == "strider") return {n, strider, V(-48, -4, -34), V(50, 214, 64), 0.70f, 52000, 3, 18};
-  if (n == "mother") return {n, mother, V(-36, -4, -32), V(58, 176, 36), 0.62f, 38000, 0, 14};
-  if (n == "fallen") return {n, fallen, V(-68, -6, -126), V(70, 46, 132), 0.86f, 26000, 0, 24};
-  if (n == "ribs") return {n, ribs, V(-46, -4, -80), V(46, 46, 78), 0.62f, 32000, 0, 16};
+  if (n == "drowned") return {n, drowned, V(-78, -10, -66), V(108, 66, 66), 0.74f, 36000, 0, 19};
+  if (n == "hands") return {n, hands, V(-64, -8, -36), V(66, 124, 52), 0.68f, 31000, 0, 15};
+  if (n == "strider") return {n, strider, V(-48, -4, -34), V(50, 212, 64), 0.72f, 46000, 3, 18};
+  if (n == "mother") return {n, mother, V(-36, -4, -32), V(58, 176, 36), 0.62f, 36000, 0, 14};
+  if (n == "fallen") return {n, fallen, V(-68, -6, -126), V(70, 46, 132), 0.88f, 24000, 0, 24};
+  if (n == "ribs") return {n, ribs, V(-46, -4, -80), V(46, 46, 78), 0.68f, 25000, 0, 16};
   if (n == "keeper") return {n, keeper, V(-20, -2, -20), V(20, 56, 24), 0.42f, 13000, 0, 9};
   fprintf(stderr, "no figure %s\n", n.c_str()); exit(1);
 }
+/** the stones themselves: some stand a hand proud, some have lost a corner */
+static Figure makeFigure(const std::string& n) { Figure f = rawFigure(n); if (n == "head") return f; if (n == "queenall") { static const Figure a = makeFigure("queen"), b = makeFigure("queenhead"); f.d = [](V p) { return std::min(a.d(p), b.d(rotX(p - QNECK, 0.36f))); }; return f; } auto B = bonesOf(n); float m = measure(n), amt = n == "drowned" ? 0.7f : 1.f; auto d0 = f.d; f.d = [=](V p) { return mason(p, d0(p), B, m, amt); }; return f; }

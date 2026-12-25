@@ -10,7 +10,7 @@ const RINGS: number[][] = [
   [0.310, 0.392, 44, 0.93, 1, -0.17, 0.002, 1], [0.396, 0.412, 150, 0.55, 2, 0.15, 0.006, 2], [0.405, 0.560, 58, 1.55, 5, -0.12, -0.006, 2], [0.552, 0.622, 64, 0.95, 4, 0.11, 0.004, 2], [0.626, 0.638, 240, 0.24, 3, -0.10, 0.007, 3],
   [0.642, 0.752, 72, 0.93, 1, 0.085, 0.002, 3], [0.756, 0.774, 210, 0.55, 2, -0.07, 0.007, 3], [0.765, 0.940, 84, 1.5, 5, 0.055, -0.006, 0], [0.930, 1.03, 104, 0.92, 1, -0.045, 0.004, 0], [1.034, 1.048, 360, 0.24, 3, 0.04, 0.008, 0], [1.045, 1.42, 120, 1.35, 5, -0.03, -0.010, 1], [1.05, 1.95, 90, 0.05, 3, 0.02, 0.012, 0],
 ];
-const SHAPE = /* glsl */ `
+export const SHAPE = /* glsl */ `
 uniform vec4 uI0,uI1; /* x radius, y aperture, z clock, w brightness ; previous frame */ uniform vec3 uIC,uICp; uniform vec4 uIB; /* bowl depth, unfold, prev unfold, centre white */ uniform float uIP; /* light behind the closed lids */
 vec3 iPos(vec2 g, vec4 A, vec4 B, vec4 I, float unfold, vec3 C, out vec3 L){ float a=g.x, b=g.y*2.0-1.0; float ap=I.y, aq=max(ap,0.10); /* the lids close further than the rings around them */ float r0=B.x<0.5?ap:aq+(A.x-0.10)*(1.0-aq)/0.90, r1=B.x<0.5?aq+0.035+0.10*ap:aq+(A.y-0.10)*(1.0-aq)/0.90; float u=clamp(unfold*1.6-A.y*0.6,0.0,1.0); u=u*u*(3.0-2.0*u); r1=mix(r0,r1,u); float r=mix(r0,r1,a);
   float pitch=L_TAU/A.w; float hw=0.5*pitch*B.y; float w=hw; if(B.x<0.5) w=hw*(1.0-0.45*a*a); if(B.x>4.5) w=hw*mix(1.0,0.10,a*a)*smoothstep(-0.05,0.25,a+0.02); float ph=A.z*L_TAU+B.z*I.z+b*w*(B.x<0.5?1.0:mix(1.0,1.0,a)); if(B.x<0.5) ph+=1.7*(1.0-a)*(1.0-a)-b*b*0.16*(1.0-a); if(B.x>4.5) ph+=sign(B.z)*(a*a*0.9)*pitch*3.0; ph+=(1.0-u)*1.2*sign(B.z);

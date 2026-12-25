@@ -13,9 +13,9 @@ export async function loadSand(ctx: Ctx): Promise<Float32Array> {
     for (let j = 0; j < N; j++) { let o1 = 0, o2 = 0; const J = j * N; for (let i = 0; i < N; i++) { const z = b[lo + J + i] | b[hi + J + i] << 8, d = (z >>> 1) ^ -(z & 1); const p = j === 0 ? o1 : i === 0 ? up[0] : o1 + up[i] - o2; let v = p + d; v = c ? (v << 16) >> 16 : v & 0xffff; row[i] = v; o2 = up[i]; o1 = v; out[(J + i) * 2 + c] = v * s + o; } up.set(row); if ((j & 63) === 63) await ctx.breathe(); } }
   return out;
 }
-export interface Figure { cut: number; name: string; geo: THREE.BufferGeometry; veins: THREE.BufferGeometry | null; glow: Glow | null; dm: number; sand: number; grid: { lo: number[]; c: number; n: number[]; d: Uint8Array } | null; top: number }
+export interface Figure { blk: number; bones: THREE.Vector4[]; nb: number; cut: number; name: string; geo: THREE.BufferGeometry; veins: THREE.BufferGeometry | null; glow: Glow | null; dm: number; sand: number; grid: { lo: number[]; c: number; n: number[]; d: Uint8Array } | null; top: number }
 export interface Place { fig: string; p: [number, number, number]; yaw: number; tilt: number; s: number }
-export interface Giants { figures: Map<string, Figure>; places: Place[]; neck: [number, number, number]; bow: number }
+export interface Giants { figures: Map<string, Figure>; places: Place[]; neck: [number, number, number]; bow: number; /** x, y, z, outward x, z, width, place */ falls: number[] }
 const unoct = (x: number, y: number, o: Float32Array, i: number) => { x = x / 127.5 - 1; y = y / 127.5 - 1; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const a = (1 - Math.abs(y)) * (x >= 0 ? 1 : -1), b = (1 - Math.abs(x)) * (y >= 0 ? 1 : -1); x = a; y = b; } const l = Math.hypot(x, y, z) || 1; o[i] = x / l; o[i + 1] = y / l; o[i + 2] = z / l; };
 
 export interface Glow { tex: THREE.Data3DTexture; lo: THREE.Vector3; inv: THREE.Vector3; max: number; dm: number; cell: number }
@@ -45,6 +45,6 @@ export async function loadGiants(ctx: Ctx): Promise<Giants> {
         if (i) { const a = (at + i - 1) * 3, d = (at + i) * 3; for (let k = 0; k < 2; k++) I.push(a + k, a + k + 1, d + k, a + k + 1, d + k + 1, d + k); } } at += c; } o += vl * 2;
       veins = new THREE.BufferGeometry(); veins.setAttribute('position', new THREE.BufferAttribute(P, 3)); veins.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); veins.setAttribute('aV', new THREE.BufferAttribute(S, 4)); veins.setAttribute('aS', new THREE.BufferAttribute(D, 4, true)); veins.setIndex(I); veins.computeBoundingSphere(); await ctx.breathe(); glow = glowOf(at4, vn, geo.boundingSphere!, pos, dm); }
     const gn = g.grid.n as number[], gc = gn[0] * gn[1] * gn[2]; let d: Uint8Array | null = null; if (gc) { d = new Uint8Array(gc); let p = 0; for (let i = 0; i < gc; i++) { p = (p + b[o + i]) & 255; d[i] = p; } }
-    figures.set(g.name, { cut: g.cut ?? 1, name: g.name, geo, veins, glow, dm: g.dm ?? 1, sand: g.sand, top, grid: d ? { lo: g.grid.lo, c: g.grid.c, n: gn, d } : null }); await ctx.breathe(); }
-  return { figures, places: js.places, neck: js.neck, bow: js.bow };
+    const bn = Array.from({ length: 48 }, (_, i) => new THREE.Vector4(...(i * 4 < g.bones.length ? g.bones.slice(i * 4, i * 4 + 4) : [0, 0, 0, 1]))); figures.set(g.name, { blk: g.blk, bones: bn, nb: g.bones.length / 8, cut: g.cut ?? 1, name: g.name, geo, veins, glow, dm: g.dm ?? 1, sand: g.sand, top, grid: d ? { lo: g.grid.lo, c: g.grid.c, n: gn, d } : null }); await ctx.breathe(); }
+  return { figures, places: js.places, neck: js.neck, bow: js.bow, falls: js.falls };
 }

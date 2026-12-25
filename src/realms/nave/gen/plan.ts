@@ -39,15 +39,21 @@ export const LAN = { n: 5, a: 1.55, step: 3.75, sill: 7.6, spring: 20.2, rise: 3
 /** the rose: the Eye */
 export const ROSE = { y: 38.6, r: 12, z: ZE - 0.9 };
 /**
- * The only light there is: a golden star behind the rose. It stands a little to the right, so that its shaft falls aslant
- * through the nave, along the left arcade and across the floor. Close enough for its rays to spread.
+ * The only light there is: a golden star behind the rose. At vespers it stands low, a little to the right, and lays the window down the whole length of the nave,
+ * from the crossing to the door: its sun across the way of whoever enters (pupil at x -2.6, z -60), its petals on the floor to both sides and up the left arcade.
  */
-export const STAR_A: [number, number, number] = [20, 64, ZE - 0.9 - 140];
+export const STAR_A: [number, number, number] = [7.4, 148, ZE - 0.9 - 420];
 /**
- * The same star when the stone has woken: far away and high, so that the whole window lies undistorted on the floor, twenty-four metres wide.
- * It wanders; this is one end of its swing (the other is the mirror image), for which the shadows of the building are baked.
+ * The same star when the stone has woken: far away and high, so that the whole window lies on the floor from pier to pier, sharp, twenty-eight metres wide and
+ * sixty-five long. Its pupil goes round the middle of the wheel (x 0, z) like the hand of a clock, sx and sz metres away from it.
+ * STAR_B is one end of its swing (the other is the mirror image), for which the shadows of the building are baked.
  */
-export const STAR_B: [number, number, number] = [66.7, 253.2, -764.5];
+export const WHEEL = { z: -118, sx: 3.4, sz: 7, far: 620 };
+/** the star whose light lays the pupil of the rose on the floor at (x, z) */
+export function starFor(x: number, z: number): [number, number, number] { const f = WHEEL.far / Math.hypot(x, ROSE.y, z - ROSE.z); return [-x * f, ROSE.y * (1 + f), ROSE.z - (z - ROSE.z) * f]; }
+/** where light that passes the window at radius r (1 = rim) and angle a (clockwise from the top, seen from the nave) meets the floor */
+export function onFloor(r: number, a: number, S = starFor(0, WHEEL.z)): [number, number] { const wx = ROSE.r * r * Math.sin(a), wy = ROSE.y + ROSE.r * r * Math.cos(a), k = S[1] / (S[1] - wy); return [S[0] + (wx - S[0]) * k, S[2] + (ROSE.z - S[2]) * k]; }
+export const STAR_B: [number, number, number] = starFor(-WHEEL.sx, WHEEL.z);
 
 /** two-centred arch: radius for half span a and rise h */
 export const archR = (a: number, h: number) => (h * h + a * a) / (2 * a);
@@ -73,7 +79,7 @@ export const EYE0 = { y: 3.0, z: 6 };
 const HALO_ELEV = 0.17;
 export const HALOS = [-34, -58, -82, -106, -140, -168].map((z, i) => ({ z, y: EYE0.y + (EYE0.z - z) * Math.tan(HALO_ELEV), r: 8.6, n: 60 + 6 * (i % 2) }));
 /** fallen shells of vault: launch ramps. z = foot, the lip lies `l` further east */
-export const RAMPS = [{ x: -6.7, z: -44, w: 5.2, l: 13, h: 3.5 }, { x: 6.7, z: -78, w: 5.4, l: 14, h: 4.0 }, { x: -6.7, z: -108, w: 5.0, l: 12, h: 3.2 }];
+export const RAMPS = [{ x: -6.7, z: -44, w: 5.2, l: 13, h: 3.5 }, { x: 6.7, z: -65, w: 5.4, l: 14, h: 4.0 }, { x: -6.7, z: -156, w: 5.0, l: 12, h: 3.2 }];
 /** the surface one rides on, with its normal: the same curve the fallen pieces are built from. Returns 0 outside */
 export function rampAt(x: number, z: number, n: { set(x: number, y: number, z: number): unknown }): number { for (const r of RAMPS) { const u = (r.z - z) / r.l, v = (x - r.x) / (r.w / 2); if (u > 0 && u < 1 && Math.abs(v) < 1) { const hw = r.w / 2 + 0.55, e = (x - r.x) / hw, s = u * u * (1.55 - 0.55 * u), c = 1 - 0.16 * e * e, dz = (r.h / r.l) * u * (3.1 - 1.65 * u) * c, dx = (r.h * s * -0.32 * e) / hw, l = Math.hypot(dx, 1, dz); n.set(-dx / l, 1 / l, dz / l); return r.h * s * c; } } return 0; }
 /** steps and dais of the sanctuary */

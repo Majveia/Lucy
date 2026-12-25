@@ -8,7 +8,7 @@ import { WEB_GLSL } from './web';
 
 /** the trees between the great trunks: middling ones that fork into the vault like columns, slender ones beside them. Every limb is a tapered, slightly bent stem; those that stand on the floor run out into roots */
 export class Wood {
-  readonly mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); private L: { z: number; d: number[] }[] = []; private at: THREE.InstancedBufferAttribute[] = []; private from = -1; private max: number;
+  readonly mesh: THREE.Mesh; private g = new THREE.InstancedBufferGeometry(); readonly L: { z: number; d: number[] }[] = []; private at: THREE.InstancedBufferAttribute[] = []; private from = -1; private max: number;
   constructor(ctx: Ctx, E: Record<string, { value: any }>, tier: number) {
     let sd = 77; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), m = (a: number, b: number) => a + (b - a) * r(); type V3 = [number, number, number];
     const limb = (a: V3, b: V3, r0: number, r1: number, root: number, bend: number) => this.L.push({ z: Math.min(a[2], b[2]), d: [...a, r0, ...b, r1, r(), root, bend, m(-1, 1)] });

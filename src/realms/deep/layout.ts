@@ -39,14 +39,14 @@ export const matter = (c: RC) => (c.t >= 0 ? 1 - smooth(RIVER.end0, RIVER.end1, 
 /** The giant's shadow. The disc is wide, so the edge of the dark could lie anywhere inside a broad twilight; it lies where a
  *  point on the far side of the disc sets behind the limb. That point is chosen so that the rider, who wakes up in the
  *  dark, crosses the edge a few seconds after his first look, just when the Eye has cleared the limb. */
-export const DAWN = LOOK0.clone().add(new THREE.Vector3(GX * 128, 96, GZ * 128));
+export const DAWN = LOOK0.clone().add(new THREE.Vector3(GX * 168, -118, GZ * 168));
 export const LAMP = (() => { const p = new THREE.Vector3(), d = new THREE.Vector3(); const miss = (k: number) => { p.copy(EYE).addScaledVector(EYE_AXES.x, -k * RS); d.copy(p).sub(DAWN).normalize(); const s = -DAWN.dot(d); return p.copy(DAWN).addScaledVector(d, s).length() - RP; }; let a = -4, b = 12; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (miss(m) > 0) a = m; else b = m; } return EYE.clone().addScaledVector(EYE_AXES.x, -a * RS); })();
 /** width of the edge in metres of clearance above the cloud tops */
 export const EDGE = 13;
 /** the great standing wave the rider wakes up on: centre x, z, height, spread across and along the first look */
-export const HILL = [R0 * Math.cos(TH0) - 100 * GX, R0 * Math.sin(TH0) - 100 * GZ, 165, 640, 330];
+export const HILL = [R0 * Math.cos(TH0) - 100 * GX, R0 * Math.sin(TH0) - 100 * GZ, 64, 640, 330];
 /** its lip: centre x, z, height, spread across and along, turn */
-export const LIP = [R0 * Math.cos(TH0) - GX, R0 * Math.sin(TH0) - GZ, 26, 330, 31, 0.54];
+export const LIP = [R0 * Math.cos(TH0) - GX, R0 * Math.sin(TH0) - GZ, 6, 330, 31, 0.54];
 
 // ------------------------------------------------------------------ the ring as a landscape
 /** long swells: amplitude m, arms, radial wave number 1/m, phase */
@@ -138,6 +138,8 @@ uniform float uIgn;   /* ignite 0..1: life of the whole hub */
 #define EYE_D2 ${f(EYE_D * EYE_D)}
 /* The disc of the Eye is the only light there is. Direction to it, its falloff, and what is left of it past the giant's air: gold, ember, night */
 #define LDIR(p) normalize(uEye.xyz-(p))
+/* who flies high is lit by the crown, the arch of light over the hole: its shadow comes down steeper than the one of a stone */
+#define LCROWN(p) normalize(uEye.xyz+uEyeM[1]*uEye.w*2.75-(p))
 float dFall(vec3 p){ vec3 v=uEye.xyz-p; return min(EYE_D2/dot(v,v),3.4); }
 const vec3 LAMP=vec3(${f(LAMP.x)},${f(LAMP.y)},${f(LAMP.z)});
 /* clearance of the light's path above the giant, in units of the edge: below 0 night, above 2 day. Large where the giant is not in the way */
@@ -149,6 +151,11 @@ float dDawn(vec3 p){ float a=dClear(p); return exp(-l_sq((a-1.1)/1.5)); }
 vec3 dSunA(vec3 p){ vec3 v=uEye.xyz-p; float D2=dot(v,v); v/=sqrt(D2); float s=dot(p,v); vec3 q=p-v*s; float a=(length(q)-RP)/14.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(t,vec3(1.0),smoothstep(-60.0,60.0,s))*min(EYE_D2/D2,3.4); }
 /* The giant is always seen against the light: the lamp that draws it is turned behind it, as seen from the lens, until only a crescent on the side of the hole is left. Whoever flies between the two sees it in full light. */
 vec3 dLimb(){ vec3 l=normalize(uEye.xyz), c=normalize(uCam+1e-3); float k=dot(l,c); vec3 e=l-c*k; e/=max(length(e),1e-3); float a=acos(clamp(k,-1.0,1.0)); float w=acos(clamp(RP/max(length(uCam),RP*1.02),0.0,1.0))+1.40; /* the limb the lens sees, and ten degrees of day behind it */ a=mix(a,max(a,w),smoothstep(0.75,1.25,a)); return c*cos(a)+e*sin(a); }
+/* the doors as well: whoever looks at one sees it against the light, black with one edge of gold on the side of the hole */
+float gRim=0.70; /* how far round the light comes */
+vec3 dRim(vec3 p){ vec3 l=LDIR(p), v=normalize(p-uCam+1e-3); float k=dot(l,v); vec3 e=l-v*k+vec3(0.0,0.06,0.0); e=normalize(e-v*dot(e,v)); float a=min(acos(clamp(k,-1.0,1.0)),gRim); return v*cos(a)+e*sin(a); }
+/* and they sleep until somebody turns towards them: nave, sea, garden, dunes 0..1 */
+uniform vec4 uTurn;
 vec3 dSunG(vec3 p, vec3 v){ float s=dot(p,v); vec3 q=p-v*s; float a=(length(q)-RP)/14.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(t,vec3(1.0),smoothstep(-60.0,60.0,s)); }
 /* the cold counterweight: blue that the giant's own air throws back at everything around it */
 vec3 dBlue(vec3 p, vec3 n){ float r=length(p); return vec3(0.0130,0.0370,0.0940)*(0.30+0.70*max(dot(n,-p/r)*0.5+0.5,0.0))*min(l_sq(3200.0/r),2.0)*uIgn; }

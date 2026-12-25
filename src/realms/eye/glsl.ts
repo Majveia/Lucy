@@ -34,6 +34,8 @@ vec3 eSong(float b, float id){ return eCol(eLead(b)+eWoven(b)*eOne(id)); }
 float eIn(float z){ return smoothstep(${f(SQ[0])},${f(SQ[1])},EZN-z); }
 float eSq(float z){ return mix(1.0,${f(SQ[2])},eIn(z)); }
 vec3 eNarrow(vec3 p){ return vec3((p.xy-vec2(0.0,13.0))*eSq(p.z)+vec2(0.0,13.0),p.z); }
+/* the crest of the wave wanders: no seam down the middle */
+float eCrest(float z){ return 7.5*sin(z*0.050+1.0)+4.2*sin(z*0.127+2.2); }
 vec3 eEye(vec3 p){ return vec3((uCam.xy-vec2(0.0,13.0))/eSq(p.z)+vec2(0.0,13.0),uCam.z); }
 /* the light falls off gently: a chamber beside it is flooded, the one around her is only grazed */
 float eFall(float r2){ return uHeartB.x/(r2+uHeartB.x); }
@@ -47,7 +49,7 @@ float eLit(float z){ return uNave.x*(0.10+0.42*eLive(z))*mix(1.0,0.10,eIn(z)); }
 /* inside of a rib, for light that wants to get through: negative where it passes */
 float eOpen(vec2 q, vec4 w){ float x=abs(q.x), d=0.0; if(w.x>0.003) d+=w.x*(q.y<ESPR?x-18.9:length(vec2(x+18.45,q.y-ESPR))-38.2); if(w.y>0.003){ float sx=q.x>0.0?31.0:26.5; d+=w.y*(length(vec2(x/sx,(q.y-24.0)/(q.x>0.0?37.0:33.0)))-1.0)*28.0; } if(w.z>0.003) d+=w.z*(length(vec2(x/18.2,max(q.y-22.0,0.0)/54.0))-1.0)*17.0; if(w.w>0.003) d+=w.w*(length(q-vec2(0.0,28.0))-30.6); return d; }
 /* does the heart see this place? Three ribs ahead of it can stand in the way; near a rib the edge is sharp, further back it softens. own: how far a rib must not shade itself */
-float eShadow(vec3 p, float own){ float dz=p.z-uHeart.z; if(dz<2.0) return 1.0; float b=eBar(p.z), wv=eWoven(b); vec4 lw=eLead(b); float i0=floor((EZN-p.z)/ERIB+own)+1.0, sh=1.0; for(int k=0;k<3;k++){ float id=i0+float(k), zr=EZN-id*ERIB; float t=(p.z-zr)/dz; if(t>=0.96) break; float pen=0.25+uHeartC.w*0.55*t; float d=eOpen(mix(p.xy,uHeart.xy,t),lw+wv*eOne(id)); sh*=smoothstep(pen,-pen,d); } return mix(sh,1.0,eIn(p.z)); }
+float eShadow(vec3 p, float own){ float dz=p.z-uHeart.z; if(dz<2.0) return 1.0; float b=eBar(p.z), wv=eWoven(b); vec4 lw=eLead(b); float i0=floor((EZN-p.z)/ERIB+own)+1.0, sh=1.0; for(int k=0;k<3;k++){ float id=i0+float(k), zr=EZN-id*ERIB; float t=(p.z-zr)/dz; if(t>=0.96) break; float pen=0.6+uHeartC.w*(0.55+1.6*smoothstep(0.12,0.6,t))*t; float d=eOpen(mix(p.xy,uHeart.xy,t),lw+wv*eOne(id)); sh*=smoothstep(pen,-pen,d); } return mix(sh,1.0,eIn(p.z)); }
 /* light that has come through water, a leaf, a pane: strongest when we look towards the heart */
 float eThrough(vec3 p){ vec3 d=uHeart.xyz-p; float r2=dot(d,d); vec3 rd=normalize(p-eEye(p)); float c=max(dot(rd,d*inversesqrt(r2+1e-3)),0.0); return uHeart.w*eFall(r2)*(0.30+2.2*c*c*c*c*c*c)*mix(1.0,0.25,eIn(p.z)); }
 /* at the end of what is drawn there is nothing but dark */
@@ -62,14 +64,14 @@ vec3 eE1=vec3(0.0), eD1=vec3(0.0); vec4 eE2=vec4(0.0); /* light of the people (s
 float eNear(){ return 0.07+clamp(l_max3(eE1)*0.62+eE2.w*0.55,0.0,1.5); }
 float eRake=1.0; /* how open this surface is to the light at the far end: walls and vaults stand behind the ribs */
 vec3 eAmbR=vec3(0.0); /* what a wet floor sees of the walls */
-float eSelf=0.0; /* ribs: 0.10, so that they do not shade themselves */
+float eSh0=1.0; /* the shadow of the ribs, once per pixel */ float eSelf=0.0; /* ribs: 0.10, so that they do not shade themselves */
 vec3 eEnv(vec3 p, vec3 r, float rough, float I){ vec3 d=normalize(uHeart.xyz-p); float s=max(dot(r,d),0.0), e=mix(700.0,9.0,sqrt(clamp(rough,0.0,1.0))); vec3 c=uHeartC.rgb*I*(pow(s,e)*mix(7.0,0.9,sqrt(rough))+pow(s,6.0)*0.14); vec3 sg=eSong(eBar(p.z+r.z*60.0),floor((EZN-p.z)/ERIB)); c+=sg*I*(0.10*pow(s,2.0)+0.018)+eAmbR*I;
   for(int i=0;i<3;i++){ vec3 q=uPaneP[i].xyz; float a=uPaneP[i].w; if(a<=0.001) continue; float tp=(q.z-p.z)/(r.z<0.0?min(r.z,-1e-3):max(r.z,1e-3)); if(tp<=0.0) continue; vec2 dd=abs((p+r*tp).xy-q.xy)-vec2(9.0,20.0); float k=length(max(dd,0.0)); c+=GOLD*a*0.30*exp(-k*k/(24.0+rough*900.0)); }
   return c; }
 /* radiance of a surface: the heart, what the air of the chamber gives back of it, and next to nothing else. alb: base colour, metal 0/1, ao: baked openness. amb = indirect share for the engine's occlusion */
 vec3 eShade(vec3 p, vec3 n, vec3 v, vec3 alb, float rough, float metal, float ao, out float amb){
   float b=eBar(p.z), nv=max(dot(n,v),1e-3); vec3 f0=mix(vec3(0.045),alb,metal), dif=alb*(1.0-metal); vec3 sg=eSong(b,floor((EZN-p.z)/ERIB));
-  vec3 d=uHeart.xyz-p; float r2=dot(d,d); vec3 l=d*inversesqrt(r2+1e-3); float I=uHeart.w*eFall(r2)*uNave.x*mix(1.0,0.45,eIn(p.z)); float sh=eShadow(p,eSelf)*eBeam(-d); float nl=dot(n,l);
+  vec3 d=uHeart.xyz-p; float r2=dot(d,d); vec3 l=d*inversesqrt(r2+1e-3); float I=uHeart.w*eFall(r2)*uNave.x*mix(1.0,0.45,eIn(p.z)); eSh0=eShadow(p,eSelf); float sh=eSh0*eBeam(-d); float nl=dot(n,l);
   vec3 key=l_brdf(n,v,l,alb,max(rough,0.15),metal)*uHeartC.rgb*I*7.5*sh*mix(0.45,1.0,ao); key/=1.0+l_max3(key)*0.10;
   /* the air: it takes on the colour of the song and lays it on whatever is turned towards the light */
   vec3 air=dif*mix(sg*1.6,uHeartC.rgb,0.22)*I*(0.16+0.84*max(nl*0.5+0.5,0.0))*(0.22+0.78*sh)*0.55*ao; vec3 env=l_envBRDF(f0,rough,nv)*eEnv(p,reflect(-v,n),rough,I)*ao*(0.25+0.75*sh); vec3 c=key+air+env;
@@ -80,6 +82,9 @@ vec3 eShade(vec3 p, vec3 n, vec3 v, vec3 alb, float rough, float metal, float ao
   /* the rider's own small light, sheen included */
   vec3 rg=l_riderGlow(p,n); c+=rg*(dif+f0*0.35)/L_PI*0.6; c+=(dif*0.6+f0*0.5)*sg*l_pulse(p,90.0,2.2)*1.4;
   amb=clamp(l_luma(air+env)/max(l_luma(c),1e-4),0.0,1.0); return max(c,0.0)*eDeep(p.z); }
+/* the light ahead is as wide as the nave: it reaches round every shoulder; the lit floor gives some of it back; and it burns along the edge of whatever stands before it. x of k: wide, y: bounce, z: edge. ind: the indirect share */
+vec3 eWide(vec3 p, vec3 n, vec3 v, vec3 dif, float ao, vec3 k, out float ind){ vec3 d=uHeart.xyz-p; float r2=dot(d,d), I=uHeart.w*eFall(r2)*uNave.x*mix(1.0,0.45,eIn(p.z))*eDeep(p.z); vec3 h=d*inversesqrt(r2+1e-3), sg=eSong(eBar(p.z),floor((EZN-p.z)/ERIB)); float sh=mix(0.30,1.0,eSh0); float w=clamp((dot(n,h)+0.50)/1.50,0.0,1.0); vec3 q=normalize(vec3(0.0,3.0,p.z-26.0)-p); float b=max(dot(n,q)*0.72+0.28,0.0), nv=max(dot(n,v),0.0);
+  vec3 f=dif*I*ao*(uHeartC.rgb*b*0.42+sg*b*0.26)*k.y; ind=l_luma(f)*0.6; return f+dif*I*ao*uHeartC.rgb*w*w*sh*2.6*k.x+uHeartC.rgb*I*sh*pow(1.0-nv,2.6)*smoothstep(-0.25,0.65,dot(-v,h))*(0.10+0.55*l_luma(dif))*(0.4+0.6*ao)*1.7*k.z; }
 `;
 
 /** the skeleton everything hangs on: one cross-section per song, blended by weights w = (nave, sea, garden, dunes) */

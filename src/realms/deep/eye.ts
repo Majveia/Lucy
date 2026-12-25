@@ -62,14 +62,14 @@ void skin(vec3 q, vec3 l, float fp, out vec3 em, out float al){
   float env=smoothstep(RI-0.03,RI+0.10,rho)*smoothstep(0.0,0.60,(RO-0.42-rho)+2.3*sm.w*smoothstep(3.6,RO,rho)+1.2*(sm.y-NM)); if(env<0.004) return;
   /* three bands with two dark lanes between them, each with its own speed */
   float gap=1.0-0.75*exp(-l_sq((rho-3.23-0.16*(sm.y-NM))/0.045))-0.70*exp(-l_sq((rho-3.98-0.30*(sm.y-NM))/0.060));
-  float fall=pow(RI/rho,mix(3.1,2.4,wake)), T=mix(4700.0,7000.0,wake)*pow(RI/rho,1.35)*gs, I=mix(0.62*heat,1.6,wake*wake)*fall*pow(gs,2.9);
-  float fib=exp(clamp(sm.x*10.5-0.35,-3.6,2.2)); /* contrast in stops, as light has it */
+  /* the inner third is white-hot; outwards it cools to umber and its threads lie softer: near is near, far is far */ float ou=smoothstep(3.30,4.55,rho)*(1.0-0.7*wake), hot=1.0-smoothstep(2.80,3.42,rho); float fall=pow(RI/rho,mix(3.1,2.4,wake))*mix(1.0,0.60,ou)*(1.0+0.55*hot), T=(1.0+0.20*hot)*mix(4700.0,7000.0,wake)*pow(RI/rho,1.35)*gs, I=mix(0.62*heat,1.6,wake*wake)*fall*pow(gs,2.9);
+  float fib=exp(clamp(sm.x*mix(10.5,7.4,ou)-0.35,-3.6,2.2)); /* contrast in stops, as light has it */
   /* the road runs on: one arm of brighter threads from the place where it arrives, once round the hole and down */
   float ch=mod(ph-1.75,L_TAU), arm=exp(-l_sq((rho-(RO-0.45-0.285*ch))/(0.07+0.030*ch)))*smoothstep(0.0,0.5,ch)*(1.0-0.75*ch/L_TAU);
   float pane; vec3 ro=rose(RI+(rho-RI)*3.15,ph-uEyeT.y,pane); /* an awakened quarter dyes the threads themselves; neighbours run into each other like wet ink */
   const vec3 PC[4]=vec3[4](vec3(0.40,0.10,1.0),vec3(0.03,0.26,1.0),vec3(0.10,0.80,0.24),vec3(1.0,0.34,0.03)); float qa=fract((ph-uEyeT.y)/L_TAU)*4.0+0.10*(sm.y-0.5); qa=mod(qa,4.0); int qi=int(qa); float qf=qa-float(qi), kn=0.5*smoothstep(0.66,1.0,qf), kp=0.5*(1.0-smoothstep(0.0,0.34,qf)); int qn=(qi+1)%4, qp=(qi+3)%4;
   float wq=uPetal[qi]*(1.0-kn-kp), wn=uPetal[qn]*kn, wp=uPetal[qp]*kp, pet=wq+wn+wp; vec3 pc=(PC[qi]*wq+PC[qn]*wn+PC[qp]*wp)/max(pet,1e-3); pc=mix(pc,vec3(1.0,0.72,0.26),(qi==2?0.45:0.0)*smoothstep(0.45,0.75,sm.y)*uPetal.z);
-  float body=fib*(0.16+0.84*lane)*gap; vec3 bb=l_kelvin(clamp(T*(0.86+0.10*min(fib,3.0)),1000.0,9000.0));
+  float body=fib*(0.16+0.84*lane)*gap; vec3 bb=l_kelvin(clamp(T*(0.86+0.10*min(fib,3.0)),1000.0,9000.0)); bb=mix(bb,vec3(1.0,0.36,0.105)*l_luma(bb)*1.9,0.62*ou);
   vec3 fire=bb*I*(DB*body+DH*sm.z*fall+DA*arm*(0.35+fib)); float dye=pet*smoothstep(2.9,4.4,rho); em+=mix(fire,pc*(l_luma(fire)*2.3+0.05*min(fib,3.0)*fall*2.0)*(0.86+0.28*ro.y)+fire*0.06,dye*0.90);
   /* the last orbit: a hard thread of white, brighter on the side that comes towards us */ em+=l_kelvin(max(T*1.25,1500.0))*I*exp(-l_sq((rho-RI-0.075)/max(0.030,fp*0.8)))*min(0.030/max(fp*0.8,1e-3),1.0)*DR*(0.5+0.5*min(fib,2.0));
   /* lead glows like wire in a kiln, glass lets its own colour through, once the songs are awake */
