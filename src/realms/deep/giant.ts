@@ -10,7 +10,7 @@ import { DEEP_GLSL, HAT, RP } from './layout';
  * picture along in two overlapping phases. The air is integrated along the view ray in the aerial pass, so it lies
  * correctly in front of the clouds, behind the rider and across the hidden sun.
  */
-const load = async (url: string) => { const t = new THREE.Texture(); try { const r = await fetch(url); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.image = b as any; } catch (e) { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d')!; g.fillStyle = '#808000'; g.fillRect(0, 0, 4, 4); t.image = c; } t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
+const load = async (url: string) => { const t = new THREE.Texture(); try { const r = await fetch(url); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.image = b as any; t.onUpdate = () => { b.close(); t.onUpdate = null; }; /* on the card now: give its memory back */ } catch (e) { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d')!; g.fillStyle = '#808000'; g.fillRect(0, 0, 4, 4); t.image = c; } t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
 
 /** air between ro and ro+rd*d: light it adds, share it leaves */
 export const AIR_GLSL = /* glsl */ `
