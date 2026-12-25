@@ -32,7 +32,7 @@ export class Hall {
   readonly input: GainNode; readonly output: GainNode; private all: AudioNode[] = []; private lfo: OscillatorNode[] = [];
   constructor(ac: BaseAudioContext, id: string, level = 1) {
     const R = ROOMS[id] ?? ROOMS.deep, S = SIZE[id] ?? 1; const keep = <T extends AudioNode>(n: T) => { this.all.push(n); return n; }; const G = (v: number) => { const g = keep(ac.createGain()); g.gain.value = v; g.channelCount = 1; g.channelCountMode = 'explicit'; return g; }; const D = (t: number) => { const d = keep(ac.createDelay(Math.max(0.2, t + 0.02))); d.delayTime.value = Math.max(130 / ac.sampleRate, t); d.channelCount = 1; d.channelCountMode = 'explicit'; return d; };
-    this.input = keep(ac.createGain()); this.input.channelCount = 2; this.input.channelCountMode = 'explicit'; this.output = keep(ac.createGain()); this.output.gain.value = level; const split = keep(ac.createChannelSplitter(2)), mix = keep(ac.createChannelMerger(2)); this.input.connect(split);
+    this.input = keep(ac.createGain()); this.input.channelCount = 2; this.input.channelCountMode = 'explicit'; this.output = keep(ac.createGain()); this.output.gain.value = level * (TRIM[id] ?? 1); const split = keep(ac.createChannelSplitter(2)), mix = keep(ac.createChannelMerger(2)); this.input.connect(split);
     const cut = keep(ac.createBiquadFilter()); cut.type = 'lowpass'; cut.frequency.value = R.cut; cut.Q.value = 0.4; const low = keep(ac.createBiquadFilter()); low.type = 'highpass'; low.frequency.value = 40; low.Q.value = 0.6; mix.connect(cut).connect(low).connect(this.output);
     // the field: pre-delay, then allpasses (the last one long: how slowly the room answers)
     const field = [0, 1].map(c => { const pre = D(R.pre + c * 0.0013); split.connect(pre, c); let n: AudioNode = pre; for (const [t, g] of [[0.0047 + c * 0.0006, 0.68], [0.0089 + c * 0.0011, 0.66], [0.0213 + c * 0.0032, 0.6], [Math.min(0.17, 0.012 + R.build * 0.42) * (1 + c * 0.13), 0.58]] as [number, number][]) { const sum = G(1), d = D(t), fb = G(g), ff = G(-g), out = G(1); n.connect(sum); sum.connect(d); d.connect(fb).connect(sum); sum.connect(ff).connect(out); d.connect(out); n = out; } return n; });
@@ -49,6 +49,7 @@ export class Hall {
 }
 /** how large the loops are, and the level that gives every room the loudness of its measured counterpart (tools/audio/rooms.mjs) */
 const SIZE: Record<string, number> = { nave: 1.35, sea: 1.3, garden: 0.55, dunes: 1.2, deep: 1.6, eye: 1.4, night: 1 };
+const TRIM: Record<string, number> = { nave: 0.94, sea: 1.36, garden: 0.63, dunes: 0.94, deep: 0.88, eye: 1.14, night: 0.98 };
 export const LEVEL: Record<string, number> = { nave: 0.203, sea: 0.215, garden: 0.42, dunes: 0.218, deep: 0.214, eye: 0.214, night: 0.278 };
 
 /**
