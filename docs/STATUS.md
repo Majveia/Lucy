@@ -18,18 +18,18 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 |---|---|---|
 | engine, travel, other visitors | – | done |
 | narration (33 lines) | – | done |
-| The Deep | deep | round 4 preferred blind 3 of 4, 7.0 (critics/deep-4.md); round 5 to start: everything pays for the one light, shadows hundreds of metres long |
-| First Night, intro, story, epilogue | night-story | round 4 preferred blind 4 of 7, 6.6, title 7.6 (critics/film-4.md); round 5 running: one hand and one light, symmetry only from 58 s |
-| rider | rider | round 4 preferred blind 4 of 5, 5.1 (critics/rider-4.md); round 5 to start: the cloak is the character, one species: vestment, crescent, wings, trail; board with weight; three blacks |
+| The Deep | deep | round 4: 3 of 4, 7.0 (critics/deep-4.md); round 5 running since 25 December 10:50: everything pays for the one light, shadows hundreds of metres long |
+| First Night, intro, story, epilogue | night-story | round 5 won only 3 of 8 (7, 56, 64 s), 6.6 (critics/film-5.md); the page keeps round 4 (9e2a902); round 6 to start: one unbroken close-up of her eye in which the sky, the child and the ring happen; keep 7, 56 and 64 s of round 5, 17 s on the axis |
+| rider | rider | round 4: 4 of 5, 5.1 (critics/rider-4.md); round 5 running: the cloak is the character |
 | score and sound | audio | landed, nobody has heard it yet, no notes file yet; round 2 to start: sync with the new film beats (hand over the light 55-58 s) and the new awakenings (travelling ring, whale as weather, rose, tree), mixer and limiter, codec delay in the bank, `cue('pause',{on})`. **A guard is needed:** when the audio clock falls behind real time (measured 25 December on the overloaded build machine: main memory of the page grew by gigabytes and frames fell to a quarter, only with sound on), switch HRTF, long reverb and voice count down by themselves |
-| controls, camera, interface | flow-ui | round 3 preferred blind 8 of 8, 7.4 (critics/ui-3.md); round 4 running: the ring is the only control object |
+| controls, camera, interface | flow-ui | round 4 preferred blind 6 of 8, 6.9 (critics/ui-4.md); round 5 to start: one living astrolabe, one kit for desktop and phone |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | round 4 preferred blind 3 of 3, 7.0 (critics/nave-4.md); round 5 to start: the rose as an event, hundreds of dancers in rings |
-| The Mirror Sea | sea | round 4 was cut off before landing and lost 0 of 4 (critics/sea-4.md); round 5 running: the sea answers the whale. The page keeps round 3 (81b6839) |
-| The Garden | garden | round 3 preferred blind 2 of 4, 6.6 (critics/garden-3.md); round 4 running: the world answers the tree |
-| The Dust | dunes | round 2 preferred blind 4 of 4, 6.2 (critics/dunes-2.md); round 3 to start: the sand answers the giants |
-| Inside the Eye | eye | round 3 preferred blind 5 of 8, 6.6 (critics/eye-3.md); round 4 to start: a cathedral made of people |
-| sparks, doors, tunnel, light effects | threads | round 2 landed without a verdict; round 3 running: living paths made of the matter of each world, doors as irises |
+| The Nave | nave | round 4: 3 of 3, 7.0 (critics/nave-4.md); round 5 running: the rose as an event, hundreds of dancers in rings |
+| The Mirror Sea | sea | round 5 preferred blind 4 of 4, 6.7 (critics/sea-5.md); notes still describe round 3 (read `git diff 81b6839 4b25646 -- src/realms/sea`); round 6 to start: a true mirror, shattered by something the size of weather |
+| The Garden | garden | round 4 preferred blind 4 of 4, 7.0 (critics/garden-4.md); notes describe round 3 (read `git diff ccf47fe 4b25646 -- src/realms/garden`); round 5 to start: the tree is the only light and its scale undeniable |
+| The Dust | dunes | round 2: 4 of 4, 6.2 (critics/dunes-2.md); round 3 running: the sand answers the giants |
+| Inside the Eye | eye | round 3: 5 of 8, 6.6 (critics/eye-3.md); round 4 running: a cathedral made of people |
+| sparks, doors, tunnel, light effects | threads | round 3 cut off half way: living paths (src/play/fx/shoal.ts) are there, the new doors look like paper flowers (the page keeps gates.ts of 8fda084), the tunnel is untouched; first verdict in critics/threads-1.md |
 
 ## After the waves
 Independent critics per world and for the whole journey, integration test of the full arc on desktop, touch and gamepad, performance, README (credits, controls, honest notes on techniques, ElevenLabs free-tier licence and attribution), production build, private artifact for the user (then declare `downloads`, `ui`, `room`), PR text.
