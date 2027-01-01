@@ -32,9 +32,9 @@ const LAND = { spill: 3.4, scale: 1, lead: [66, 0.8] as [number, number], wide: 
 export const KINDS: Partial<Record<RealmId, Kind>> = {
   nave: { ...LAND, matter: 'seams', lead: [92, 1.7], core: 0.66, box: [0.4, 2.4], leap: 3.4, wide: 9.5, reach: 70, step: 1, tone: [1, 0.55, 0.16], spray: [900, 0.013, 0.8] },
   dunes: { ...LAND, matter: 'crest', core: 0.72, box: [0.9, 1.5], leap: 2.6, step: 1.6, tone: [1, 0.62, 0.22], spray: [2200, 0.010, 0.75] },
-  sea: { ...LAND, matter: 'swell', core: 0.42, spill: 2.6, box: [2.4, 2.4], leap: 4.6, reach: 220, step: 1.6, tone: [0.16, 0.72, 1], spray: [1400, 0.014, 0.7] },
+  sea: { ...LAND, matter: 'swell', core: 0.17, spill: 1.3, box: [2.4, 2.4], leap: 4.6, reach: 220, step: 1.6, tone: [0.11, 0.47, 0.74], spray: [1400, 0.014, 0.7] },
   garden: { ...LAND, matter: 'grass', core: 0.5, box: [0.5, 1.7], leap: 3.0, reach: 220, lead: [120, 1.2], step: 1.4, tone: [1, 0.74, 0.30], spray: [1200, 0.016, 1.2] },
-  deep: { ...LAND, matter: 'ice', core: 0.31, spill: 1.5, box: [0.9, 1.4], leap: 9, scale: 2.4, lead: [170, 0.9], wide: 60, reach: 1500, step: 4, tone: [0.62, 0.84, 1], spray: [1100, 0.016, 0.7] },
+  deep: { ...LAND, matter: 'ice', core: 0.19, spill: 1.0, box: [0.9, 1.4], leap: 9, scale: 2.4, lead: [170, 0.9], wide: 60, reach: 1500, step: 4, tone: [0.92, 0.66, 0.36], spray: [1100, 0.016, 0.7] },
   eye: { ...LAND, matter: 'air', core: 0.66, box: [1, 1], leap: 0, wide: 12, reach: 420, lead: [90, 0.8], step: 1.5, tone: [1, 0.62, 0.24], spray: [900, 0.02, 1.2] },
   between: { ...LAND, matter: 'air', core: 0.6, box: [1, 1], leap: 0, wide: 14, reach: 900, lead: [150, 0.5], step: 3, tone: [1, 0.70, 0.36], spray: [500, 0.03, 1.4] },
 };
@@ -98,10 +98,10 @@ export const MATTER: Record<Exclude<Matter, 'air'>, string> = {
     vec4 matter(Q q){
       vec3 V=q.V, N=q.N; float nv=max(dot(N,V),0.0), F=0.02+0.98*pow(1.0-nv,5.0); vec3 R=refract(-V,N,0.75); if(dot(R,R)<0.1) R=-V; R/=max(-R.y,0.30); vec2 r2=vec2(dot(R.xz,q.X),dot(R.xz,q.T)); float w=uCore*q.wid; vec3 L=vec3(0.0); float bl=l_blue(gl_FragCoord.xy,uFrame).x; float lift=smoothstep(-0.6,0.9,q.P.y), px=max(q.fw,q.fs*0.35);
       float det=smoothstep(0.9,0.12,q.fs);
-      for(int i=0;i<5;i++){ float z=(float(i)+bl)*0.36+0.03, d=q.d+r2.x*z, s=q.s+r2.y*z; float sway=0.55*sin(s*0.11+uTime*0.22)+0.25*sin(s*0.31-uTime*0.35); d+=sway*0.5; vec4 a=l_n2(vec2(s*0.036-uTime*0.045,d*0.20+z*0.13),0.0), b=l_n2(vec2(s*0.15-uTime*0.10,d*0.55+z*0.31),0.0); float hw=w*(0.62+0.75*a.r)+px*0.4, body=exp(-l_sq(d/hw))*exp(-l_sq((z-0.42)/0.70)), heart=exp(-l_sq(d/(hw*0.42)))*exp(-l_sq((z-0.45)/0.45)); float fil=mix(0.55,pow(b.g,3.0)*2.8+0.12,det); vec3 T=exp(-z*vec3(1.6,0.36,0.16)); L+=T*(mix(vec3(0.004,0.13,0.80),vec3(0.05,0.62,1.0),clamp(body*fil,0.0,1.0))*body*fil*0.85+vec3(0.16,0.95,1.0)*heart*(0.35+fil)*1.15); }
+      for(int i=0;i<5;i++){ float z=(float(i)+bl)*0.36+0.03, d=q.d+r2.x*z, s=q.s+r2.y*z; float sway=0.55*sin(s*0.11+uTime*0.22)+0.25*sin(s*0.31-uTime*0.35); d+=sway*0.5; vec4 a=l_n2(vec2(s*0.036-uTime*0.045,d*0.20+z*0.13),0.0), b=l_n2(vec2(s*0.15-uTime*0.10,d*0.55+z*0.31),0.0); float hw=w*(0.62+0.75*a.r)+px*0.4, body=exp(-l_sq(d/hw))*exp(-l_sq((z-0.42)/0.70)), heart=exp(-l_sq(d/(hw*0.42)))*exp(-l_sq((z-0.45)/0.45)); float fil=mix(0.55,pow(b.g,3.0)*2.8+0.12,det); vec3 T=exp(-z*vec3(1.6,0.36,0.16)); L+=T*(mix(vec3(0.004,0.13,0.80),vec3(0.05,0.62,1.0),clamp(body*fil,0.0,1.0))*body*fil*0.85+vec3(0.06,0.58,0.95)*heart*(0.25+fil)*0.95); }
       L*=0.34; /* single lights, at two depths, so that they slide against each other */
       vec3 K=vec3(0.0); if(det>0.02) for(int i=0;i<3;i++){ float z=0.10+0.42*float(i); vec2 c=vec2(q.s+r2.y*z-uTime*(0.25+0.1*float(i)),q.d+r2.x*z)*(3.1-0.5*float(i)); vec2 id=floor(c), f=c-id; vec2 h=l_hash22(id+17.0*float(i)), e=(f-0.2-0.6*h)/(3.1-0.5*float(i)); float dd=(id.y+0.5)/(3.1-0.5*float(i)); float tw=pow(0.5+0.5*sin(uTime*(1.2+3.0*h.x)+h.y*60.0),5.0); vec2 ax=vec2(max(q.fs*0.55,0.010),max(q.fw*0.75,0.010)); float en=min(1.0,0.010/ax.x)*min(1.0,0.010/ax.y); K+=vec3(0.35,0.95,1.0)*exp(-dot(e/ax,e/ax))*(0.10+tw)*exp(-l_sq(dd/(w*3.6)))*pow(en,0.50)*step(h.x*0.9+0.1,mix(0.95,0.42,smoothstep(w*1.0,w*4.0,abs(dd))))*exp(-z*0.5); }
-      if(q.gnd<0.5) return vec4(w_spill(q,vec3(0.06,0.55,1.0)*3.0*(1.0+q.hot),0.15),0.0); float k=(1.0+1.3*q.hot+0.25*q.live)*(0.62+0.85*lift); vec3 o=(L*2.5+K*8.5)*k; o+=vec3(0.42,1.0,0.98)*l_sq(max(l_luma(L)*2.6-0.40,0.0))*2.0*k; return vec4(o*mix(1.0-F,0.75,smoothstep(20.0,70.0,q.dist)),0.0); }`,
+      if(q.gnd<0.5) return vec4(w_spill(q,vec3(0.06,0.55,1.0)*3.0*(1.0+q.hot),0.15),0.0); float k=(1.0+1.3*q.hot+0.25*q.live)*(0.62+0.85*lift); vec3 o=(L*1.7+K*8.5)*k; o+=vec3(0.30,0.85,0.98)*l_sq(max(l_luma(L)*2.6-0.40,0.0))*0.5*k; return vec4(o*mix(1.0-F,0.75,smoothstep(20.0,70.0,q.dist)),0.0); }`,
 
   /* the meadow glows from its roots; a blade lets the light through, its tip keeps it */
   grass: /* glsl */ `
@@ -119,7 +119,7 @@ export const MATTER: Record<Exclude<Matter, 'air'>, string> = {
       /* below the lip the look goes on until it meets the wall */
       float d=d0, z=0.0, s=q.s; if(top>0.0){ float t=0.0; for(int i=0;i<7;i++){ float wl=open*(1.0-0.72*clamp(z/D,0.0,1.0)); float e=max(min(D-z,(wl-abs(d))*1.2),0.0); t+=max(e,0.015*u)*0.9; d=d0-vx*t; z=vy*t; s=q.s-vs*t; if(e<0.01*u) break; } }
       float dep=clamp(z/D,0.0,1.0); float det=smoothstep(0.7*u,0.10*u,q.fs); float f1=det>0.01?i_plane(vec2(s,d*1.4+z*1.7),0.9/u):0.3, f2=det>0.01?i_plane(vec2(s*0.6+z,d-z*0.6)+7.0,2.6/u):0.3; float frac=mix(0.55,0.28+0.72*smoothstep(0.0,0.22,f1)+0.8*exp(-f1*26.0),det), fine=mix(0.8,0.6+0.5*smoothstep(0.0,0.3,f2),det);
-      vec3 deep1=vec3(0.06,0.26,0.62), mid=vec3(0.42,0.78,0.98), wh=vec3(1.0,0.98,0.94); float k=0.80+0.55*q.hot+0.15*q.live; float pit=dep*dep; vec3 gl=mix(deep1*0.55,mid,smoothstep(0.05,0.55,dep))*(0.10+0.75*frac*fine)+wh*pit*pit*(0.6+1.6*frac)*1.7; float lip=exp(-l_sq((ad-open)/max(0.030*u,q.fw*0.7)))*(0.35+0.65*smoothstep(0.35,0.75,a.r+0.3*fine));
+      /* the disc's own gold, not a colder light of its own */ vec3 deep1=vec3(0.46,0.17,0.035), mid=vec3(0.95,0.60,0.26), wh=vec3(1.0,0.90,0.72); float k=0.62+0.55*q.hot+0.15*q.live; float pit=dep*dep; vec3 gl=mix(deep1*0.55,mid,smoothstep(0.05,0.55,dep))*(0.10+0.75*frac*fine)+wh*pit*pit*(0.6+1.6*frac)*1.7; float lip=exp(-l_sq((ad-open)/max(0.030*u,q.fw*0.7)))*(0.35+0.65*smoothstep(0.35,0.75,a.r+0.3*fine));
       /* the ice beside it carries the light a hand's breadth, along its cracks a little further */
       float side=max(ad-open,0.0)/u, crk=exp(-f1*30.0)*det; vec3 sub=deep1*(0.50*exp(-side*7.0)+0.95*crk*exp(-side*2.6));
       /* starlight: single points that flash, thick at the lip and few further out */
