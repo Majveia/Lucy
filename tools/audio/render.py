@@ -17,9 +17,16 @@ def polish(x, target=-20., ceil=-1.5, hpf=35):
     x = hp(x, hpf); x = x * db(target - lufs(x)); pk = 20 * np.log10(np.abs(x).max())
     if pk > ceil: e = _env(np.abs(st(x)).max(1), .0008, .09); g = np.minimum(1, db(ceil - .6) / (e + 1e-9)); x = x * (g[:, None] if x.ndim == 2 else g); x = np.clip(x, -db(ceil + .8), db(ceil + .8))
     return x
-def stem(name, x, kbps, b0=0., b1=64.):
-    x = fade(polish(x), .01, .35); n = OUT + name + '.mp3'; sz = encode(n, x, kbps); save(WAV + name + '.wav', x)
-    man['stems'][name] = dict(at=round(HEAD - MARK + PRE, 4), b0=b0, b1=b1, dur=round(len(x) / SR, 3)); print(f'{name:10s} {sz / 1024:6.0f} kB  {lufs(x):6.1f} LUFS  tp {truepeak(x):5.1f}  end {20 * np.log10(np.abs(x[-9600:-4800]).max() + 1e-9):6.1f} dB'); put()
+def stem(name, x, kbps, b0=0., b1=64., cyc=64, hpf=35):
+    x = fade(polish(x, hpf=hpf), .01, .35); n = OUT + name + '.mp3'; sz = encode(n, x, kbps); save(WAV + name + '.wav', x)
+    man['stems'][name] = dict(at=round(HEAD - MARK + PRE, 4), b0=b0, b1=b1, dur=round(len(x) / SR, 3), **({} if cyc == 64 else {'cyc': cyc})); print(f'{name:10s} {sz / 1024:6.0f} kB  {lufs(x):6.1f} LUFS  tp {truepeak(x):5.1f}  end {20 * np.log10(np.abs(x[-9600:-4800]).max() + 1e-9):6.1f} dB', flush=True); put()
+def bell_eq(x, f, g, q):
+    """one bell, g dB at f"""
+    from scipy.signal import lfilter
+    A = 10 ** (g / 40); w = TAU * f / SR; al = np.sin(w) / (2 * q); b = [1 + al * A, -2 * np.cos(w), 1 - al * A]; a = [1 + al / A, -2 * np.cos(w), 1 - al / A]; return lfilter(np.array(b) / a[0], np.array(a) / a[0], x, axis=0)
+def seat(x, low=150., mud=-3., air=-4., face=0.):
+    """a place for everything: pads begin where the sub ends, make room at 300-500 Hz and leave the air to the cymbals and the breath"""
+    x = hp(x, low, 2); x = bell_eq(x, 390, mud, .9); x = bell_eq(x, 2100, face, .55) if face else x; return tilt(x, 6000, air)
 def sprite(name, items, kbps, mono=False):
     pos = HEAD - MARK; parts = []; it = {}
     for k, x in items.items():
@@ -29,24 +36,61 @@ def loop(name, x, kbps, level=-26.):
     x = x * min(db(level - lufs(np.concatenate([x, x[:SR]]))), .9 / np.abs(x).max()); w = int(.12 * SR); y = np.concatenate([x[-w:], x, x[:w]]); sz = encode(OUT + name + '.mp3', y, kbps); save(WAV + name + '.wav', np.concatenate([x, x])); man['loops'][name] = dict(at=round(HEAD - MARK + .12, 4), dur=round(len(x) / SR, 6)); print(f'{name:10s} {sz / 1024:6.0f} kB  loop {len(x) / SR:.2f} s  {lufs(x):.1f} LUFS'); put()
 
 T = 64 * S.BEAT + PRE + TAIL
-def sc(line, mj, b0=0): return S.sec([(a - b0, b, p, *v) for a, b, p, *v in S.mode(line, mj)], PRE)
+TB = lambda beats: beats * S.BEAT + PRE + TAIL
+def sc(line, mj=0, b0=0): return S.sec([(a - b0, b, p, *v) for a, b, p, *v in S.mode(line, mj)], PRE)
 def parts(d, mj): return {k: ([sc(q, mj) for q in v] if v and isinstance(v[0], list) else sc(v, mj)) for k, v in d.items()}
 def bt(*p): return [(a * S.BEAT + PRE, b) for a, b in p]
 def tilt(x, f, g): return x + (db(g) - 1) * hp(x, f, 1)
 def mono(x): return x.mean(1) * 1.35 if x.ndim == 2 else x
+def nrm(x): return x / np.abs(x).max()
+def gain(x, *pts): k = (np.arange(len(x)) / SR - PRE) / S.BEAT; g = np.interp(k, [a for a, _ in pts], [b for _, b in pts]); return x * (g[:, None] if x.ndim == 2 else g)
 
-def r_organ(mj): return organ([q for v in S.ORGAN(mj) for q in sc(v, mj)], T, 'soft', 3 + mj, pedal=sc([(a, b, m(p) if m(p) >= 40 else m(p), .55) for a, b, p, *_ in S.ORGAN(mj)[0]], mj))
-def r_choir(mj): return choir(parts(S.CHOIR, mj), T, bt((0, .1), (6, 1.0), (15, .3), (22, .7), (40, .5), (54, 1.1), (64, .4)), 7, 11 + mj)
-def r_nave(): return choir(parts(S.NAVE, 1), T, bt((0, .8), (6, 1.9), (14, 1.2), (22, .3), (30, .5), (33, 1.3), (38, 2), (47, 1.5), (52, 2), (62, 1.6)), 9, 21, breath=.04)
-def r_tutti(): x = choir(parts(S.TUTTI, 1), T, bt((0, 2), (13, 1.6), (17, 1.9), (31, 1.6), (33, 2), (64, 2)), 12, 31, breath=.035, att=.10, vib=30); return x
-def r_cello(mj): return mono(bow(sc(S.CELLO, mj), T, 41 + mj, 'cello', 2, port=.17, vc=22))
-def r_sea(): return bow(sc(S.SEA, 1), T, 47, 'cello', 2, port=.15, vc=26, swell=.34)
-def r_flute(mj): return flute(sc(S.FLUTE, mj, 12), 36 * S.BEAT + PRE + TAIL, 51 + mj)
-def r_garden(): return flute(sc(S.GARDEN, 1), T, 55)
-def r_mas(mj): return mono(bow(sc(S.MASENQO, mj, 44), 20 * S.BEAT + PRE + 1.4, 61 + mj, 'masenqo', 1))
-def r_dunes(): return mono(bow(sc(S.orn(S.DUNES, .10), 1), T, 65, 'masenqo', 1))
-STEMS = {'organ_min': (lambda: r_organ(0), 96), 'organ_maj': (lambda: r_organ(1), 96), 'choir_min': (lambda: r_choir(0), 96), 'choir_maj': (lambda: r_choir(1), 96), 'nave': (r_nave, 104), 'tutti': (r_tutti, 112), 'cello_min': (lambda: r_cello(0), 64), 'cello_maj': (lambda: r_cello(1), 64), 'sea': (r_sea, 96),
-         'flute_min': (lambda: r_flute(0), 64, 12, 48), 'flute_maj': (lambda: r_flute(1), 64, 12, 48), 'garden': (r_garden, 64), 'masenqo_min': (lambda: r_mas(0), 64, 44, 64), 'masenqo_maj': (lambda: r_mas(1), 64, 44, 64), 'dunes': (r_dunes, 64)}
+# ---- the Deep: one phrase, four throats
+def d_nave(): a = choir({'S': sc(S.DOOR['nave']), 'A': sc(S.tr(S.DOOR['nave'], -12))}, TB(32), bt((0, .2), (2, 1.3), (6, .9), (9, .2), (32, 0)), 8, 1101, breath=.07, att=.12, port=.14); o = organ(sc(S.DOOR['nave']) + sc(S.tr(S.DOOR['nave'], 12)), TB(32), 'soft', 1103); return seat(mono(nrm(a) * .8 + nrm(o) * .42), 150., -4., 0., 4.)
+def d_sea():
+    n = [(a * S.BEAT + PRE, b * S.BEAT, p, v) for a, b, p, v in S.DOOR['sea']]; w = mono(bow(sc(S.DOOR['sea']), TB(32), 1105, 'cello', 2, port=.34, vc=20, swell=.2)); t0, t1, t2, t3 = n[0][0], n[1][0], n[2][0], n[2][0] + n[2][1]
+    q = whale([(0, 'F4', 0), (t0 - .12, 'F4', .0), (t0 + .25, 'F4', .8), (t1 - .12, 'F4', .8), (t1 + .08, 'G4', 1.25), (t2 - .06, 'G4', 1.2), (t2 + .40, 'D4', .95), (t3 - .5, 'D4', .6), (t3 + .8, 'C4', 0)], 1107, .10, (560, 1180, 2300), air=.03, bright=2600); x = nrm(w) * .7; x[:len(q)] += nrm(q)[:len(x)] * .62; return seat(x, 150., -4., 0., 4.)
+def d_garden():
+    L = S.DOOR['garden']; f = flute(sc(S.tr(L, 12)), TB(32), 1109, port=.07, vc=16); x = nrm(f) * .62
+    for a, b, p, v in L: add(x, norm(kora(p, 1111 + int(a)), -4), a * S.BEAT + PRE, v * .8); add(x, norm(kora(p - 12, 1115 + int(a)), -4), a * S.BEAT + PRE + .012, v * .4)
+    return x
+def d_dunes(): return mono(bow(sc(S.orn(S.DOOR['dunes'], .12)), TB(32), 1117, 'masenqo', 1, port=.16, vc=34)) + .35 * mono(bow(sc(S.tr(S.DOOR['dunes'], -12)), TB(32), 1119, 'masenqo', 1, port=.16))
+# ---- the Nave
+def r_organ(mj): return seat(organ([q for v in S.ORGAN[mj] for q in sc(v, mj)], T, 'soft', 3 + mj, pedal=sc([(a, b, m(p), .5) for a, b, p, *_ in S.ORGAN[mj][0]], mj)), 130., -6., -2., 6.)
+def r_choir(): return seat(choir(parts(S.CHOIR, 0), T, bt((0, .0), (8, .3), (16, .5), (20, 1.25), (30, .6), (32, .5), (40, .8), (47, .1), (64, .0)), 7, 11, att=.8, port=.3, breath=.10), 140., -6., -3., 5.)
+def r_nave(): return seat(choir(parts(S.NAVE, 1), T, bt((0, .8), (1, 1.9), (8, 1.2), (17, 1.9), (30, 1.2), (33, 2), (47, 1.5), (49, 2), (64, 1.8)), 9, 21, breath=.04), 130., -2., -3.)
+# ---- the Sea
+def tide(x, amt, cyc=3): k = (np.arange(len(x)) / SR - PRE) / S.BEAT; g = 1 - amt + amt * (.5 + .5 * np.cos(TAU * (k / cyc - .22))) ** 1.3; return x * (g[:, None] if x.ndim == 2 else g)
+def song_of_whales(L, n, seed, fmt=(520, 1150, 2250), bright=2500, sub=0., rough=.12):
+    """the line sung by something very large: every note is reached by sliding"""
+    x = np.zeros(n); N = sorted((a, b, m(p), v) for a, b, p, v in L); i = 0
+    while i < len(N):
+        j = i
+        while j + 1 < len(N) and N[j + 1][0] - (N[j][0] + N[j][1]) < .05: j += 1
+        t0 = N[i][0]; pts = [(0, N[i][2] - 1.2, 0)]
+        for q in range(i, j + 1): a, b, p, v = N[q]; pts += [(a - t0 + min(.30, b * .45) + (.05 if q == i else 0), p, v), (a - t0 + b - min(.20, b * .3), p, v * .92)]
+        pts.append((N[j][0] + N[j][1] - t0 + .7, N[j][2] - .6, 0)); w = whale(pts, seed + i, rough, fmt, sub=sub, air=.025, bright=bright); add(x, nrm(w) * max(v for *_, v in N[i:j + 1]), t0 - .10); i = j + 1
+    return x
+def r_sea0():
+    Tt = TB(48); s = seat(bow(sc(S.SWELL), Tt, 41, 'cello', 2, att=.5, rel=.6, vc=8, swell=.5, human=.03), 120., -6., -3., 4.); x = tide(nrm(s), .55) * .36; lo = [q for q in S.SEA0 if m(q[2]) < 60]; hi = [q for q in S.SEA0 if m(q[2]) >= 60]; x += pan(song_of_whales(sc(hi), len(x), 1131), -.25) * .80 + pan(song_of_whales(sc(lo), len(x), 1133, (300, 760, 1700), 1500, .3, .25), .45) * .62; return x + wet_(x, .25)
+def wet_(x, w):   # the far shore of the sea answers
+    y = np.zeros_like(x); add(y, lp(x[:, ::-1], 1800, 1), .62, w); add(y, lp(x, 1100, 1), 1.31, w * .5); return y
+def r_sea(): Tt = TB(48); s = seat(bow(sc(S.SWELL1, 1), Tt, 43, 'cello', 2, att=.34, rel=.5, vc=12, swell=.5, human=.03), 120., -6., -3., 4.); c = bow(sc(S.SEA, 1), Tt, 47, 'cello', 2, port=.26, vc=26, swell=.34); d = bow(sc(S.SEA2, 1), Tt, 49, 'cello', 2, port=.26, vc=22, swell=.34); w = song_of_whales(sc(S.SEA, 1), len(c), 1135, (620, 1250, 2500), 3000, 0, .05); x = tide(nrm(s), .6) * .46 + nrm(c) * .80 + nrm(d) * .40 + pan(w, .12) * .62; return x + wet_(x, .16)
+# ---- the Garden, the Dust
+def r_garden0(): return flute(sc(S.GARDEN0), TB(32), 51, scoop=35, port=.03, dip=.45)
+def r_garden(): return flute(sc(S.GARDEN, 1), T, 55, scoop=35, port=.03, dip=.45)
+def r_dunes0(): return mono(bow(sc(S.orn(S.DUNES0)), TB(32), 61, 'masenqo', 1, port=.11, vc=38)) + .30 * mono(bow(sc([(0, 15.6, 'D4', .5), (16, 15.4, 'D4', .5)]), TB(32), 63, 'masenqo', 1, vc=4))
+def r_dunes(): return mono(bow(sc(S.orn(S.DUNES, .10), 1), T, 65, 'masenqo', 1, port=.10, vc=38)) + .42 * mono(bow(sc(S.tr(S.DUNES, -12), 1), T, 67, 'masenqo', 1, port=.12, vc=24))
+# ---- everybody
+def r_tutti():
+    """everybody has the tune, in four octaves; the chords under it are thin on purpose: for once nobody may miss a note"""
+    vw = bt((0, 2), (13, 2), (16, 1.), (20, .3), (32, .2), (40, .8), (47, 1.2), (49, 2), (64, 2)); P = parts(S.TUTTI, 1); sides = lambda x: ((0, 1), (15.6, 1), (16.4, x), (47.5, x), (48.2, 1), (70, 1))
+    tune = choir({'S': P['S'], 'T': P['T'][0]}, T, vw, 12, 31, breath=.035, att=.07, vib=30, width=1.1); rest = choir({'A': P['A'], 'T': P['T'][1], 'B': P['B']}, T, vw, 8, 32, breath=.035, att=.08, vib=26, width=1.4)
+    b = bow(sc(S.TUTTI_BOW, 1), T, 33, 'cello', 2, port=.10, vc=24) + bow(sc(S.tr(S.TUTTI_BOW, -12), 1), T, 35, 'cello', 2, port=.10, vc=20) * .7 + gain(bow(sc(S.tr(S.TUTTI_BOW, 12), 1), T, 37, 'cello', 2, port=.10, vc=26) * 1.1, *sides(0)); f = flute(sc(S.TUTTI_TOP, 1), T, 39)
+    two = lambda L: sc([(a + k, b_, p, *w) for k in (0, 48) for a, b_, p, *w in L], 1); pipes = gain(organ(two(S.tr(S.th(1, 8), 12)) + two(S.th(1, 8)), T, 'full', 45), *sides(0)); low = gain(organ(two(S.four(['D3', 'B2', 'A2', 'G2'], 1.)) + two(S.four(['A3', 'F4', 'D4', 'D4'], .8)), T, 'full', 47), *sides(0))
+    return tilt(hp(nrm(tune) * .95 + nrm(rest) * .30 + nrm(b) * .56 + pan(nrm(f), .3) * .24 + nrm(pipes) * .40 + nrm(low) * .15, 70, 2), 6000, -1.5)
+STEMS = {'h_nave': (d_nave, 64, 0, 32, 32), 'h_sea': (d_sea, 64, 0, 32, 32), 'h_garden': (d_garden, 64, 0, 32, 32), 'h_dunes': (d_dunes, 64, 0, 32, 32), 'organ_min': (lambda: r_organ(0), 88), 'organ_maj': (lambda: r_organ(1), 88), 'choir_min': (r_choir, 88), 'nave': (r_nave, 104), 'tutti': (r_tutti, 112),
+         'sea_min': (r_sea0, 88, 0, 48, 48), 'sea': (r_sea, 96, 0, 48, 48), 'garden_min': (r_garden0, 64, 0, 32, 32), 'garden': (r_garden, 64), 'dunes_min': (r_dunes0, 64, 0, 32, 32), 'dunes': (r_dunes, 64)}
 
 def hey(p, seed):
     n = int(.62 * SR); out = np.zeros((n, 2)); K = int(.62 * CR) + 2; t = np.arange(K) / CR
@@ -161,5 +205,5 @@ if __name__ == '__main__':
     for k, f in (('drums', drums), ('keys', keys), ('sfx', sfx), ('pads', pads), ('amb', amb)):
         if al or k in a: f()
     for k, v in STEMS.items():
-        if al or 'stems' in a or k in a: x = v[0](); stem(k, x if x.ndim == 1 or v[1] > 64 else mono(x), v[1], *(v[2:] or (0, 64)))
+        if al or 'stems' in a or k in a: t1 = time.time(); x = v[0](); stem(k, x if x.ndim == 1 or v[1] > 64 else mono(x), v[1], *(v[2:] or (0, 64))); print(f'   {time.time() - t1:.0f} s', flush=True)
     tot = sum(os.path.getsize(OUT + f) for f in os.listdir(OUT) if f.endswith('.mp3')); print(f'total {tot / 1048576:.2f} MB, {time.time() - t0:.0f} s')

@@ -107,7 +107,7 @@ export class Audio implements AudioAPI {
   // ------------------------------------------------------------------ one frame
   update(dt: number) {
     this.wall += dt; this.last = typeof performance !== 'undefined' ? performance.now() : 0; const l = this.line; if (l && (l.left -= dt) <= 0) l.end();
-    this.safe('conductor', () => this.c.update(dt)); const { ac, m } = this; if (!ac || !m) { this.idle(dt); return; }
+    this.c.talk = this.speaks; this.safe('conductor', () => this.c.update(dt)); const { ac, m } = this; if (!ac || !m) { this.idle(dt); return; }
     this.safe('frame', () => {
       const now = ac.currentTime; this.ear(now, dt); this.watch(now, dt); if ((ac as any).outputLatency !== undefined) this.c.setLag((ac as any).outputLatency || (ac as any).baseLatency); this.c.afterglow(); if (this.late.length && this.bank.ready.has('sfx')) { const q = this.late.splice(0); for (const e of q) if (this.wall - e.t < 0.9) this.play(e.n, e.o); }
       const cam = this.ctx.camera; if (cam) { cam.getWorldDirection(this.f); this.u.set(0, 1, 0).applyQuaternion(cam.quaternion); const L = ac.listener, p = cam.position; if (L.positionX) { const S = (a: AudioParam, v: number) => a.setTargetAtTime(v, now, 0.02); S(L.positionX, p.x); S(L.positionY, p.y); S(L.positionZ, p.z); S(L.forwardX, this.f.x); S(L.forwardY, this.f.y); S(L.forwardZ, this.f.z); S(L.upX, this.u.x); S(L.upY, this.u.y); S(L.upZ, this.u.z); } else { (L as any).setPosition(p.x, p.y, p.z); (L as any).setOrientation(this.f.x, this.f.y, this.f.z, this.u.x, this.u.y, this.u.z); } }

@@ -1,67 +1,85 @@
 #!/usr/bin/env python3
-"""clash.py [roll.png] : do the songs agree? Written notes of every layer against every other, all sixteen unions of awakened songs, both modes.
-hard = two layers a semitone (or minor ninth) apart for half a beat or longer; soft = major seventh / tritone. Then a roughness model on the same notes."""
+"""clash.py [score.png] : do the songs agree? Every written and every played layer against every other, place by place, asleep and awake; the Deep with all sixteen unions.
+A semitone (or minor ninth) held for half a beat or longer is a clash. And: does anybody play a B before the eighth note has been heard?"""
 import sys, os, re, itertools, numpy as np
-R = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(R, '..')); import score as S; from dsp import m, major
-ts = open(os.path.join(R, '../../../src/audio/score.ts')).read(); LAD = eval(re.search(r'LAD: number\[\]\[\] = (\[\[.*?\]\]);', ts).group(1)); SUB = eval(re.search(r'SUB = (\[.*?\]);', ts).group(1)); KORA = eval(re.search(r'KORA: \[number, number, number\]\[\]\[\] = (\[.*?\]\]\]);', ts, re.S).group(1))
-pit = lambda p, mj: (major(p) if mj else m(p))
-def kora(mj): return [(b * 8 + k / 4, .5, pit(LAD[b][i % 9] + 12 * (i // 9), mj), v) for b in range(8) for k, i, v in KORA[b // 2 % 3]]
-def bass(mj): return [(b * 8, 7.6, pit(SUB[b] + 12, mj), .8) for b in range(8)]
-def flat(parts): return [n for p in parts for n in p]
-def L(mj):
-    md = lambda x: S.mode(x, mj); v = lambda d: md([n for p in d.values() for q in ([p] if isinstance(p[0], tuple) else p) for n in q])
-    return {'organ': md(flat(S.ORGAN(mj))), 'choir': v(S.CHOIR), 'cello': md(S.CELLO), 'flute': md(S.FLUTE), 'masenqo': md(S.MASENQO), 'NAVE': v(S.NAVE), 'SEA': md(S.SEA), 'GARDEN': md(S.GARDEN), 'DUNES': md(S.DUNES), 'TUTTI': v(S.TUTTI), 'kora': kora(mj), 'bass': bass(mj)}
-def grid(notes, q=8):
-    g = [[] for _ in range(64 * q)]
+R = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(R, '..')); import score as S; from dsp import m
+ts = open(os.path.join(R, '../../../src/audio/score.ts')).read(); CH = {k: [int(x) for x in v.split(',')] for k, v in re.findall(r'(\w+) = c\(([\d, ]+)\)', ts)}
+PL = {k: (int(sp), [q.strip() for q in lo.split(',')], [q.strip() for q in hi.split(',')]) for k, sp, lo, hi in re.findall(r'(\w+): \{ span: (\d+), lo: \[(.*?)\], hi: \[(.*?)\] \}', ts)}
+KORA = eval(re.search(r'KORA: \[number, number, number\]\[\]\[\] = (\[.*?\]\]\]);', ts, re.S).group(1)); KEB = eval(re.search(r'KEBERO: \[number, string, number\]\[\]\[\] = (\[.*?\]\]\]);', ts, re.S).group(1)); FRM = eval(re.search(r'FRAME: \[number, string, number\]\[\] = (\[.*?\]\]);', ts).group(1)); HAT = eval(re.search(r'HATS: \[number, number\]\[\] = (\[.*?\]\]);', ts).group(1)); KB = eval(re.search(r'KICKB: \[number, number\]\[\] = (\[.*?\]\]);', ts).group(1))
+def drums(w, mj, n=48):
+    """(beat, lane 0 low .. 2 high, strength): what hands and feet do in each world"""
+    o = []
+    for b in range(0, n, 4):
+        if w == 'nave' and mj: o += [(b + i, 0, 1.) for i in range(4)] + [(b + 1, 1, .8), (b + 3, 1, .8)] + [(b + s / 4, 2, v) for s, v in HAT]
+        if w == 'garden' and mj: o += [(b + s / 4, 0, v * .5) for s, v in KB] + [(b + s / 4, 2, .5) for s in (0, 3, 6, 10, 13)]
+        if w == 'dunes': o += [(b + k / 3, {'dum': 0, 'tek': 2}[d], v) for k, d, v in FRM] + ([(b + k / 3, {'lo': 0, 'mid': 1, 'slap': 2}[d], v) for k, d, v in KEB[2 if b // 4 % 4 == 3 else b // 4 % 2]] if mj else [])
+    return o
+RIFF = eval(re.search(r'RIFF: \[number, number, number\]\[\] = (\[.*?\]\]);', ts).group(1)); ROLL = eval(re.search(r'ROLL: \[number, number, number\]\[\]\[\] = (\[.*?\]\]\]);', ts).group(1))
+NN = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']; nm = lambda p: NN[int(round(p)) % 12] + str(int(round(p)) // 12 - 1); up3 = lambda p, mj: S.up3(p) if mj else p
+def chord(w, b, mj): sp, lo, hi = PL[w]; l = hi if mj else lo; return CH[l[int(b % (sp * len(l)) // sp)]]
+def lad(w, b, i, mj): l = chord(w, b, mj)[1:]; return l[i % len(l)] + 12 * (i // len(l))
+def bass(w, mj, n=96): return [(b, 3.8, chord(w, b, mj)[0] + 12, .8) for b in range(0, n, 4)]
+def flat(d, mj): return S.mode([n for p in (d.values() if isinstance(d, dict) else [d]) for q in ([p] if isinstance(p[0], tuple) else p) for n in q], mj)
+def rep(l, cyc, n=96): return [(a + k * cyc, b, p, *v) for k in range(n // cyc + 1) for a, b, p, *v in l if a + k * cyc < n]
+def kora(w, mj, n=96):
+    if w != 'garden': return [(b * 8 + k / 4, .5, lad(w, b * 8 + k / 4, i, mj), v) for b in range(n // 8) for k, i, v in KORA[b // 2 % 3]]
+    return [(k / 4, .24 if k % 3 == 0 and mj else .45, (67, 62, 66 if mj else 65)[k % 3], .5) for k in range(n * 4)] + [(b, .9, lad(w, b, (0, 1)[b // 2 % 2], mj), .8) for b in range(0, n, 2)]
+def roll(mj, n=96): return [(b * 3 + k / 2, .5, lad('sea', b * 3, i, mj) + (12 if mj else 0), v) for b in range(n // 3) for k, i, v in ROLL[b % 2]]
+def lesson(w, mj, n=96, whole=False):
+    o = []
+    for d in range(n * 2):
+        if w in S.FRAG: a, b = S.FRAG[w]; f = S.THEME[a - 1:b]; p = m(f[d % 3][2]) + [0, 0, 12, 0, 12, 12][d // 3 % 6]
+        else:
+            if d % 8 == 7 and not whole: continue
+            p = m(S.THEME[d % 8][2]) + (12 if d // 8 % 2 else 0)
+        o.append((d * .5, .45, up3(p, mj), .9))
+    return o
+ONE = [(0, 96, 57, .5), (0, 96, 69, .9), (0, 96, 81, .3)]
+def layers(w, mj):
+    if w == 'nave': d = {'organ': rep(flat(S.ORGAN[mj], mj), 64), **({'NAVE': rep(flat(S.NAVE, 1), 64), 'riff': [(b * 8 + k / 4, .4, lad(w, b * 8, i, 1), v) for b in range(12) for k, i, v in RIFF]} if mj else {'choir': rep(flat(S.CHOIR, 0), 64)})}
+    elif w == 'sea': d = {'strings': rep(flat(S.SWELL1 if mj else S.SWELL, mj), 48), 'roll': roll(mj), **({'SEA': rep(flat(S.SEA, 1), 48), 'men': rep(flat(S.SEA2, 1), 48)} if mj else {'whales': rep(flat(S.SEA0, 0), 48)})}
+    elif w == 'garden': d = {'kora': kora(w, mj), **({'GARDEN': rep(flat(S.GARDEN, 1), 64)} if mj else {'flute': rep(flat(S.GARDEN0, 0), 32)})}
+    else: d = {'fiddle': rep(flat(S.orn(S.DUNES if mj else S.DUNES0), mj), 64 if mj else 32), 'krar': [(b, .5, lad(w, b, 3 + b % 4, mj), .5) for b in range(96)]}
+    return {**d, 'bass': bass(w, mj), 'one': ONE, 'tune': lesson(w, mj)}
+def deep(on): return {**{'h_' + w: rep(S.DOOR[w], 32) for w in on}, **({'kora': kora('deep', 0)} if 'garden' in on else {}), 'bass': bass('deep', 0), 'one': ONE, 'tune': lesson('deep', 0)}
+def eye(): return {'TUTTI': flat(S.TUTTI, 1), 'strings': flat(S.TUTTI_BOW, 1), 'top': flat(S.TUTTI_TOP, 1), 'kora': kora('full', 1, 64), 'bass': bass('full', 1, 64)}
+def grid(notes, q=12, n=96):
+    g = [set() for _ in range(n * q)]
     for a, b, p, *v in notes:
-        for i in range(int(round(a * q)), int(round((a + b) * q))): g[i % (64 * q)].append((round(p), v[0] if v else .8))
+        for i in range(int(round(a * q)), min(n * q, int(round((a + b) * q)))): g[i].add(round(p))
     return g
-def pair(A, B, q=8):
-    run = {}; hard = []; soft = 0
+def pair(A, B, q=12):
+    run = {}; hard = []
     for i, (a, b) in enumerate(zip(A, B)):
-        now = set()
-        for (p, u), (r, w) in itertools.product(a, b):
-            d = abs(p - r)
-            if d in (1, 13): now.add((p, r))
-            elif d in (6, 11): soft += 1 / q
+        now = {(x, y) for x in a for y in b if abs(x - y) in (1, 13)}
         for k in list(run):
             if k not in now:
                 n = run.pop(k)
-                if n >= q * .5: hard.append((round((i - n) / q, 2), n / q, *k))
+                if n >= q * .5 - 1e-9: hard.append((round((i - n) / q, 2), round(n / q, 2), *k))
         for k in now: run[k] = run.get(k, 0) + 1
-    for k, n in run.items():
-        if n >= q * .5: hard.append((round(64 - n / q, 2), n / q, *k))
-    return hard, soft
-NN = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']; nm = lambda p: NN[p % 12] + str(p // 12 - 1)
-def rough(notes):   # Sethares roughness of six harmonics each
-    f = np.concatenate([440 * 2 ** ((p - 69) / 12) * np.arange(1, 7) for p, _ in notes]); a = np.concatenate([v * .75 ** np.arange(6) for _, v in notes]); F = np.minimum.outer(f, f); s = .24 / (.021 * F + 19); d = np.abs(np.subtract.outer(f, f)); A = np.minimum.outer(a, a); return float((A * (np.exp(-3.5 * s * d) - np.exp(-5.75 * s * d))).sum() / 2) / len(notes)
-HUB = {'nave': ['organ', 'choir'], 'sea': ['cello'], 'garden': ['flute', 'kora'], 'dunes': ['masenqo']}
+    return hard + [(round(len(A) / q - n / q, 2), round(n / q, 2), *k) for k, n in run.items() if n >= q * .5]
+def clashes(d): G = {k: grid(v) for k, v in d.items()}; o = {(a, b): pair(G[a], G[b]) for a, b in itertools.combinations(d, 2)}; o.update({(k, k): pair(g, g) for k, g in G.items()}); return {k: v for k, v in o.items() if v}
+def bs(d): return sum(1 for v in d.values() for _, _, p, *_ in v if round(p) % 12 == 11)
 if __name__ == '__main__':
-    for mj in (False, True):
-        G = {k: grid(v) for k, v in L(mj).items()}; print('\n', 'MAJOR' if mj else 'MINOR', ': pairs with hard clashes (beat, length, notes) ; soft beats')
-        P = [('organ', 'choir')] + [(a, b) for a, b in itertools.combinations(['organ', 'choir', 'cello', 'flute', 'masenqo', 'kora', 'bass'], 2) if (a, b) != ('organ', 'choir')] + ([('NAVE', 'organ'), ('NAVE', 'bass'), ('SEA', 'choir'), ('SEA', 'cello'), ('SEA', 'bass'), ('SEA', 'kora'), ('GARDEN', 'choir'), ('GARDEN', 'kora'), ('GARDEN', 'bass'), ('DUNES', 'choir'), ('DUNES', 'bass'), ('TUTTI', 'organ'), ('TUTTI', 'cello'), ('TUTTI', 'kora'), ('TUTTI', 'bass'), ('TUTTI', 'flute'), ('TUTTI', 'masenqo')] if mj else [])
-        for a, b in P:
-            h, s = pair(G[a], G[b])
-            if h or s > 12: print(f'  {a:8s}{b:8s} hard {len(h)}  soft {s:4.1f}  ', ' '.join(f'{t:g}:{n:g}b {nm(p)}/{nm(r)}' for t, n, p, r in h[:7]))
-        print('  roughness per union (mean, worst 5 %), relative to the organ alone'); base = np.mean([rough(x) for x in G['organ'][::4] if x])
-        for k in range(1, 16):
-            on = [s for i, s in enumerate(HUB) if k >> i & 1]; ls = [l for s in on for l in HUB[s]] + ['bass']; r = np.array([rough(sum((G[l][i] for l in ls), [])) for i in range(0, 512, 4)]); n = sum(len(pair(G[a], G[b])[0]) for a, b in itertools.combinations(ls, 2)); print(f'   {"+".join(on):26s} {r.mean()/base:4.2f} {np.percentile(r,95)/base:4.2f}  hard {n}')
-    one = [(0, 64, 57, .5), (0, 64, 69, .9), (0, 64, 81, .3)]; print('\n the one note under everything: beats in which a layer leans on it by a semitone')
-    for mj in (False, True):
-        G = {k: grid(v) for k, v in L(mj).items()}; print('  ', 'major' if mj else 'minor', ' '.join(f"{k} {sum(any(abs(p - q) == 1 for p, _ in c for q in (57, 69, 81)) for c in g) / 8:.1f}" for k, g in G.items()))
-    MEL = eval(re.search(r'MELODY = (\[.*?\]);', ts).group(1)); AV = eval(re.search(r'AVOID: number\[\]\[\] = (\[.*?\]\]);', ts).group(1)); SC = [2, 4, 5, 9, 10]
-    def degree(n, beat, mj, base=62):
-        p = base + 12 * (n // 5) + SC[n % 5] - 2; c = AV[int(beat % 64 // 8)]
-        if not mj and p % 12 in c: p += -1 if p % 12 in (10, 5) else -2
-        return pit(p, mj)
-    tune = lambda mj, step=.5: [(i * step, step * .9, degree(d, i * step, mj), .9) for i, d in enumerate(MEL * 4)][:int(64 / step)]
-    for mj in (False, True):
-        G = {k: grid(v) for k, v in L(mj).items()}; t = grid(tune(mj)); print('   the collected tune against', 'major' if mj else 'minor', ' '.join(f"{k} {len(pair(t, g)[0])}" for k, g in G.items()))
+    tot = b = 0; W = ('nave', 'sea', 'garden', 'dunes')
+    for mj in (0, 1):
+        for w in W:
+            d = layers(w, mj); c = clashes(d); n = sum(map(len, c.values())); tot += n; b += bs(d); print(f'{w:7s}{"awake " if mj else "asleep"} {len(d)} layers, semitones held for half a beat or longer: {n}' + ''.join(f'   {x}/{y} ' + ' '.join(f'{t:g}:{l:g}b {nm(p)}/{nm(r)}' for t, l, p, r in v[:4]) for (x, y), v in c.items()))
+    U = []
+    for k in range(16): on = [w for i, w in enumerate(W) if k >> i & 1]; d = deep(on); c = clashes(d); U.append((sum(map(len, c.values())), '+'.join(on) or 'nobody')); b += bs(d); [print('   ', U[-1][1], k2, v[:3]) for k2, v in c.items()]
+    print(f'the Deep, all sixteen unions: {sum(n == 0 for n, _ in U)} without a held semitone, worst {max(U)[0]} ({max(U)[1]})'); d = eye(); c = clashes(d); print(f'eye.drop, everybody: semitones held for half a beat or longer: {sum(map(len, c.values()))}' + ''.join(f'   {x}/{y} ' + ' '.join(f'{t:g}:{l:g}b {nm(p)}/{nm(r)}' for t, l, p, r in v[:4]) for (x, y), v in c.items())); print(f'the note B: written {b} times before `eye.drop` in all places, {bs(d)} times in it')
     if len(sys.argv) > 1:
-        from sheet import Image, ImageDraw, F; col = {'organ': '#9b7bff', 'choir': '#d9b8ff', 'cello': '#39b6ff', 'flute': '#66e08a', 'masenqo': '#ff9a3c', 'kora': '#2f6b43', 'bass': '#777788', 'NAVE': '#b58cff', 'SEA': '#39b6ff', 'GARDEN': '#66e08a', 'DUNES': '#ff9a3c', 'TUTTI': '#ffd9a0', 'one': '#ffffff', 'tune': '#ff5c8a'}; A = L(False); B_ = L(True); A['one'] = B_['one'] = one; A['tune'] = tune(False); B_['tune'] = tune(True); im = Image.new('RGB', (1280, 30 + 6 * 205), '#0b0b12'); d = ImageDraw.Draw(im); lo, hi = 27, 92
-        for r, (t, D, ls) in enumerate([('hub, minor: the lines of four worlds, the arpeggio, the one note', A, ['bass', 'kora', 'organ', 'choir', 'cello', 'flute', 'masenqo', 'one']), ('nave awake', B_, ['bass', 'NAVE', 'one']), ('sea awake', B_, ['bass', 'SEA', 'one']), ('garden awake', B_, ['bass', 'kora', 'GARDEN', 'one']), ('dunes awake', B_, ['bass', 'DUNES', 'one']), ('the tune of the collected lights (one every half beat), over everything', B_, ['bass', 'TUTTI', 'tune', 'one'])]):
-            y0 = 26 + r * 205; H = 176; X = lambda b: 40 + b / 64 * 1225; Y = lambda p: y0 + H * (1 - (p - lo) / (hi - lo)); d.rectangle([40, y0, 1265, y0 + H], fill='#13121b'); [d.line([(X(b), y0), (X(b), y0 + H)], fill='#3a3a4a' if b % 8 == 0 else '#1d1c28') for b in range(0, 65, 4)]; [d.text((36, Y(m(q))), q, fill='#99a', font=F(9), anchor='rm') for q in ('D2', 'D3', 'A3', 'D4', 'A4', 'D5', 'A5', 'D6')]
-            for n in ls:
-                for a, b, p, *v in D[n]: k = .35 + .65 * min(1, v[0] if v else .8); c = tuple(int(int(col[n][i:i + 2], 16) * k) for i in (1, 3, 5)); d.rectangle([X(a), Y(p + .45), X(a + b * .97), Y(p - .45)], fill=c)
-            d.text((40, y0 - 3), t + '   [' + ', '.join(ls) + ']', fill='#eee', font=F(11), anchor='lb')
+        from sheet import Image, ImageDraw, F
+        COL = {'nave': '#b58cff', 'sea': '#39b6ff', 'garden': '#66e08a', 'dunes': '#ff9a3c'}; rows = [(w, mj, layers(w, mj)) for w in W for mj in (0, 1)]; H = 150; im = Image.new('RGB', (1280, 34 + len(rows) * (H + 30)), '#0b0b12'); d = ImageDraw.Draw(im); lo, hi = 20, 92; n = 48; SP = {'nave': 16, 'sea': 3, 'garden': 4, 'dunes': 4}; SAY = {('nave', 0): 'four-bar chords of organ and choir, no beat at all', ('nave', 1): 'the look, thrown from sopranos to men, over a kick', ('sea', 0): 'six-eight; whales slide F G D over a swell', ('sea', 1): 'six-eight, never a kick; cello, whales and rolling glass', ('garden', 0): 'kora: G D F in sixteenths against four, always turning', ('garden', 1): 'the leaf turns on in flute and strings', ('dunes', 0): 'twelve-eight, one drone, an E flat against the D', ('dunes', 1): 'twelve-eight, hands on skin, F sharp and E flat'}
+        for r, (w, mj, L) in enumerate(rows):
+            y0 = 30 + r * (H + 30); X = lambda b: 40 + b / n * 1225; Y = lambda p: y0 + H * (1 - (p - lo) / (hi - lo)); d.rectangle([40, y0, 1265, y0 + H], fill='#13121b'); [d.line([(X(b), y0), (X(b), y0 + H)], fill='#3a3a4a' if b % (SP[w] * (1 if w == 'nave' else 4)) == 0 else '#20202c') for b in range(0, n + 1, SP[w])]; [d.text((36, Y(m(q))), q, fill='#99a', font=F(9), anchor='rm') for q in ('D2', 'D3', 'A3', 'D4', 'A4', 'D5', 'A5')]
+            for t, ln, v in drums(w, mj): c = tuple(int(200 * (.35 + .65 * v)) for _ in range(3)); d.rectangle([X(t), y0 + H - 5 - ln * 6, X(t) + 4, y0 + H - 2 - ln * 6], fill=c)
+            if not drums(w, mj): d.text((44, y0 + H - 3), 'no drum' + (', ever' if w == 'sea' else ''), fill='#777788', font=F(10), anchor='lb')
+            for k, v in sorted(L.items(), key=lambda q: q[0] != 'one'):
+                if k == 'tune': continue
+                lead = k in ('NAVE', 'choir', 'SEA', 'whales', 'GARDEN', 'flute', 'fiddle') or (k == 'kora' and w == 'garden'); base = COL[w] if lead else '#ffffff' if k == 'one' else '#6d6d80'
+                for a, b, p, *q in v:
+                    if a >= n: continue
+                    g = (.45 + .55 * min(1, q[0] if q else .8)) * (1 if lead else .30 if k == 'one' else .75); c = tuple(int(int(base[i:i + 2], 16) * g) for i in (1, 3, 5)); h = .30 if k == 'one' else .5; d.rectangle([X(a), Y(p + h), max(X(a) + 1.5, X(min(n, a + b * .97))), Y(p - h)], fill=c)
+            d.text((40, y0 - 3), f'{w}, {"awake" if mj else "asleep"}:  {SAY[(w, mj)]}', fill='#eee', font=F(12), anchor='lb')
         im.save(sys.argv[1])

@@ -1,55 +1,80 @@
 """
-LUCY: the score. One tempo, one sixteen-bar cycle, one theme cut into four quarters.
+LUCY: the score, round 3. THE UNIVERSE HUMS A MELODY WHOSE LAST NOTE IS MISSING.
 
-  112 bpm, 4/4 (the dunes feel it in 12/8).  Bars 1-8 fall (memory), bars 9-16 climb by step (looking up):
-     minor   Dm9  | Bbmaj7#11 | Gm9 | Asus(b9) | Fmaj7/6 | Gm9 | Asus | Bbmaj7#11 ->
-     major   D6/9 | Bm11      | Gmaj9 | A9sus  | D/F#    | Gmaj9 | A9sus | Bm11  ->
-  Everything melodic uses the five notes of Tizita, D E F A Bb. Awakening moves two of them by a semitone (F#, B)
-  and the whole world turns major without a single line being rewritten.
+  THE THEME, eight notes, four bars, short-LONG | short-short-long | short-LONG | LONG:
 
-  THEME: four breaths, each looks higher (A, Bb, D, F). Every song keeps one of them:
-     nave bars 1-4, sea 5-8, garden 9-12, dunes 13-16. Only when all four are awake is the sentence complete.
-Times are in beats, pitches are written in the minor form.
+        D A - - | F G D - - | F A - - - | B - - -
+        1 2       3 4 5       6 7         8
+
+  1-2 the look: from the ground (D) to the star (A).  3-5 what is it? and down to the ground again.  6-7 she climbs back and rests on the star.
+  8 is missing. The A that is held under the whole work since round 2 IS the seventh note, waiting for it.
+  Two modes of the same five places:  asleep D F G A C (bati, no semitone anywhere), awake D E F# A (tizita), and the fifth place, B, does not exist
+  in this universe before `eye.drop`: nobody plays it, no chord contains it. The chord on G therefore stands everywhere without its third; the eighth note is that third.
+
+  112 bpm for all. nave: chords of four bars.  sea: 6/8, bars of three beats, cycle of 48.  garden: 4/4 with a cell of three that keeps turning.
+  dunes: 12/8 over one drone, with an E flat against the D.  Times in beats, pitches as they sound asleep (F becomes F# when a world wakes).
 """
 from dsp import m, major
 BPM = 112.; BEAT = 60 / BPM; CYCLE = 64
-ROOTS = ['D', 'Bb', 'G', 'A', 'F', 'G', 'A', 'Bb']     # two bars each
-T1 = [(0, 3, 'D4'), (3, 3, 'F4'), (6, 4, 'A4'), (10, 2, 'F4'), (12, 3.6, 'E4')]
-T2 = [(16, 3, 'D4'), (19, 3, 'F4'), (22, 4, 'Bb4'), (26, 2, 'A4'), (28, 3.6, 'E4')]
-T3 = [(32, 3, 'F4'), (35, 3, 'A4'), (38, 4, 'D5'), (42, 2, 'Bb4'), (44, 3.6, 'A4')]
-T4 = [(48, 3, 'A4'), (51, 3, 'D5'), (54, 3, 'E5'), (57, 3, 'F5'), (60, 2, 'E5'), (62, 1.9, 'D5')]
-THEME = T1 + T2 + T3 + T4
+THEME = [(0, 1, 'D4'), (1, 3, 'A4'), (4, 1, 'F4'), (5, .5, 'G4'), (5.5, 2.5, 'D4'), (8, 1, 'F4'), (9, 3, 'A4'), (12, 4, 'B4')]
+FRAG = {'nave': (1, 3), 'sea': (3, 5), 'garden': (4, 6), 'dunes': (5, 7)}          # which notes each world remembers
+def th(a=1, b=8, t0=0., k=1., semis=0, v=1., gap=.06):
+    """notes a..b of the theme from beat t0, k times as slow, moved by semis"""
+    o0 = THEME[a - 1][0]; return [(t0 + (s - o0) * k, d * k - (gap if i in (2, 4, 5, 7, 8) else 0), m(p) + semis, v[i - a] if isinstance(v, (list, tuple)) else v) for i, (s, d, p) in enumerate(THEME, 1) if a <= i <= b]
 def tr(line, semis): return [(a, b, m(p) + semis, *v) for a, b, p, *v in line]
 def vel(line, v): return [(a, b, p, v) for a, b, p, *_ in line]
-def mode(line, maj): return [(a, b, major(p) if maj else m(p), *v) for a, b, p, *v in line]
+def up3(p): p = m(p); return p + 1 if round(p) % 12 == 5 else p                     # asleep -> awake: only the third moves
+def mode(line, maj): return [(a, b, up3(p) if maj else m(p), *v) for a, b, p, *v in line]
 def sec(line, pre): return [(a * BEAT + pre, b * BEAT, p, *v) for a, b, p, *v in line]
-def hold(names, beats=8, v=1., gap=.35): return [(i * beats, beats - gap, n, v) for i, n in enumerate(names) if n]
-def both(minor, maj_): return lambda mj: maj_ if mj else minor
+def hold(names, beats=16, v=1., gap=.6): return [(i * beats, beats - gap, n, v) for i, n in enumerate(names) if n]
 
-# --- the four lines of the hub, true counterpoint over the cycle ----------------------------------------------
-ORGAN = both([hold(['D3', 'Bb2', 'G2', 'A2', 'F2', 'G2', 'A2', 'Bb2']), hold(['A3', 'F3', 'D3', 'E3', 'A3', 'D3', 'E3', 'F3']), hold(['D4', 'D4', 'F4', 'D4', 'D4', 'F4', 'D4', 'D4']), hold([None, None, 'A4', 'E4', 'A4', 'Bb3', 'A4', 'F4'], v=.8)],
-             [hold(['D3', 'Bb2', 'G2', 'A2', 'F2', 'G2', 'A2', 'Bb2']), hold(['A3', 'F3', 'D3', 'E3', 'A3', 'D3', 'E3', 'F3']), hold(['E4', 'D4', 'Bb3', 'D4', 'D4', 'Bb3', 'Bb3', 'D4']), hold([None, None, 'F4', 'E4', 'E4', 'F4', 'E4', 'F4'], v=.8)])
-CHOIR = {'S': vel(T1, 1.) + [(16, 7.6, 'A4', .5), (24, 1.8, 'Bb4', .5), (26, 5.6, 'A4', .5), (32, 7.6, 'A4', .5), (40, 3.8, 'Bb4', .55), (44, 3.6, 'A4', .55), (48, 7.6, 'E4', .6), (56, 7.6, 'F4', .7)],
-         'A': [(0, 7.6, 'D4', .6), (8, 7.6, 'D4', .6), (16, 7.6, 'F4', .5), (24, 7.6, 'D4', .5), (32, 7.6, 'D4', .5), (40, 7.6, 'F4', .5), (48, 7.6, 'D4', .6), (56, 7.6, 'D4', .6)],
-         'T': hold(['A3', 'F3', 'D3', 'E3', 'A3', 'D3', 'E3', 'F3'], v=.6), 'B': hold(['D3', 'Bb2', 'G2', 'A2', 'F2', 'G2', 'A2', 'Bb2'], v=.7)}
-CELLO = [(0, 6, 'A3', .7), (6, 4, 'F3', .75), (10, 5.7, 'D3', .7), *vel(tr(T2, -12), 1.), (32, 6, 'A3', .7), (38, 6, 'F3', .65), (44, 3.7, 'D3', .6), (48, 6, 'E3', .7), (54, 2, 'D3', .75), (56, 7.6, 'Bb2', .85)]
-FLUTE = [(13, .5, 'A5', .6), (13.5, .5, 'Bb5', .6), (14, 1, 'A5', .7), (15, .5, 'D5', .6), (15.5, 1.3, 'E5', .6), (29, .5, 'D5', .6), (29.5, .5, 'E5', .65), (30, 1.4, 'A5', .7), *vel(tr(T3, 12), 1.)]
-def orn(line, q=.11, step=2):   # masenqo: a quick upper neighbour before the long notes, a quarter tone shy
+# ---- THE DEEP: four doors, one phrase at half speed (32 beats). After the seventh note eight beats of nothing: exactly the eighth
+DOOR = {'nave': th(1, 3, 0, 2, 0, [.85, 1., .42]), 'sea': th(3, 5, 8, 2, 0, [.75, 1.45, .85]), 'garden': th(4, 6, 10, 2, 0, [1.05, .8, .95]), 'dunes': th(5, 7, 11, 2, 0, [.28, .6, 1.])}
+
+# ---- THE NAVE: four chords of four bars. The highest voice says D, A, F so slowly that nobody notices; over the fourth chord the top stays open
+ORGAN = {0: [hold(['D3', 'F2', 'A2', 'G2']), hold(['A3', 'C3', 'D3', 'D3']), hold(['D4', 'F3', 'A3', 'G3'], v=.9), hold([None, 'C4', 'D4', 'D4'], v=.8)],
+         1: [hold(['D3', 'F2', 'A2', 'G2']), hold(['A3', 'D3', 'E3', 'D3']), hold(['D4', 'A3', 'A3', 'A3'], v=.9), hold(['E4', 'D4', 'D4', 'F4'], v=.8)]}
+CHOIR = {'S': [(0, 15.2, 'D4', .75), (16, 15.2, 'A4', 1.), (32, 14.6, 'F4', .85)], 'A': [(0, 15.2, 'A3', .6), (16, 15.2, 'F4', .6), (32, 14.6, 'D4', .6), (48, 14., 'D4', .5)],
+         'T': hold(['F3', 'C4', 'A3', 'G3'], v=.6), 'B': hold(['D3', 'F3', 'A2', 'G2'], v=.7)}
+#      awake: sopranos and men throw the look to each other, and every time it is caught a little higher
+N3 = lambda t, s=0, v=1., last=3.4: [(t, 1, m('D4') + s, .85 * v), (t + 1, 2.94, m('A4') + s, v), (t + 4, last, m('F4') + s, .9 * v)]
+NAVE = {'S': N3(0) + N3(16) + N3(32, 0, 1.05) + [(40, 1, 'D4', .9), (41, 6.6, 'A4', 1.05)] + [(48, 1, 'D4', 1.), (49, 2.94, 'A4', 1.05), (52, 3.9, 'F4', 1.), (56, 1, 'A4', 1.05), (57, 6.4, 'D5', 1.1)],
+        'A': hold(['A3', 'D4', 'D4', 'D4'], v=.5), 'T': N3(8, -12, .95) + N3(24, -12, .95) + [(32, 15.2, 'A3', .6)] + N3(56, -12, 1., 3.2), 'B': hold(['D3', 'F3', 'A2', 'G2'], v=.75)}
+
+# ---- THE SEA: 6/8 (a bar is three beats), sixteen bars. F goes up to G and sinks to D: no instrument holds the G, it is only the crest of the wave
+def wave(t, s=0, v=1., a=3., b=.9, c=5.): return [(t, a, m('F4') + s, .85 * v), (t + a, b, m('G4') + s, v), (t + a + b, c, m('D4') + s, .9 * v)]
+SWELL = [(i * 12 + j * 3, 2.9, n, [.9, .6, .8, .5][j]) for i, c in enumerate((('D2', 'A2', 'D3'), ('F2', 'C3', 'A3'), ('C3', 'G3', 'D3'), ('G2', 'D3', 'G3'))) for n in c for j in range(4)]
+SWELL1 = [(i * 12 + j * 3, 2.9, n, [.9, .6, .8, .5][j]) for i, c in enumerate((('D2', 'A2', 'F3'), ('F2', 'D3', 'A3'), ('A2', 'E3', 'D3'), ('G2', 'D3', 'A3'))) for n in c for j in range(4)]
+SEA0 = wave(3) + wave(15, -12, .8) + wave(27, 0, .95)
+SEA = wave(0, 0, 1., 3, .45, 5.4) + wave(12, 0, 1.05, 4.5, .45, 5.5) + [(24, 1.5, 'D4', .9)] + wave(25.5, 0, 1.1, 4.5, .45, 4.9) + [(36, 3, 'A4', 1.1), (39, 2.5, 'F4', 1.), (41.5, .45, 'G4', 1.), (41.95, 5.2, 'D4', .95)]
+SEA2 = tr(wave(6, 0, .8, 3, .45, 5.2) + wave(18, 0, .85, 3, .45, 5.2) + wave(30, 0, .9, 3, .45, 5.2), -12) + [(0, 5.5, 'A2', .5), (42, 5.5, 'G2', .6)]
+
+# ---- THE GARDEN: G D F is a leaf that keeps turning; the flute lets go of it and it turns on in the strings (KORA cells in score.ts)
+def turn(t, n, last, hi=12, v=.9, q=.25): cell = ['G4', 'D4', 'F4']; return [(t + i * q, q * .98, m(cell[i % 3]) + hi, v * (.72 + .28 * (i % 3 == 0))) for i in range(n)] + [(t + n * q, last, m(cell[n % 3]) + hi, v)]
+GARDEN0 = turn(1, 5, 3.6) + turn(9, 8, 3.2) + turn(17, 4, 4.6, v=.85) + [(25, .5, 'A5', .7), (25.5, .25, 'G5', .7), (25.75, .25, 'D5', .7), (26, 3.5, 'F5', .8)]
+GARDEN = turn(0, 2, 1.4) + [(2, 1.9, 'A5', 1.)] + turn(4, 5, 2.5) + turn(8, 8, 1.9) + [(12, 1, 'D5', .9), (13, 2.6, 'A5', 1.)] + turn(16, 2, 1.4) + [(18, 1.9, 'A5', 1.)] + turn(20, 5, 2.5) + [(24, 1.5, 'E5', .9), (25.5, .5, 'F5', .9), (26, 2, 'A5', 1.), (28, 3.4, 'D5', .9)] \
+    + turn(32, 11, 1.) + [(36, 1, 'D5', .9), (37, 2.8, 'A5', 1.05)] + turn(40, 8, 1.8) + [(44, 1, 'F5', .95), (45, 2.8, 'A5', 1.05)] + [(48, 1, 'D5', 1.), (49, 1.5, 'A5', 1.1), (50.5, .5, 'A5', 1.), (51, 1, 'D6', 1.1), (52, 3.6, 'A5', 1.05)] + turn(56, 8, 1.) + [(59, 1, 'F5', .9), (60, 3.3, 'A5', .95)]
+
+# ---- THE DUST: twelve-eight, one drone, the fiddle bends D F A, and an E flat leans on the D
+TR = 1 / 3
+def bend(t, s=0, v=1., last=3.2): return [(t, 1, m('D4') + s, .9 * v), (t + 1, TR, m('Eb4') + s, .8 * v), (t + 1 + TR, 2 * TR, m('D4') + s, .85 * v), (t + 2, 2 * TR, m('D4') + s, .8 * v), (t + 2 + 2 * TR, TR, m('Eb4') + s, .8 * v), (t + 3, 1, m('F4') + s, .95 * v), (t + 4, last, m('A4') + s, v)]
+DUNES0 = bend(0) + [(10, 2 * TR, 'A4', .7), (10 + 2 * TR, TR, 'F4', .7), (11, TR, 'Eb4', .7), (11 + TR, 3.6, 'D4', .8)] + bend(16, 0, 1.05, 4.6) + [(25, 2 * TR, 'F4', .7), (25 + 2 * TR, TR, 'Eb4', .7), (26, 4.2, 'D4', .75)]
+DUNES = bend(0, 12, .95) + [(8, 2 * TR, 'A5', .9), (8 + 2 * TR, TR, 'F5', .9), (9, TR, 'Eb5', .85), (9 + TR, 1.6, 'D5', .9), (11, TR, 'Eb5', .85), (11 + TR, 2 * TR, 'D5', .85), (12, 3.2, 'A4', .9)] + bend(16, 12, 1.) + [(24, 1, 'A5', 1.), (25, 1, 'F5', .95), (26, TR, 'Eb5', .9), (26 + TR, 4.2, 'D5', .95)] \
+    + [(32 + i * 2 + j, q, p, .9 + .03 * i) for i, (x, y) in enumerate((('D5', 'F5'), ('F5', 'A5'), ('D5', 'F5'), ('F5', 'A5'))) for j, q, p in ((0, 2 * TR, x), (2 * TR, TR, 'Eb5'), (1, .95, y))] + [(40, 3.4, 'D6', 1.1), (44, 1, 'A5', 1.), (45, TR, 'F5', .95), (45 + TR, TR, 'Eb5', .9), (45 + 2 * TR, 1.9, 'D5', .95)] + bend(48, 12, 1.1, 4.2) + [(57, TR, 'F5', .9), (57 + TR, TR, 'Eb5', .9), (57 + 2 * TR, 5.4, 'D5', .95)]
+def orn(line, q=.10, step=1):   # the fiddle: a quick upper neighbour before the long notes, a quarter tone shy
     o = []
     for a, b, p, *v in line:
-        if b >= 1.5: o += [(a, q, m(p) - .1, *v), (a + q, q, m(p) + step - .5, *v), (a + 2 * q, b - 2 * q, p, *v)]
+        if b >= 2.5: o += [(a, q, m(p) - .1, *v), (a + q, q, m(p) + step - .3, *v), (a + 2 * q, b - 2 * q, p, *v)]
         else: o.append((a, b, p, *v))
     return o
-TR = 1 / 3
-MASENQO = [(44, 2 * TR, 'D4', .5), (44 + 2 * TR, TR, 'E4', .5), (45, 2 * TR, 'F4', .6), (45 + 2 * TR, TR, 'E4', .6), (46, 1.6, 'A4', .75), *orn(vel(T4, 1.))]
-# --- what each world sings once it is awake (its own quarter, unfolded over the cycle) ----------------------------
-NAVE = {'S': vel(T1, 1.) + [(22, 4, 'Bb4', .55), (26, 5.6, 'A4', .55), (32, 3, 'E4', .9), (35, 3, 'A4', .95), (38, 4, 'Bb4', 1.), (42, 2, 'A4', .95), (44, 3.6, 'F4', .9), (48, 3, 'A4', 1.), (51, 3, 'Bb4', 1.05), (54, 4, 'D5', 1.1), (58, 2, 'Bb4', 1.), (60, 3.6, 'A4', .95)],
-        'A': [(0, 7.6, 'E4', .7), (8, 7.6, 'D4', .7), (22, 9.6, 'D4', .5), (32, 7.6, 'D4', .7), (40, 7.6, 'D4', .75), (48, 7.6, 'E4', .8), (56, 7.6, 'F4', .8)],
-        'T': hold(['A3', 'F3', None, 'E3', 'A3', 'Bb3', 'Bb3', 'D4'], v=.75), 'B': hold(['D3', 'Bb2', 'G2', 'A2', 'F2', 'G2', 'A2', 'Bb2'], v=.8)}
-SEA = [(0, 6, 'A3', .7), (6, 2, 'Bb3', .75), (8, 6, 'F4', .9), (14, 1.8, 'E4', .8), *vel(T2, 1.), (32, 3, 'F4', .95), (35, 3, 'E4', .85), (38, 6, 'D4', .85), (44, 2, 'Bb3', .8), (46, 1.7, 'A3', .75), (48, 3, 'E4', .85), (51, 3, 'F4', .95), (54, 4, 'A4', 1.05), (58, 3, 'Bb4', 1.1), (61, 2.8, 'A4', 1.)]
-GARDEN = [(0, 1.5, 'A5'), (1.5, .5, 'F5'), (2, 1, 'E5'), (3, .9, 'D5'), (4, 1.5, 'E5'), (5.5, .5, 'F5'), (6, 1.8, 'A5'), (8, 1.5, 'Bb5'), (9.5, .5, 'A5'), (10, 1, 'F5'), (11, 1, 'E5'), (12, 2.6, 'F5'), (29.5, .5, 'E5', .7), (30, .5, 'F5', .8), (30.5, 1.3, 'A5', .9), *vel(tr(T3, 12), 1.05)[:-1], (44, 2.6, 'A5', .95), (48, 1, 'A5'), (49, 1, 'Bb5'), (50, 1.9, 'D6'), (52, 1, 'Bb5'), (53, 1, 'A5'), (54, 1.8, 'E5'), (56, 1.5, 'F5'), (57.5, .5, 'E5'), (58, 1.8, 'D5'), (60, 1, 'E5'), (61, 1, 'F5'), (62, 1.7, 'A5')]
-DUNES = [(0, 1, 'A4', .9), (1, 2 * TR, 'D5'), (1 + 2 * TR, TR, 'E5'), (2, 1.8, 'D5'), (4, 2 * TR, 'Bb4', .9), (4 + 2 * TR, TR, 'A4', .9), (5, 2 * TR, 'F4', .9), (5 + 2 * TR, TR, 'E4', .8), (6, 1.7, 'F4', .9), (16, 1, 'D5'), (17, 2 * TR, 'E5'), (17 + 2 * TR, TR, 'F5'), (18, 1, 'E5'), (19, .9, 'D5'), (20, 2 * TR, 'Bb4', .9), (20 + 2 * TR, TR, 'A4', .9), (21, 2 * TR, 'Bb4', .9), (21 + 2 * TR, TR, 'D5'), (22, 1.7, 'A4', .9),
-         (32, 2 * TR, 'F4', .8), (32 + 2 * TR, TR, 'A4', .8), (33, 2.6, 'D5', .95), (36, 2 * TR, 'A4', .85), (36 + 2 * TR, TR, 'Bb4', .85), (37, 2.7, 'D5', .95), (40, 2 * TR, 'Bb4', .9), (40 + 2 * TR, TR, 'D5', .9), (41, 2.6, 'E5', 1.), (44, 2 * TR, 'D5', .9), (44 + 2 * TR, TR, 'Bb4', .9), (45, 2.6, 'A4', .95), *vel(T4, 1.1)]
-# --- all of it: the sentence complete, for the Eye and the dawn -------------------------------------------------
-TUTTI = {'S': [vel(THEME, 1.), vel(THEME, .8)], 'A': [(0, 7.6, 'E4', .75), (8, 7.6, 'D4', .75), (16, 7.6, 'Bb3', .75), (24, 7.6, 'D4', .75), (32, 7.6, 'D4', .8), (40, 7.6, 'F4', .8), (48, 7.6, 'E4', .85), (56, 7.6, 'F4', .9)],
-         'T': [vel(tr(THEME, -12), .8), hold(['A3', 'F3', 'D3', 'E3', 'A3', 'Bb3', 'A3', 'D4'], v=.75)], 'B': hold(['D3', 'Bb2', 'G2', 'A2', 'F2', 'G2', 'A2', 'Bb2'], v=.95)}
+
+# ---- THE EYE, `eye.drop`: everybody, the whole theme, in the major form, and the eighth note. Four times sixteen beats; D | B minor | D over A | G with its third
+ALL = th(1, 8)
+OUT = [1.7, 1.5, 1.05, 1.05, 1.05, 1.1, 1.15, 1.3]                # the first two notes must get through the impact, and nobody may miss the last
+def four(names, v, t0=0): return [(t0 + i * 4, 3.9, n, v) for i, n in enumerate(names) if n]
+TUTTI = {'S': [tr(th(1, 8, 0, v=OUT), 12) + vel(ALL and th(1, 8, 16), .55) + vel(tr(th(1, 8, 32), 0), .6) + tr(th(1, 8, 48, v=1.), 12), th(1, 8, 0, v=OUT) + th(1, 8, 48, v=.95)],
+         'A': [four(['F4', 'D4', 'D4', 'D4'], .8) + four(['F4', 'D4', 'E4', 'D4'], .4, 16) + four(['F4', 'D4', 'D4', 'D4'], .45, 32) + four(['F4', 'D4', 'D4', 'D4'], .8, 48)],
+         'T': [tr(th(1, 8, 0, v=OUT), -12) + vel(tr(th(1, 7, 40), -12), .5) + tr(th(1, 8, 48, v=.95), -12), four(['A3', 'B3', 'A3', 'B3'], .8) + four(['A3', 'B3', 'A3', 'B3'], .4, 16) + four(['A3', None, None, None], .4, 32) + four(['A3', 'B3', 'A3', 'B3'], .8, 48)],
+         'B': four(['D3', 'B2', 'A2', 'G2'], 1.) + four(['D3', 'B2', 'A2', 'G2'], .5, 16) + four(['D3', 'B2', 'A2', 'G2'], .5, 32) + four(['D3', 'B2', 'A2', 'G2'], 1., 48)}
+TUTTI_BOW = tr(th(1, 8, 0, v=OUT), 0) + vel(th(1, 8, 16), .8) + vel(tr(th(1, 8, 32), -12), .7) + th(1, 8, 48, v=1.)
+TUTTI_TOP = tr(th(1, 8, 0, v=OUT), 24) + vel(tr(th(1, 8, 16), 12), .8) + vel(tr(th(1, 8, 36)[:7], 12), .6) + tr(th(1, 8, 48, v=.9), 24)
