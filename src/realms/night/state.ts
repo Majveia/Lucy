@@ -9,9 +9,10 @@ export interface EyeState {
   /** the tear: place, radius (0 = none), how far it hangs (0..1), light in it */ tear: { x: number; y: number; z: number; r: number; s: number; i: number };
   /** the dark in the middle: 0 a pupil .. 1 a hole in the sky; light of its rim; fire in the iris; how far the iris has turned (rad) */ hole: number; ring: number; fire: number; wind: number;
   /** the one star in it: azimuth, altitude (degrees in the night she looks at), strength */ star: { az: number; alt: number; i: number };
+  /** 1 = nothing but that star is in it */ lone: number;
   /** two lights on it: the star, the galaxy: direction and strength */ key0: { x: number; y: number; z: number; i: number }; key1: { x: number; y: number; z: number; i: number };
   /** nothing but the eye is in the picture: nothing else is drawn */ alone: boolean; /** how much of the light outside still falls on her face there */ out: number; }
-export const freshEye = (): EyeState => ({ on: 0, blink: 0, low: 0, gaze: { x: 0, y: 0 }, pupil: 2.4, sky: 1, points: 1, open: 9, tilt: 0.3, yaw: 0, her: 2, herAz: 0, finger: { x: 0, y: -90, z: 38, i: 0 }, run: { t: 0, i: 0 }, shiver: -1, tear: { x: 0, y: -5, z: 9, r: 0, s: 0, i: 1 }, star: { az: 0, alt: 30, i: 0 }, hole: 0, ring: 0, fire: 0, wind: 0, key0: { x: 0, y: 0.35, z: 0.94, i: 0.2 }, key1: { x: -0.42, y: 0.46, z: 0.78, i: 0.3 }, alone: false, out: 0 });
+export const freshEye = (): EyeState => ({ on: 0, blink: 0, low: 0, gaze: { x: 0, y: 0 }, pupil: 2.4, sky: 1, points: 1, open: 9, tilt: 0.3, yaw: 0, her: 2, herAz: 0, finger: { x: 0, y: -90, z: 38, i: 0 }, run: { t: 0, i: 0 }, shiver: -1, tear: { x: 0, y: -5, z: 9, r: 0, s: 0, i: 1 }, star: { az: 0, alt: 30, i: 0 }, lone: 0, hole: 0, ring: 0, fire: 0, wind: 0, key0: { x: 0, y: 0.35, z: 0.94, i: 0.2 }, key1: { x: -0.42, y: 0.46, z: 0.78, i: 0.3 }, alone: false, out: 0 });
 /** Everything a film can ask of the night. All of it is a pure function of time to the shaders. */
 export interface NightState {
   /** seconds: wind, waves, twinkling and breath all read this clock */ clock: number;
