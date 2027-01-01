@@ -117,7 +117,7 @@ export class Rings {
           /* where a whale comes up through the ice it opens a pool with a bright rim */
           float rim=0.0; { vec3 a=vP-uWhA.xyz, b=uWhB.xyz-uWhA.xyz; float t=clamp(dot(a,b)/max(dot(b,b),1.0),0.0,1.0); float d=length(a-b*t), R=uWhA.w*(1.15-0.9*l_sq(t-0.35)); if(d<R*3.0){ float n=l_n2(p*0.033,0.0).r-0.5; d+=n*R*0.7; tau*=smoothstep(R*0.92,R*1.12,d); rim=exp(-l_sq((d-R*1.12)/(R*0.10))); alb=mix(alb,1.0,rim*0.6); tau+=rim*1.2; } }
           /* what the Eye has taken is gone, and it goes in threads */
-          float tear=run+(run>0.0?520.0*(sin(r*0.041)+sin(r*0.113+2.0)*0.6+sin(r*0.29)*0.3)*smoothstep(2600.0,4000.0,run):0.0); tau*=ringLeft(run<0.0?run:max(tear,0.0),th); if(S>0.0) tau*=mix(1.0,smoothstep(0.0,0.5,uIgn*1.9-(1.0-clamp(run/4900.0,0.0,1.0))-0.02),min(S*6.0,1.0)); /* nothing flows before the Eye opens; then the river is drawn from its far end */
+          float tear=run+(run>0.0?520.0*(sin(r*0.041)+sin(r*0.113+2.0)*0.6+sin(r*0.29)*0.3)*smoothstep(2600.0,4000.0,run):0.0); tau*=ringLeft(run<0.0?run:max(tear,0.0),th); /* far matter seen along its edge is dust, not a bundle of wires */ if(run<0.0) tau*=mix(1.0,l_sq(smoothstep(0.050,0.20,abs(V.y))),smoothstep(1700.0,3300.0,dist)); if(S>0.0) tau*=mix(1.0,smoothstep(0.0,0.5,uIgn*1.9-(1.0-clamp(run/4900.0,0.0,1.0))-0.02),min(S*6.0,1.0)); /* nothing flows before the Eye opens; then the river is drawn from its far end */
           /* propellers: small moons that drag an S through the ice */
           for(int i=0;i<${PROPS.length};i++){ vec4 q=uProps[i]; float a=th-q.y; a-=L_TAU*floor(a/L_TAU+0.5); float s=a*q.x/(q.z*300.0), d=(r-q.x)/(q.z*22.0); if(abs(s)>2.6||abs(d)>5.0) continue; float sg=sign(s), e=exp(-abs(s)*1.4)*smoothstep(0.0,0.08,abs(s)); float c=d*sg-0.9-0.45*sqrt(abs(s)); float gap=exp(-c*c*2.2)*e, w=exp(-l_sq(c-1.35)*3.0)*e+0.6*exp(-l_sq(c+1.3)*4.0)*e; tau*=1.0-0.93*gap; tau+=w*0.9*step(0.02,pf.r); }
           /* Grooves. A ring is a record: from afar everything varies with the radius and nothing with the angle. The grooves are
@@ -136,7 +136,13 @@ export class Rings {
           vec2 er=gE, es=vec2(-er.y,er.x); vec3 N0=ringN(p,hN), N=N0; float near=1.0-smoothstep(14.0,110.0,dist);
           /* combed powder: grooves that follow the orbit, finer on the calm lanes; ripples, crust and grain up to the lens */
           float gr=sin(r*L_TAU/0.42+1.2*sin(u*L_TAU*900.0+k2*4.0))*(1.0-smoothstep(0.05,0.16,fr))*calm*0.05; float g2=0.0;
-          vec3 Ld0=LDIR(vP); vec4 m1=l_n2(p*0.61,log2(fs*156.0)), m2=l_n2(p.yx*2.9+0.17,log2(fs*742.0)); float rid=(0.5-abs(c3.b-0.5)*2.0)*f3, crust=smoothstep(0.30,0.72,m1.b+0.35*(m2.r-0.5));
+          vec3 Ld0=LDIR(vP); 
+          #ifdef STREAM
+          vec4 m1=vec4(0.5), m2=vec4(0.5);
+          #else
+          vec4 m1=l_n2(p*0.61,log2(fs*156.0)), m2=l_n2(p.yx*2.9+0.17,log2(fs*742.0));
+          #endif
+           float rid=(0.5-abs(c3.b-0.5)*2.0)*f3, crust=smoothstep(0.30,0.72,m1.b+0.35*(m2.r-0.5));
           N=normalize(N+vec3(er.x,0.0,er.y)*st2.y*0.36+vec3(Ld0.x,0.0,Ld0.z)*dstg*0.20); float nr=k3*0.62+rid*0.24+k2*0.30+gr*0.13+g2*0.075, na=(c3.g-0.5)*0.20*f3+(c2.g-0.5)*0.07*f2; vec2 mic=((m1.rg-0.5)*0.46+(m2.rg-0.5)*0.46)*near*(1.0-0.45*calm); N=normalize(N+vec3(er.x*nr+es.x*na+mic.x,0.0,er.y*nr+es.y*na+mic.y));
           alb*=mix(1.0,(0.86+0.20*crust)*(0.62+0.76*m2.b),near);
           vec3 rd=-V, Ld=LDIR(vP); float side=dot(N0,V)>=0.0?1.0:-1.0; vec3 Nv=N*side; float mv=max(abs(dot(N0,V)),0.02), ms=dot(N,Ld); float m0=max(abs(ms),0.004); float same=smoothstep(-0.015,0.015,ms*side);
@@ -147,19 +153,28 @@ export class Rings {
           /* dusty ringlets are gold, clean ones give the amber back as silver */ vec3 tint=mix(vec3(1.0,0.74,0.42),vec3(0.98,0.90,0.86),smoothstep(0.34,0.72,hue+0.55*hueN)); /* in the last light everything is ember */ tint=mix(vec3(1.0,0.74,0.46),tint,smoothstep(0.0,3.5,clr));
           /* THE ROAD. On the calm lanes the powder has been rubbed to ice: black where it is polished, white where it is frosted, cracked by its own weight. The disc lies in it
              as a long broken reflection that runs from the horizon to the board */
-          float pol=0.0, crk=0.0; float rn=1.0-smoothstep(240.0,900.0,dist); if(rn>0.01){ vec4 i1=textureGrad(tNoise2,vec2(u*80.0+r*0.004,r/37.0),vec2(du.x*80.0,dr.x/37.0),vec2(du.y*80.0,dr.y/37.0)), i2=textureGrad(tNoise2,vec2(u*520.0+r*0.02,r/8.3),vec2(du.x*520.0,dr.x/8.3),vec2(du.y*520.0,dr.y/8.3)); { float gv=c2.r*0.42+c3.r*0.36*f3+0.18*(1.0-f3)+(c4.r-0.5)*0.26+0.11; { vec2 pr=mat2(0.799,0.602,-0.602,0.799)*p; vec4 e1=l_n2(pr*0.0790+0.21,log2(fs*20.0)), e2=l_n2(pr.yx*0.311+0.63,log2(fs*80.0)); gv+=((e2.r-0.5)*0.13+(e1.g-0.5)*0.12)*near; } pol=rn*mix(smoothstep(0.435,0.385,gv)*f2*0.80,smoothstep(0.22,0.44,i1.r*0.55+i2.r*0.36+0.12*m1.r+0.10*stk-0.10*(c4.r-0.5)),calm); }
+          float pol=0.0, crk=0.0; float rn=1.0-smoothstep(240.0,690.0,dist);
+          #ifndef STREAM
+          if(rn>0.01){ vec4 i1=textureGrad(tNoise2,vec2(u*80.0+r*0.004,r/37.0),vec2(du.x*80.0,dr.x/37.0),vec2(du.y*80.0,dr.y/37.0)), i2=textureGrad(tNoise2,vec2(u*520.0+r*0.02,r/8.3),vec2(du.x*520.0,dr.x/8.3),vec2(du.y*520.0,dr.y/8.3)); { float gv=c2.r*0.42+c3.r*0.36*f3+0.18*(1.0-f3)+(c4.r-0.5)*0.26+0.11; { vec2 pr=mat2(0.799,0.602,-0.602,0.799)*p; vec4 e1=l_n2(pr*0.0790+0.21,log2(fs*20.0)), e2=l_n2(pr.yx*0.311+0.63,log2(fs*80.0)); gv+=((e2.r-0.5)*0.13+(e1.g-0.5)*0.12)*near; } pol=rn*mix(smoothstep(0.435,0.385,gv)*f2*0.80,smoothstep(0.22,0.44,i1.r*0.55+i2.r*0.36+0.12*m1.r+0.10*stk-0.10*(c4.r-0.5)),calm); }
             if(dist<240.0) crk=calm*cracks(vec2(r,u*L_TAU*R_ZERO),dist)*(1.0-smoothstep(130.0,240.0,dist));
             /* relief of the polished skin: long shallow hollows across the light */ vec3 Np=normalize(N0*side+vec3(er.x,0.0,er.y)*((i2.g-0.5)*0.10+k3*0.10)+vec3(es.x,0.0,es.y)*((i1.b-0.5)*0.05+(i2.b-0.5)*0.08+(m1.g-0.5)*0.10*near)); vec3 R=reflect(rd,Np); float re=dot(R,vec3(0.0,1.0,0.0))-Ld.y, ra=dot(R,normalize(vec3(-Ld.z,0.0,Ld.x))), ah=length(vec2(ra,re)); float fr0=0.035+0.965*pow(1.0-clamp(dot(Np,V),0.0,1.0),5.0);
             /* the ice completes the circle: the crown stands in it upside down, the blade as a bar along the horizon, and the pupil is black */ float rb=0.010+0.0007*dist+0.035*i2.b; vec3 sp=mirrorEye(R,vP,rb)*uSunCol/7.4*min(dSunT(vP),vec3(1.0))*uIgn*(fr0*1.15+0.035)*(0.70+0.6*i2.r);
             /* and he stands in it too: a black figure that dissolves within a body and a half */ if(dist<46.0){ vec3 f0=uPlayer-vec3(0.0,0.62,0.0)-vP; float rr=max(dot(R.xz,R.xz),1e-3), tq=max(dot(f0.xz,R.xz)/rr,0.0); vec3 Q=R*tq-f0; float hq=Q.y, lq=length(Q.xz), bl=0.03+0.055*tq, wq=mix(0.34,0.24,smoothstep(0.0,0.5,hq))+0.10*exp(-l_sq((hq-1.35)/0.32)); sp*=1.0-0.93*smoothstep(wq+bl,wq-bl,lq)*smoothstep(-0.12,0.05,hq)*(1.0-smoothstep(1.9,2.3,hq))*exp(-0.10*tq); }
             sp+=dBlue(vP,Np)*vec3(0.55,0.70,0.62)*fr0*0.5;
             pSpec=sp*pol*side01(side); alb*=mix(1.0,0.10,pol*0.92); alb=mix(alb,0.8,crk*0.22); grn*=1.0-0.7*pol; }
+          #endif
           float rkn=1.0-smoothstep(90.0,620.0,dist), rk0=max(dot(N0*side,Ld),0.02), rake=mix(1.0,clamp((dot(N*side,Ld)+0.03)/(rk0+0.05),0.0,2.4),rkn*(1.0-0.5*calm)); float glade=pow(max(c,0.0),mix(16.0,8.0,smoothstep(150.0,1400.0,dist))); vec3 L=pSpec+sun*crk*(0.012+0.060*glade)+sun*tint*alb*(1.0-0.90*pol)*(ph*(0.040+0.120*glade+(0.030+0.030*calm)*(1.0-smoothstep(120.0,700.0,dist)))*max(mix(tra,refl,same),0.0)*rake*(1.0+0.45*gr)+0.028*alb*max(ms*side,0.0)*(1.0-exp(-tau*2.0))+(1.0-smoothstep(700.0,2400.0,dist))*1.15*mix(1.0,rake,rkn)*max(dot(N0*side,Ld),0.05)*(1.0-exp(-tau*3.0))*mix(1.0,0.45,calm)*(0.62+0.76*c4.r)*mix(1.0,(0.22+1.45*smoothstep(0.40,0.64,m2.r))*(0.50+1.0*smoothstep(0.34,0.62,m1.r)),near)*mix(0.52,1.55,pow(max(c,0.0),8.0)));
           /* the kerb of every ringlet is a wall of ice that stands in the light */ L+=sun*rim*0.10*(0.5+1.6*dstg+k2*2.0); L+=sun*alb*bk.z*smoothstep(0.02,0.4,tau)*(0.10+0.16*glade)*(0.3+1.5*c2.g)*(1.0+1.6*grn);
           /* the cold counterweight, thrown back by the air of the giant */
           float al=1.0-exp(-tau*2.2/max(mv,0.26)); al=mix(al,1.0,near*smoothstep(0.04,0.30,tau)*(1.0-fd.y)); L+=al*(0.35+0.65*alb)*dBlue(vP,normalize(mix(Nv,N,0.6)))*(0.8+0.9*(m2.r-0.5)*near+0.8*grn)*0.42*mix(0.20,1.0,day);
           /* crystals that catch the light for a moment, at every scale the eye can still resolve */
-          float gs=clamp(fm*3.4,0.014,6.0); float lv=log2(gs/0.014)*0.5, l0=floor(lv), lf=lv-l0; float gA=glint(p,V,0.021*pow(4.0,l0)), gB=glint(p,V,0.021*pow(4.0,l0+1.0)); float gg=mix(gA,gB,lf)*(1.0-smoothstep(2200.0,6000.0,dist)); L+=sun*gg*al*(0.5+4.2*pow(max(c,0.0),4.0))*(0.95+7.0*dawn);
+          float gs=clamp(fm*3.4,0.014,6.0); float lv=log2(gs/0.014)*0.5, l0=floor(lv), lf=lv-l0; 
+          #ifdef STREAM
+          float gg=dist<2400.0?glint(p,V,0.021*pow(4.0,l0+step(0.5,lf)))*0.8*(1.0-smoothstep(1300.0,2400.0,dist)):0.0;
+          #else
+          float gA=glint(p,V,0.021*pow(4.0,l0)), gB=glint(p,V,0.021*pow(4.0,l0+1.0)); float gg=mix(gA,gB,lf);
+          #endif
+           L+=sun*gg*al*(0.5+4.2*pow(max(c,0.0),4.0))*(0.95+7.0*dawn);
           /* matter on its way into the disc begins to burn */
           float heat=smoothstep(1700.0,4300.0,run); if(heat>0.0){ float w=0.35+1.5*smoothstep(0.35,0.75,0.5+0.9*stk); L+=(0.06+0.94*big)*mix(vec3(1.0,0.24,0.04),vec3(1.0,0.62,0.28),heat)*heat*heat*w*al*(1.1+0.7*bk.z)*uIgn*1.5; }
           /* the furrow: walls of lit powder, sparks that cool */
@@ -171,10 +186,10 @@ export class Rings {
           if(dist>-dot(uCam,rd)){ vec3 air=dAir(uCam,rd); L*=air; al*=air.g; }
           /* near the lens the sheet is powder: dense on the calm road, a veil with stars behind it between the stones */
           float res=smoothstep(90.0,560.0,dist); float veil=mix(clamp(0.42+0.48*clp+0.7*stk+0.3*k2,0.12,0.94),clamp(0.86+0.20*clp+0.5*stk+0.3*k3,0.55,0.985),calm); veil=max(veil,clamp(fd.z*1.4,0.0,0.9)); float open=mix(veil,1.0,res); { float den=smoothstep(0.30,0.95,textureLod(tProf,vec2(x,0.5),4.5).r); al=max(al,0.96*den*smoothstep(0.004,0.05,tau)*smoothstep(300.0,700.0,dist)*(1.0-smoothstep(2300.0,3300.0,run))); } L*=open; al*=open; al=clamp(max(al,body),0.0,1.0); if(wall>0.01){ vec3 Lw=sun*vec3(1.0,0.70,0.42)*(0.050+0.16*glade)*exp(-wd*2.6)*(0.35+1.3*c2.g*c2.g+0.5*stk); L=mix(L,Lw,wall); al=max(al,0.97*wall); }
-          float rw=1.0-smoothstep(900.0,1500.0,dist); if(rw>0.0&&run<2600.0){ pa_=0.707*length(vec2(length(dFdx(rd)),length(dFdy(rd)))); p0_=p; r0_=r; den_=clamp((0.16+1.05*clp)*(1.0+0.5*bk.z),0.0,0.95)*rw*(1.0-0.9*fd.y);
+          float rw=1.0-smoothstep(760.0,1180.0,dist); if(rw>0.0&&run<2600.0){ pa_=0.707*length(vec2(length(dFdx(rd)),length(dFdy(rd)))); p0_=p; r0_=r; den_=clamp((0.16+1.05*clp)*(1.0+0.5*bk.z),0.0,0.95)*rw*(1.0-0.9*fd.y);
             float dn=max(abs(dot(rd,N0)),0.012), ln=dot(Ld,N0)*side; vec3 d=normalize(vec3(rd.x+N0.x*side*dn,-dn,rd.z+N0.z*side*dn)), l3=normalize(vec3(Ld.x-N0.x*side*ln,max(ln,0.075),Ld.z-N0.z*side*ln)); float k0=ceil(log2(dist*pa_)+2.9), tb=1e9, tp=0.0, shd=0.0; vec3 sn=vec3(0.0), sk=vec3(0.0);
             for(int j=0;j<2;j++){ float C=exp2(k0+float(j)), H=0.34*C, t0=H/-d.y; float t=stones(p-d.xz*t0,H,d,C,2.0*t0,8); if(t<1e8&&t-t0<tb){ tb=t-t0; sn=gSN; sk=gSK; } /* the light comes flat over the plane: every stone draws a long line towards us */ float ts=stones(p,0.0,l3,C,H/l3.y,5); if(ts<1e8) shd=max(shd,1.0-0.80*clamp(ts*l3.y/H,0.0,1.0)); }
-            L*=1.0-0.88*shd*rw; if(tb<1e8){ vec3 Nw=normalize(N0*side*sn.y+vec3(sn.x,0.0,sn.z)); float nl=max(dot(Nw,Ld),0.0), nv=clamp(-dot(Nw,rd),0.02,1.0), ed=pow(1.0-nv,2.2); vec3 H2=normalize(Ld-rd); float sp=pow(max(dot(Nw,H2),0.0),60.0)*(0.25+3.0*pow(1.0-max(dot(H2,Ld),0.0),4.0));
+            L*=1.0-0.88*shd*rw*(1.0-0.80*smoothstep(240.0,600.0,dist)); if(tb<1e8){ vec3 Nw=normalize(N0*side*sn.y+vec3(sn.x,0.0,sn.z)); float nl=max(dot(Nw,Ld),0.0), nv=clamp(-dot(Nw,rd),0.02,1.0), ed=pow(1.0-nv,2.2); vec3 H2=normalize(Ld-rd); float sp=pow(max(dot(Nw,H2),0.0),60.0)*(0.25+3.0*pow(1.0-max(dot(H2,Ld),0.0),4.0));
               vec3 ti=mix(vec3(1.0,0.68,0.36),vec3(1.0,0.84,0.62),smoothstep(0.2,0.8,sk.x)); vec3 Lr=sun*ti*(nl*0.34*(0.3+sk.y)+(0.004+0.12*ed)*(0.15+1.4*glade)*(0.3+sk.y)+sp*1.6)+dBlue(vP,Nw)*(0.10+0.4*ed)*mix(0.20,1.0,day)+l_luma(l_riderGlow(vP,Nw))*vec3(1.0,0.66,0.34)*0.12+vec3(0.55,0.72,1.0)*l_pulse(vP,90.0,7.0)*(0.1+0.8*ed); Lr*=1.0-0.5*tie; float under=tb>0.0?1.0-al:1.0; L=mix(L,Lr,under); al=mix(al,1.0,under); } }
           al=clamp(al,0.0,1.0); if(al<0.004) discard; gl_FragColor=vec4(max(L,0.0),al); }`;
       const shade = `vec2 lv=uEye.xz-p; float ll=length(lv), te=(uEye.y-h.x)/ll, oc=0.0; vec2 l=lv/ll; float s=28.0; for(int i=0;i<6;i++){ float hs=ringH(p+l*s,0.0).x; oc=max(oc,(hs-h.x-s*te)/(3.0+s*0.035)); s*=2.0; } vSw=1.0-clamp(oc,0.0,1.0);`;

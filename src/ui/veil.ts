@@ -2,29 +2,27 @@ import type { Ctx, RealmId } from '../core/types';
 import { clamp, damp } from '../core/math';
 import { HANDS } from './glyphs';
 import { PETAL, at, leaf, petal } from './halo';
-import { exit } from './icons';
 import type { Ring } from './ring';
-import { edges, el, svg } from './dom';
+import { V, edges, el, svg } from './dom';
 import type { Settings, QualityMode } from './settings';
 
 const PLACE: Partial<Record<RealmId, [string, number, number]>> = { deep: ['the deep', 50, 50], nave: ['the nave', 18, 18], sea: ['the mirror sea', 82, 18], garden: ['the garden', 82, 82], dunes: ['the dust', 18, 82] };
 /** six lights, clockwise from the top */
 const LIGHTS = ['continue', 'photo', 'sound', 'travel', 'quality', 'controls'] as const; type Light = (typeof LIGHTS)[number]; const STEP = Math.PI / 3;
-export interface VeilHost { settings: Settings; apply(): void; photo(): void; hold(on: boolean): void; canTravel(): boolean }
+export interface VeilHost { settings: Settings; /** the ring goes where it belongs in the world */ home(): void; apply(): void; photo(): void; hold(on: boolean): void; canTravel(): boolean }
 
 /**
  * Pause. The instrument (ring.ts) comes out of its corner and its hand deals out six petals with the world still behind them.
  * Here are only the words on them, the glass under the finger and the pages; what turns and shines is the ring.
  */
 export class Veil {
-  open = false; private k = 0; private root: HTMLElement; private wheel: HTMLElement; private items = new Map<Light, { b: HTMLButtonElement; state: HTMLElement; say: HTMLElement; i: number; x: number; y: number; was: string }>(); private panels = new Map<string, HTMLElement>(); private panel = ''; private sel = -1; private corner: HTMLButtonElement; private map!: HTMLElement; private read!: HTMLElement; private hands!: HTMLElement; private sync: (() => void)[] = []; private ticks = 0;
+  open = false; private k = 0; private root: HTMLElement; private wheel: HTMLElement; private items = new Map<Light, { b: HTMLButtonElement; state: HTMLElement; say: HTMLElement; i: number; x: number; y: number; was: string }>(); private panels = new Map<string, HTMLElement>(); private panel = ''; private sel = -1; private map!: HTMLElement; private read!: HTMLElement; private hands!: HTMLElement; private sync: (() => void)[] = []; private ticks = 0;
   constructor(parent: HTMLElement, private ctx: Ctx, private host: VeilHost, private ring: Ring) {
     const r = (this.root = el('div', 'veil', parent)); r.setAttribute('role', 'dialog'); r.setAttribute('aria-modal', 'true'); r.setAttribute('aria-label', 'Paused'); (r as any).inert = true; ring.dim.addEventListener('click', () => this.open && this.back());
     const w = (this.wheel = el('nav', 'wheel', r)); w.setAttribute('aria-label', 'Menu'); LIGHTS.forEach((t, i) => this.light(t, i));
     const hub = el('button', 'hub', w); hub.type = 'button'; hub.tabIndex = -1; hub.setAttribute('aria-label', 'continue'); hub.addEventListener('click', () => this.close(true));
     const wrap = el('div', 'panels', r); const sec = (t: string) => { const s = el('section', 'panel ' + t, wrap); s.setAttribute('aria-label', t); (s as any).inert = true; el('h2', '', s, t); this.panels.set(t, s); return s; };
     this.sound(sec('sound')); this.quality(sec('quality')); this.controls(sec('controls')); this.travel(sec('travel'));
-    this.corner = el('button', 'corner', r); this.corner.type = 'button'; svg('-34 -34 68 68', exit(), 'key', this.corner); /* a key goes back one step, a cross closes everything */ this.corner.addEventListener('click', () => (this.ctx.input.device === 'mouse' ? this.back(true) : this.close(true)));
     const share = document.createElement('claude-share'); share.hidden = true; const sb = el('button', '', share, 'share'); sb.type = 'button'; r.appendChild(share); addEventListener('resize', () => this.layout()); this.layout();
   }
   /** one petal: the glass that is touched, a word and how things stand */
@@ -38,9 +36,9 @@ export class Veil {
   /** turn the hand to a petal, the short way round */
   private point(i: number) { if (i === this.sel) return; this.sel = i; for (const v of this.items.values()) v.b.classList.toggle('sel', v.i === i); this.ring.select(i); }
   private layout() {
-    const W = innerWidth, H = innerHeight, tall = H > W * 1.05, e = edges(), px = (k: string, v: number) => this.root.style.setProperty(k, v.toFixed(1) + 'px'); const R = Math.min(Math.min(W, H) < 520 ? 155 : 190, (H - 78) / 2, (W - e.l - e.r) / 2 - 14), y = tall ? H * 0.47 : Math.min(H / 2, H - 49 - R); this.root.classList.toggle('tall', tall); this.ring.dim.classList.toggle('tall', tall); px('--R', R); this.ring.place('menu', W / 2, y - R, R);
+    const W = V.w, H = V.h, tall = H > W * 1.05, e = edges(), px = (k: string, v: number) => this.root.style.setProperty(k, v.toFixed(1) + 'px'); const R = Math.min(Math.min(W, H) < 520 ? 145 : 190, (H - 44) / 2, W / 2 - 24), y = tall ? H * 0.47 : H / 2; this.root.classList.toggle('tall', tall); this.ring.dim.classList.toggle('tall', tall); px('--R', R); this.ring.place('menu', W / 2, y - R, R);
     if (tall) { const r = R * clamp((H * 0.36) / (2 * R + 32), 0.6, 0.86), top = e.t + 22; this.ring.place('page', W / 2, top, r); px('--pl', Math.max(e.l, W * 0.075)); px('--pt', top + 2 * r + 26); px('--pw', Math.min(W * 0.85, W - 2 * e.l)); }
-    else { const T = R + 18, gap = clamp(W * 0.045, 28, 72), pw = Math.min(440, W - 2 * T - gap - e.l - Math.max(e.r, e.sr + 74)) /* clear of the way out in the corner */, x = Math.max(T + e.l, (W - (2 * T + gap + pw)) / 2 + T); this.ring.place('page', x, y - R, R); px('--pl', x + T + gap); px('--pt', y); px('--pw', pw); } this.seat();
+    else { const T = R + 18, gap = clamp(W * 0.045, 28, 72), pw = Math.min(440, W - 2 * T - gap - e.l - e.r - 30), x = Math.max(T + e.l, (W - (2 * T + gap + pw)) / 2 + T); this.ring.place('page', x, y - R, R); px('--pl', x + T + gap); px('--pt', y); px('--pw', pw); } this.seat();
   }
   /** the glass to touch stands where the rose is going to be, not where it is just now: nobody has to wait for it */
   private seat() { const p = this.ring.at[this.panel ? 'page' : 'menu'], d = this.ring.dim.style; this.wheel.style.transform = `translate3d(${p.x}px,${p.top + p.r}px,0)`; this.wheel.style.setProperty('--r', p.r + 'px'); d.setProperty('--x', p.x + 'px'); d.setProperty('--y', p.top + p.r + 'px'); d.setProperty('--R', p.r + 'px'); }
@@ -73,7 +71,7 @@ export class Veil {
   private gaugeOf(t: string) { const s = this.host.settings; return t === 'sound' ? s.master : t === 'quality' ? { light: 0.25, balanced: 0.5, auto: 0.75, full: 1 }[s.quality] : t === 'controls' ? (s.sens - 0.3) / 2.2 : t === 'travel' ? (this.ctx.story.awakened as Set<string>).size / 4 : 0; }
   // ------------------------------------------------------------------ behaviour
   private show(t: string) {
-    if (this.panel === t) return; const old = this.panels.get(this.panel); if (old) { old.classList.remove('on'); (old as any).inert = true; } const last = this.items.get(this.panel as Light); last?.b.setAttribute('aria-expanded', 'false'); this.panel = t; this.root.classList.toggle('deep', !!t); this.ring.dim.classList.toggle('deep', !!t); if (this.open) { this.ring.go(t ? 'page' : 'menu'); this.tick(); } this.seat(); this.corner.setAttribute('aria-label', t && this.ctx.input.device === 'mouse' ? 'back to the menu' : 'back to the world'); this.ring.gauge = this.gaugeOf(t); const p = this.panels.get(t);
+    if (this.panel === t) return; const old = this.panels.get(this.panel); if (old) { old.classList.remove('on'); (old as any).inert = true; } const last = this.items.get(this.panel as Light); last?.b.setAttribute('aria-expanded', 'false'); this.panel = t; this.root.classList.toggle('deep', !!t); this.ring.dim.classList.toggle('deep', !!t); if (this.open) { this.ring.go(t ? 'page' : 'menu'); this.tick(); } this.seat(); this.ring.gauge = this.gaugeOf(t); const p = this.panels.get(t);
     if (p) { const it = this.items.get(t as Light)!; it.b.setAttribute('aria-expanded', 'true'); this.point(it.i); if (t === 'travel') this.drawMap(); p.classList.add('on'); p.scrollTop = 0; (p as any).inert = false; if (this.root.classList.contains('kb')) this.list(p)[0]?.focus({ preventScroll: true }); } else if (last && this.open) last.b.focus({ preventScroll: true });
   }
   /** `back`: the way back from a photo, so the hand stays on that petal */
@@ -83,8 +81,9 @@ export class Veil {
   }
   /** `click`: this comes from a pointer, so the page may lock it again. `free`: hand time and input back */
   close(click = false, free = true) {
-    if (!this.open) return; this.open = false; this.show(''); this.root.classList.remove('on', 'kb'); this.ring.dim.classList.remove('on'); (this.root as any).inert = true; if (free) this.ring.go('rest'); (document.activeElement as HTMLElement)?.blur?.(); if (!free) return; const i = this.ctx.input; i.blocked = false; this.host.hold(false); if (click && i.device === 'mouse') i.requestLock(); this.tick();
+    if (!this.open) return; this.open = false; this.show(''); this.root.classList.remove('on', 'kb'); this.ring.dim.classList.remove('on'); (this.root as any).inert = true; if (free) this.host.home(); (document.activeElement as HTMLElement)?.blur?.(); if (!free) return; const i = this.ctx.input; i.blocked = false; this.host.hold(false); if (click && i.device === 'mouse') i.requestLock(); this.tick();
   }
+  /** one of the pages is open */ get deep() { return !!this.panel; }
   back(click = false) { if (this.panel) this.show(''); else this.close(click); }
   private list(p: Element) { return [...p.querySelectorAll<HTMLElement>('button,input')].filter(e => !(e as any).disabled && !e.closest('[inert]') && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'); }
   private step(d: number) { const deep = this.panels.get(this.panel); if (!deep) return; const L = this.list(deep); if (!L.length) return; const c = L.indexOf(document.activeElement as HTMLElement); L[c < 0 ? 0 : (c + d + L.length) % L.length].focus({ preventScroll: true }); }

@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import type { Ctx } from '../core/types';
 import { clamp, damp, smooth, TAU } from '../core/math';
-import { GOLD, INK, sheet } from './dom';
+import { GOLD, INK, V, sheet } from './dom';
 
 const v = new THREE.Vector3(), n = new THREE.Vector3(), _f = new THREE.Vector3(), N = 24;
 /** where her halo is on the glass: centre and radius in px, z in metres */
-export function haloOnGlass(ctx: Ctx) { const cam = ctx.camera, p = ctx.player; v.copy(p.body).addScaledVector(p.up, 1.52); n.copy(v).sub(cam.position); const z = n.dot(cam.getWorldDirection(_f)); v.project(cam); return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight, z, r: (0.3 * innerHeight) / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(z, 0.3)) }; }
+export function haloOnGlass(ctx: Ctx) { const cam = ctx.camera, p = ctx.player; v.copy(p.body).addScaledVector(p.up, 1.52); n.copy(v).sub(cam.position); const z = n.dot(cam.getWorldDirection(_f)); v.project(cam); return { x: (v.x * 0.5 + 0.5) * V.w, y: (0.5 - v.y * 0.5) * V.h, z, r: (0.3 * V.h) / (2 * Math.tan((cam.fov * Math.PI) / 360) * Math.max(z, 0.3)) }; }
 
 /** Light gathered in one breath: every spark engraves one more tick around her halo, from the foot upwards; the ring that closes flies off. */
 export class Flow {
   private sh; private chain = 0; private left = 0; private a = 0; private lit = new Float32Array(N); private burst = 1; private r = 60; private fresh = true;
-  constructor(parent: HTMLElement, private ctx: Ctx) { this.sh = sheet(360, 360, 'arc', parent); this.sh.c.style.visibility = 'hidden'; ctx.events.on('spark', e => { this.chain = e.chain; this.left = 2.4; if (e.chain % N === 0) this.burst = 0; }); ctx.events.on('realm', () => { this.left = 0; }); }
+  constructor(parent: HTMLElement, private ctx: Ctx) { this.sh = sheet(360, 360, 'arc', parent); this.sh.c.style.visibility = 'hidden'; addEventListener('resize', () => this.sh.size(360, 360)); ctx.events.on('spark', e => { this.chain = e.chain; this.left = 2.4; if (e.chain % N === 0) this.burst = 0; }); ctx.events.on('realm', () => { this.left = 0; }); }
   /** for captures */
   set(chain: number) { this.chain = chain; this.left = 2.4; }
   update(dt: number, allowed: boolean) {

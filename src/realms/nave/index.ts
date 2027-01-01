@@ -5,7 +5,7 @@ import { EnvBaker } from '../../core/scene-kit';
 import { keyShot } from '../../play/camera';
 import { clamp, lerp, smooth } from '../../core/math';
 import { assembleSteps, type Module } from './gen/build';
-import { AIS, AX, BAY, DAIS, HALOS, HEART, HW, LEDGE, NB, RAMPS, ROSE, STAR_A, VLT, WHEEL, XT, ZC, ZE, ZW, ZX0, ZX1, crossZ, daisY, pierZ, rampAt, starFor } from './gen/plan';
+import { AIS, AX, BAY, DAIS, HALOS, HEART, HW, LEDGE, NB, RAMPS, ROSE, STAR_A, VLT, WHEEL, XT, ZC, ZE, ZW, ZX0, ZX1, crossZ, daisY, pierZ, pupilOf, rampAt, starFor, stepOf, turnOf } from './gen/plan';
 import { NAVE_LIB, Probes, VOLUME, loadLight, naveUniforms, type Tex } from './light';
 import { Stone } from './stone';
 import { Floor } from './floor';
@@ -45,7 +45,7 @@ export default class Nave extends Realm {
       nave: { pos: [0, eye, -13], target: [0, 15.5, -120], fov: 58, t: 2, awaken: 0, bare: true, player: off }, rose: { pos: [0, 9, -150], target: [0, 33, -208], fov: 46, t: 2, awaken: 0, bare: true, player: off },
       shafts: { pos: [9.2, 2.0, -34], target: [-7, 19, -96], fov: 64, t: 2, awaken: 0, bare: true, player: off }, floor: { pos: [7.7, 0.34, -22.6], target: [9.9, 0.30, -30.5], fov: 44, t: 2, awaken: 0, bare: true, player: off, dof: 0.3, focus: 3.6 },
       vault: { pos: [0, 2, -49.4], target: [0, 60, -50.6], fov: 68, t: 2, awaken: 0, bare: true, player: off }, candle: { pos: [10.22, 0.33, -25.95], target: [9.90, 0.235, -27.35], fov: 32, t: 2, awaken: 0, bare: true, player: off, dof: 0.7, focus: 1.3 },
-      awakened: { pos: [0, 10.5, -56], target: [0, 11.5, -140], fov: 60, t: 8.2, awaken: 1, bare: true, player: off }, dance: { pos: [0.9, 1.75, -90.8], target: [-0.3, 9.6, -153], fov: 46, t: 20.0, awaken: 1, bare: true, player: off },
+      awakened: { pos: [0, 24, -63], target: [0, 2.16, -123], fov: 62, t: 32.7, awaken: 1, bare: true, player: off }, dance: { pos: [-0.3, 2.35, -88.2], target: [0, 8.4, -153], fov: 48, t: 38.18, awaken: 1, bare: true, player: off },
       opened: { pos: [0, 1.6, -98], target: [0, 56, -128], fov: 74, t: 5.24, awaken: 1, bare: true, player: off },
       aisle: { pos: [15.5, 1.6, -16], target: [22.5, 5.2, -46], fov: 60, t: 2, awaken: 0, bare: true, player: off }, crossing: { pos: [-9, 3, -124], target: [9, 26, -152], fov: 62, t: 2, awaken: 0, bare: true, player: off }, gallery: { pos: [-10.6, 28, -66], target: [-5, 25, -120], fov: 58, t: 2, awaken: 0, bare: true, player: off }, cloth: { pos: [-0.5, 14.5, -27], target: [9.4, 19.6, -33.4], fov: 48, t: 2, awaken: 0, bare: true, player: off }, pier: { pos: [7.6, 1.9, -32], target: [12.5, 2.6, -39], fov: 46, t: 2, awaken: 0, bare: true, player: off }, altar: { pos: [0, 2.6, -180], target: [0, 9.5, -207], fov: 54, t: 2, awaken: 0, bare: true, player: off }, play: { player: { pos: [1, 0.7, -40], yaw: 0.05, pitch: 0.04, speed: 30 }, t: 1 },
     };
@@ -63,14 +63,14 @@ export default class Nave extends Realm {
     const flick = 1 + 0.02 * Math.sin(t * 0.31); void breath; u.uKa.value.set(dim * flick, k < 0.01 ? -400 : lerp(-215, 30, ss(0.05, 0.3, k)), -400, 0); u.uFig.value.set(ss(D - 0.01, D + 0.05, k), ss(D + 0.05, D + 0.17, k));
     u.uKb.value.set(0, ss(D - 0.004, D + 0.012, k) * lerp(1.5, 1, ss(D, D + 0.2, k)), ss(D + 0.10, D + 0.44, k), club); u.uClock.value.set(ph, (beats / 4) % 1, kick, beats);
     // the star: at vespers it stands to the right behind the rose. In the club it is far and high, and the picture of the window wanders over the floor:
-    // it rests on every beat and swings to its next place just before the following one. (cx, cz) is where the pupil of the rose lies
-    const on = u.uKb.value.y, near = ss(0.28, D - 0.02, k), go = clamp((ph - 0.42) / 0.58), step = Math.floor(beats) + go * go * go * (go * (6 * go - 15) + 10); /* the hand of a clock, not a disco: the picture goes round the middle of the wheel in sixteen bars */ const hand = (step * Math.PI) / 32, cx = WHEEL.sx * Math.sin(hand), cz = WHEEL.z + WHEEL.sz * Math.cos(hand);
+    // it rests on every beat and goes on just before the following one. (cx, cz) is where the pupil of the rose lies
+    const on = u.uKb.value.y, near = ss(0.28, D - 0.02, k), step = stepOf(beats), hand = (step * Math.PI) / 64, [cx, cz] = pupilOf(beats);
     const st = u.uStar.value; if (near < 0.5) st.set(STAR_A[0], STAR_A[1], STAR_A[2], 0); else { const S = starFor(cx, cz); st.set(S[0], S[1], S[2], 0); }
     // the iris: a pinhole before the strike, thrown wide open by it. Every eighth bar the window breathes in and bursts again
     const bt = ((beats % 32) + 32) % 32; const open = lerp(0.20, 1.18, ss(D - 0.004, D + 0.014, k)) + (0.05 * Math.exp(-ph * 4) + 0.34 * Math.exp(-bt * 1.2) - 0.62 * ss(27.5, 31.7, bt)) * club; if (near >= 0.5) st.w = open; u.uPool.value.set(cx, hand * 2 + 3.64, cz, 13 * on * Math.min(1, open));
     const vesper = 50 * dim * flick, night = 44 * on; u.uKey.value.set(vesper + night, 0.80 * vesper + 0.90 * night, 0.52 * vesper + 0.78 * night, near < 0.5 ? 0 : 1); const beat = 0.60 + 0.95 * Math.exp(-ph * 3.6);
     u.uGlow.value.set(0.75, 0.85, 1.25).multiplyScalar(0.52 * Math.max(dim, 0.04) + 0.48 * club); u.uRoseGlow.value.set(1.25, 1.0, 0.82).multiplyScalar(2.7 * Math.max(dim, 0.05) + 2.3 * on * (0.25 + 0.75 * beat));
-    const iris = ss(0.29, 1, k) * 0.9 + ss(D, 1, k) * 0.5; const w = ss(0.3, D + 0.1, k), T = (w * step * Math.PI) / 24; u.uRoseRot.value.set(iris * 2.4 + 2 * T, -iris * 1.1 - T, iris * 0.8 + 0.5 * T, -iris * 0.5 - 0.5 * T); // the rings of stone and glass turn like a clockwork, a tooth on every beat
+    { /* one wheel. While the hall holds its breath its rings run against each other like the discs of a lock; with the strike they fall into place, and from then on window, picture and people turn as one */ const q = ss(0.08, 0.30, k) * (1 - ss(D - 0.12, D + 0.004, k)), A = -turnOf(beats) * ss(D, D + 0.25, k); u.uRoseRot.value.set(A + 2.6 * q, A - 1.3 * q, A + 0.9 * q, A - 0.6 * q); }
     this.look.exposure = 1; this.look.streak = 0.02 * club; this.look.bloom = lerp(0.13, 0.14, club); this.physics.ceiling = u.uKb.value.z > 0.8 ? 60 : 54;
     // the same star on whoever rides here: does the line to it pass through the rose?
     const p = this.ctx.player?.pos ?? this.spawn.position, S = u.uStar.value; if (this.sunL) { const dz = p.z - ROSE.z, d = ROSE.z - S.z, f = d / (d + Math.max(dz, 0)), qx = S.x + (p.x - S.x) * f, qy = S.y + (p.y + 1 - S.y) * f - ROSE.y; const seen = dz > 0 && Math.abs(p.x) < 11.6 ? smooth(1.04, 0.86, Math.hypot(qx, qy) / ROSE.r) : 0; const run = lerp(1, 0.60 + 0.95 * Math.exp(-(((ph - dz * 0.0012) % 1) + 1) % 1 * 3.6), club); this.sunL.position.set(S.x - p.x, S.y - p.y, S.z - p.z).normalize().multiplyScalar(50); this.sunL.color.setRGB(1, lerp(0.58, 0.66, club), lerp(0.24, 0.42, club)); this.sunL.intensity = seen * f * run * (6.5 * dim + 8.5 * on) + 0.12 * dim; this.hemi.intensity = 0.24 * dim + 0.06; this.fromProbes(p, run); }
@@ -78,11 +78,11 @@ export default class Nave extends Realm {
   }
   /** what the baked light does to someone who passes through it */
   private fromProbes(p: THREE.Vector3, run: number) {
-    const u = this.U, a = u.uKa.value, b = u.uKb.value, w = this.pw, x = clamp((p.z - ZE) / 224); w[0] = a.x + 0.012 * b.w; w[1] = ss(-5, 5, p.z - a.y); w[2] = 0; w[3] = a.x + 0.12 * b.y * run; w[4] = a.x + b.y * run * (0.045 + 0.62 * Math.exp((ROSE.z - p.z) * 0.017)); void x;
+    const u = this.U, a = u.uKa.value, b = u.uKb.value, w = this.pw, x = clamp((p.z - ZE) / 224); w[0] = a.x + 0.16 * b.w; w[1] = ss(-5, 5, p.z - a.y); w[2] = 0; w[3] = a.x + 0.12 * b.y * run; w[4] = a.x + b.y * run * (0.045 + 0.62 * Math.exp((ROSE.z - p.z) * 0.017)); void x;
     if (!this.probes.at(p, w, u.uColC.value)) return; const E = this.probes.E, D = this.probes.D, k = Math.min(0.9, D.length()), m = Math.max(E.x, E.y, E.z, 1e-4); this.probeL.color.setRGB(E.x / m, E.y / m, E.z / m); this.probeL.intensity = m * k * 1.7; if (k > 0.02) this.probeL.position.copy(D).multiplyScalar(50 / D.length()); this.hemi.color.copy(this.probeL.color); this.hemi.groundColor.copy(this.probeL.color); this.hemi.intensity = m * (1 - k) + 0.04;
   }
   update(dt: number, t: number) {
-    const { ctx } = this; this.apply(dt, t); this.bakeEnv(); const pl = ctx.player, cam = ctx.camera; const g = this.ground(pl.pos); this.floor.trace(pl.pos, pl.pos.y - (g?.y ?? 0) - this.physics.hover + 0.2, pl.speed, ctx.U.uTime.value); this.life.update(dt, t, this.awaken, this.beats_); this.company.update(this.awaken, this.beats_, this.seen < 0, dt); this.seen = 1;
+    const { ctx } = this; this.apply(dt, t); this.bakeEnv(); const pl = ctx.player, cam = ctx.camera; const g = this.ground(pl.pos); this.floor.trace(pl.pos, pl.pos.y - (g?.y ?? 0) - this.physics.hover + 0.2, pl.speed, ctx.U.uTime.value); this.life.update(dt, t, this.awaken, this.beats_); this.company.update(this.awaken, this.beats_, this.seen < 0, dt, this.U.uStar.value); this.seen = 1;
     // while the harness only simulates, nothing needs to be drawn into the mirror
     const f = ctx.renderer.info.render.frame; if (ctx.shot && dt > 0 && f === this.frame) return; cam.updateMatrixWorld(); const k = ctx.quality.level >= 3 ? 1 : ctx.quality.level >= 1 ? 0.7 : 0.45; this.stone.cull(cam, cam.position, 0, k); this.company.cull(cam, k); this.cast.render(this.U.uKey.value.w > 0.5 && this.U.uKb.value.y > 0.01);
     if (cam.position.y > 0.01 && this.floorSeen(cam)) { this.stone.cull(this.reflected(cam), cam.position, 1, k); this.stone.mirrorGroup.visible = true; this.U.uLow.value = 1; this.life.mirror(true); this.company.mirror(true); try { this.floor.mirror.render([this.scene, this.life.fxMirror]); } finally { this.stone.mirrorGroup.visible = false; this.U.uLow.value = 0; this.life.mirror(false); this.company.mirror(false); } }

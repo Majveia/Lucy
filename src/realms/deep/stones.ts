@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
 import { gbufferMaterial } from '../../core/scene-kit';
-import { clamp, rng, TAU } from '../../core/math';
+import { clamp, rng, smooth, TAU } from '../../core/math';
 import { DEEP_GLSL, EYE, GAZE, LOOK0, ringCoord, ringHeight } from './layout';
 
 /** The teeth of a torn moon. They stand in the road between the rider and the hole, black against the light, and each of
  *  them draws its shadow towards us, hundreds of metres long. Metres along the first look, metres to the right of it,
  *  height, half width, seed, how many splinters. Nothing stands on the way the road itself takes. */
 export const STONES: [number, number, number, number, number, number][] = [
-  [598, -168, 176, 38, 11, 6], [690, -262, 84, 24, 12, 4], [520, -128, 26, 9, 13, 3], [735, 134, 172, 38, 14, 7], [850, 232, 74, 22, 15, 4], [1190, -104, 104, 25, 16, 5], [1370, -370, 236, 56, 17, 8],
-  [1500, 282, 178, 40, 18, 7], [1590, 206, 48, 14, 19, 3], [2060, -210, 186, 54, 20, 6], [2260, 320, 168, 50, 21, 6], [2540, -36, 100, 34, 23, 4], [2760, 250, 164, 48, 24, 5], [3010, -225, 190, 54, 22, 5], [3300, 40, 120, 36, 25, 4], [3560, 260, 150, 44, 26, 5],
+  [2010, -215, 190, 50, 20, 6], [1950, -128, 46, 15, 12, 4], [1815, 228, 104, 29, 14, 7], [1772, 262, 30, 11, 15, 4], [2230, -340, 120, 38, 24, 5], [1900, -58, 15, 7, 13, 3],
 ];
 const NS = STONES.length, SW = 64, SH = 128, GA = (GAZE * Math.PI) / 180;
 export const stonePlace = (d: number, s: number) => ({ x: LOOK0.x + Math.sin(GA) * d + Math.cos(GA) * s, z: LOOK0.z - Math.cos(GA) * d + Math.sin(GA) * s });
@@ -18,9 +17,9 @@ export const stonePlace = (d: number, s: number) => ({ x: LOOK0.x + Math.sin(GA)
  *  tSil = the outline of every stone as the light sees it. The further a shadow has run, the softer its edge. 1 = nothing in the way */
 export const STONE_GLSL = /* glsl */ `
 #define NST ${NS}
-uniform vec4 uSt[NST], uSl[NST]; uniform highp sampler2DArray tSil;
-float stoneShade(vec3 p, float soft, float back){ float s=1.0; for(int i=0;i<NST;i++){ vec2 w=uSt[i].xz-p.xz, l=uSl[i].xy; float a=dot(w,l); if(a<-back*uSl[i].w) continue; float b=w.y*l.x-w.x*l.y, W=uSl[i].w; if(abs(b)>W) continue; float v=(p.y+a*uSl[i].z-uSt[i].y)/(uSt[i].w*1.3)+0.1; /* where the road climbs into the plane of the disc the light only grazes it: there a shadow would never end; it ends after seven heights */ v=max(v,0.115+a*0.107/uSt[i].w); if(v>1.0) continue;
-    float m=textureLod(tSil,vec3(b/W*0.5+0.5,v,float(i)),clamp(log2((abs(a)*0.011+soft)/(W*2.0)*${SW}.0),0.0,4.2)).r; s=min(s,1.0-m); } return s; }
+uniform float uGateK; /* the gate comes out of the dust as one draws near: 0 from afar */ uniform vec4 uSt[NST], uSl[NST]; uniform highp sampler2DArray tSil;
+float stoneShade(vec3 p, float soft, float back){ float s=1.0; if(uGateK<=0.0) return s; for(int i=0;i<NST;i++){ vec2 w=uSt[i].xz-p.xz, l=uSl[i].xy; float a=dot(w,l); if(a<-back*uSl[i].w) continue; float b=w.y*l.x-w.x*l.y, W=uSl[i].w; if(abs(b)>W) continue; float v=(p.y+a*uSl[i].z-uSt[i].y)/(uSt[i].w*1.3)+0.1; /* where the road climbs into the plane of the disc the light only grazes it: there a shadow would never end; it ends after seven heights */ v=max(v,0.115+a*0.107/uSt[i].w); if(v>1.0) continue;
+    float m=textureLod(tSil,vec3(b/W*0.5+0.5,v,float(i)),clamp(log2((abs(a)*0.011+soft)/(W*2.0)*${SW}.0),0.0,4.2)).r; s=min(s,1.0-m); } return mix(1.0,s,uGateK); }
 `;
 
 /** a convex body cut out of space by planes: every edge is a true edge */
@@ -35,9 +34,11 @@ function carve(planes: Planes, B: number) {
 type Planes = { n: THREE.Vector3; h: number }[];
 export class Stones {
   readonly U: Record<string, { value: any }>; private feet: THREE.Vector3[] = []; private sil = new Uint8Array(SW * SH * NS); private parts: { a: THREE.Vector3; b: THREE.Vector3; r: number }[] = [];
+  /** the gate is hidden by the dust until the lens has come close */
+  near(c: THREE.Vector3) { const f = this.feet[0], g = this.feet[2]; this.U.uGateK.value = 1 - smooth(980, 1380, Math.hypot(c.x - (f.x + g.x) / 2, c.y - f.y, c.z - (f.z + g.z) / 2)); }
   constructor(private ctx: Ctx, private D: Record<string, { value: any }>) {
     const St: THREE.Vector4[] = [], Sl: THREE.Vector4[] = []; for (const [d, s, H, W] of STONES) { const { x, z } = stonePlace(d, s), y = ringHeight(x, z, { h: 0, r: 0, s: 0 }, ringCoord(x, z)).h; this.feet.push(new THREE.Vector3(x, y, z)); const dx = EYE.x - x, dz = EYE.z - z, l = Math.hypot(dx, dz); St.push(new THREE.Vector4(x, y, z, H)); Sl.push(new THREE.Vector4(dx / l, dz / l, /* the blade of the disc reaches far down towards us: its light comes flatter than the middle of the hole stands */ Math.max((0.55 * (EYE.y - y - H * 0.5)) / l, 0.02), W * 2.2)); }
-    this.U = { uSt: { value: St }, uSl: { value: Sl }, tSil: { value: null }, uIs: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 1)) } };
+    this.U = { uGateK: { value: 1 }, uSt: { value: St }, uSl: { value: Sl }, tSil: { value: null }, uIs: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 1)) } };
   }
   private buf = { P: [] as number[], N: [] as number[], S: [] as number[], A: [] as number[] }; private mat!: THREE.Material;
   /** one convex piece into the buffer: flat faces; every triangle knows the distance to its edge and the face on the other side of it */
@@ -73,7 +74,7 @@ export class Stones {
     const T = new THREE.DataArrayTexture(sil, SW, SH, NS); T.format = THREE.RedFormat; T.type = THREE.UnsignedByteType; T.minFilter = THREE.LinearMipmapLinearFilter; T.magFilter = THREE.LinearFilter; T.wrapS = T.wrapT = THREE.ClampToEdgeWrapping; T.generateMipmaps = true; T.unpackAlignment = 1; T.needsUpdate = true; this.U.tSil.value = T;
     const uni = { ...D, ...this.U };
     this.mat = gbufferMaterial(ctx.U, { name: 'deep.stone', uniforms: uni, vertex: DEEP_GLSL + /* glsl */ `attribute vec4 aA; attribute vec3 aS; varying vec3 vW, vN, vS; varying vec4 vA; void main(){ vW=position; vN=normal; vS=aS; vA=aA; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.0); }`, fragment: DEEP_GLSL + STONE_GLSL + /* glsl */ `varying vec3 vW, vN, vS; varying vec4 vA; uniform samplerCube tSkyC; uniform vec4 uIs[4];
-      void main(){ bool isle=vA.w<0.0; gRim=vA.w<-3.5?1.15:0.70; vec3 V=normalize(uCam-vW), N0=normalize(vN), N=N0, Ld=isle?dRim(vW):LDIR(vW), rd=-V; float dist=distance(uCam,vW), px=dist*0.0011, e=vA.x, c=max(dot(rd,Ld),0.0); vec3 q=vW*vec3(0.05,0.05,0.05)+vA.y*3.1+vA.w;
+      void main(){ bool isle=vA.w<0.0; if(!isle&&l_blue(gl_FragCoord.xy,uFrame).x>=uGateK) discard; gRim=vA.w<-3.5?1.15:0.70; vec3 V=normalize(uCam-vW), N0=normalize(vN), N=N0, Ld=isle?dRim(vW):LDIR(vW), rd=-V; float dist=distance(uCam,vW), px=dist*0.0011, e=vA.x, c=max(dot(rd,Ld),0.0); vec3 q=vW*vec3(0.05,0.05,0.05)+vA.y*3.1+vA.w;
         /* black ice, laid down in beds, broken like glass */ vec4 n1=l_n3(q), n2=l_n3(q*4.3), n3=l_n3(vW*0.9+n2.gbr*0.4); float det=1.0-smoothstep(0.05,0.5,px), bed=l_n3(vec3(vA.w,vW.y*0.21+n1.r*0.8,vA.y)).g, rip=sin(length(fract(q*0.6)-0.5)*70.0+n1.r*9.0)*smoothstep(0.5,0.7,n2.g);
         N=normalize(N+(n1.gba-0.5)*0.55+(n2.gba-0.5)*0.75+((n3.gba-0.5)*0.90+rip*0.07)*det+vec3(0.0,(bed-0.5)*0.9,0.0)); if(dot(N,V)<0.0) N=normalize(N+V*(0.02-dot(N,V))); float nv=max(dot(N,V),0.03), nl=dot(N,Ld);
         vec3 nb=normalize(vS); float sh=nl>0.0?stoneShade(vW+Ld*90.0,0.6,0.0):0.0, rs=isle?1.0:smoothstep(0.35,0.85,stoneShade(vW+nb*2.6,0.4,1.0)); if(isle){ vec4 I=uIs[int(-vA.w-0.5)]; vec3 q0=(vW-I.xyz)/I.w; vec3 ls=Ld+V*dot(Ld,rd); rs=smoothstep(-0.25,0.55,dot(q0,normalize(ls))); sh=rs*step(0.0,nl); } vec3 sun=uSunCol*dSunT(vW)*uIgn; float foot=isle?smoothstep(0.93,0.985,vA.z+0.03*(n1.r-0.5))*smoothstep(0.6,0.9,N0.y):1.0-smoothstep(0.0,0.16,vA.z+0.05*(n1.r-0.5));

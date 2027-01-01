@@ -95,6 +95,31 @@ static vector<Clip> clips() {
     Pose g{-.02f, .44f, -.07f, 8, 26, -2, 6, 30, 2, -6, 34, 0, {{54, 82, .50f, .3f, 30, .34f}, {54, 82, .50f, .3f, 30, .34f}}, {{-.20f, .05f, 0, -30, 42}, {.21f, .03f, 0, 30, 48}}};
     Pose h{.08f, .72f, .00f, -18, 8, 7, -16, -4, -8, 12, -18, 6, {{52, 76, .54f, .3f, 24, .26f}, {130, 40, .98f, .6f, 26, .07f}}, {{-.24f, .12f, 0, -32, 40}, {.18f, -.02f, 0, 26, 0}}};
     C.push_back({"prayer", {a, b, c, d, e, f, g, h}, 0, .99f, 3.3f, 2.40f, .42f, .0f, 1}); }
+  { // the shoulders: the feet stand, the hands rest on the hips, the chest is thrown out and drawn in twice a beat; down to one side, up again, then one arm lets go and sweeps the floor of the light
+    const Arm L{15, 34, .67f, 1.f, -24, .42f}; const Foot l{-.19f, .05f, 0, -24, 0}, r{.19f, .01f, 0, 24, 0};
+    Pose a{.03f, .86f, .01f, -5, -3, 3, -9, -24, -5, 10, -14, -7, {L, L}, {l, {.20f, .04f, 0, 26, 24}}};
+    Pose b{.01f, .83f, -.02f, 3, 9, -1, 8, 24, 4, -6, 6, 5, {L, L}, {l, r}};
+    Pose c{.13f, .69f, -.02f, 16, 8, 10, 12, -20, 7, 14, -16, 8, {L, L}, {{-.29f, .07f, 0, -34, 28}, {.25f, .01f, 0, 32, 0}}};
+    Pose d{.14f, .66f, -.05f, 20, 20, 9, 20, 24, 6, 6, 10, 2, {L, L}, {{-.29f, .07f, 0, -34, 30}, {.25f, .01f, 0, 32, 0}}};
+    Pose e{-.07f, .84f, .00f, -14, 2, -7, -20, -18, -8, 20, -16, -6, {L, {98, -6, 1.0f, .5f, 24, .08f}}, {{-.17f, .01f, 0, -22, 0}, {.25f, .12f, 0, 30, 36}}};
+    Pose g{-.05f, .80f, .00f, 10, 12, -4, 16, 18, 4, 4, 0, 2, {L, {62, 62, .98f, .5f, 20, .10f}}, {{-.17f, .01f, 0, -22, 0}, {.22f, .14f, 0, 26, 30}}};
+    C.push_back({"shoulders", {a, b, flip(a), b, c, d, c, d, a, b, flip(a), b, e, g, flip(e), flip(g)}, 0, .84f, 2.9f, 1.55f, .34f, .02f, 2}); }
+  { // the ring of arms: both hands meet over the head and the body sways under them like a bell; the ring opens, comes down, closes in a clap, goes to one side, to the other, and up on the toes
+    const Arm O{158, 134, .88f, 1.f, 6, .22f};
+    Pose a{.15f, .86f, .00f, -8, -2, 15, -6, -6, -19, 10, -8, -10, {O, O}, {{-.25f, .05f, 0, -28, 40}, {.15f, -.01f, 0, 18, 0}}};
+    Pose c{.00f, .95f, .03f, 0, -8, 0, 0, -22, 0, 0, -28, 0, {{122, 6, 1.0f, .5f, 30, .06f}, {122, 6, 1.0f, .5f, 30, .06f}}, {{-.13f, .10f, 0, -18, 36}, {.13f, -.03f, 0, 18, 20}}};
+    Pose d{.02f, .73f, -.06f, -10, 18, 2, -14, 20, -3, 10, 6, 2, {{70, 102, .70f, .8f, 8, .10f}, {70, 102, .70f, .8f, 8, .10f}}, {{-.23f, .06f, 0, -34, 0}, {.22f, .02f, 0, 32, 16}}};
+    Pose e{.11f, .84f, .01f, 20, 2, 9, 32, -6, 9, 14, -14, 6, {{126, 118, .84f, .8f, 6, .10f}, {122, 48, .92f, .7f, 6, .10f}}, {{-.28f, .06f, 0, -30, 44}, {.17f, .01f, 0, 30, 0}}};
+    Pose g{.00f, .66f, -.05f, 0, 8, 0, 0, -6, 0, 0, -12, 0, {O, O}, {{-.30f, .05f, 0, -42, 22}, {.30f, .05f, 0, 42, 22}}};
+    Pose h{.02f, .99f, .02f, 6, -4, 2, 6, -12, 2, 4, -24, 0, {{172, 120, 1.0f, .8f, 4, .08f}, {172, 120, 1.0f, .8f, 4, .08f}}, {{-.09f, .05f, 0, -12, 54}, {.09f, .00f, 0, 12, 54}}};
+    C.push_back({"ring", {a, flip(a), c, d, e, flip(e), g, h}, 0, .97f, 3.4f, 2.10f, .36f, .02f, 1}); }
+  { // the leap: down on one beat, in the air on the next. Like a spear, arms close; then with open wings; then one knee drawn up and the hand at the light
+    Pose a{.00f, .72f, -.06f, 0, 16, 0, 0, 14, 0, 0, -6, 0, {{38, -46, .96f, .5f, 20, .26f}, {38, -46, .96f, .5f, 20, .26f}}, {{-.13f, .05f, 0, -14, 30}, {.13f, .02f, 0, 14, 30}}};
+    Pose b{.00f, 1.30f, .03f, 4, -4, 0, 4, -10, 0, 0, -14, 0, {{26, 22, 1.0f, .3f, 10, .10f}, {26, 22, 1.0f, .3f, 10, .10f}}, {{-.07f, -.02f, .36f, -8, 62}, {.07f, .00f, .34f, 8, 62}}};
+    Pose d{.02f, 1.27f, .03f, -12, -8, 4, -14, -20, 4, 8, -26, 2, {{128, -4, 1.0f, .6f, 30, .05f}, {122, -10, 1.0f, .6f, 30, .05f}}, {{-.15f, -.14f, .42f, -12, 70}, {.14f, .10f, .33f, 16, 56}}};
+    Pose e{-.03f, 1.28f, .02f, 14, -4, -4, 18, -12, -6, -8, -26, 0, {{62, -24, .96f, .5f, 20, .14f}, {172, 30, 1.0f, .7f, 12, .05f}}, {{-.10f, -.08f, .32f, -12, 64}, {.13f, .24f, .66f, 14, 40}}};
+    Pose c = a; c.px = .05f; c.yaw = -14; c.cy = -14; c.f[0] = {-.19f, .09f, 0, -24, 34}; c.f[1] = {.15f, -.02f, 0, 18, 12}; c.a[0] = {58, 40, .9f, .5f, 14, .24f};
+    C.push_back({"leap", {a, b, a, d, c, e, flip(c), flip(e)}, 0, .90f, 3.1f, 1.90f, .38f, .0f, 1}); }
   return C;
 }
 /** the pose at a beat: hits on the beat, rests on it for a moment, then swings on. Hands and head follow a little later than the hips */
@@ -218,7 +243,7 @@ static void put8(vector<uint8_t> &o, int v) { uint32_t z = (uint32_t(v) << 1) ^ 
 template <class T> static void raw(vector<uint8_t> &o, const T *p, size_t n) { const uint8_t *b = (const uint8_t *)p; o.insert(o.end(), b, b + n * sizeof(T)); }
 /** principal movements of a clip: eigenvectors of the frames' inner products (cyclic Jacobi), every basis rounded to the same step in metres */
 static void pack(const Clip &c, const Baked &b, vector<uint8_t> &o) {
-  const int V = NV_ALL, N = 3 * V; const F Q = .0030f; vector<F> mean(N, 0); vector<vector<F>> D(FR, vector<F>(N)); for (int f = 0; f < FR; f++) for (int i = 0; i < N; i++) { D[f][i] = ((const F *)b.f[f].data())[i]; mean[i] += D[f][i] / FR; } for (auto &d : D) for (int i = 0; i < N; i++) d[i] -= mean[i];
+  const int V = NV_ALL, N = 3 * V; const F Q = .0034f; vector<F> mean(N, 0); vector<vector<F>> D(FR, vector<F>(N)); for (int f = 0; f < FR; f++) for (int i = 0; i < N; i++) { D[f][i] = ((const F *)b.f[f].data())[i]; mean[i] += D[f][i] / FR; } for (auto &d : D) for (int i = 0; i < N; i++) d[i] -= mean[i];
   vector<vector<double>> G(FR, vector<double>(FR)), U(FR, vector<double>(FR, 0)); for (int i = 0; i < FR; i++) { U[i][i] = 1; for (int j = 0; j <= i; j++) { double s = 0; for (int k = 0; k < N; k++) s += double(D[i][k]) * D[j][k]; G[i][j] = G[j][i] = s; } }
   for (int sw = 0; sw < 30; sw++) for (int p = 0; p < FR; p++) for (int q = p + 1; q < FR; q++) { double a = G[p][q]; if (fabs(a) < 1e-14) continue; double th = (G[q][q] - G[p][p]) / (2 * a), t = (th >= 0 ? 1 : -1) / (fabs(th) + sqrt(th * th + 1)), cs = 1 / sqrt(t * t + 1), sn = t * cs; for (int k = 0; k < FR; k++) { double x = G[k][p], y = G[k][q]; G[k][p] = cs * x - sn * y; G[k][q] = sn * x + cs * y; } for (int k = 0; k < FR; k++) { double x = G[p][k], y = G[q][k]; G[p][k] = cs * x - sn * y; G[q][k] = sn * x + cs * y; } for (int k = 0; k < FR; k++) { double x = U[k][p], y = U[k][q]; U[k][p] = cs * x - sn * y; U[k][q] = sn * x + cs * y; } }
   vector<int> ord(FR); for (int i = 0; i < FR; i++) ord[i] = i; sort(ord.begin(), ord.end(), [&](int a, int b) { return G[a][a] > G[b][b]; });

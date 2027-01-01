@@ -45,10 +45,16 @@ export const ROSE = { y: 38.6, r: 12, z: ZE - 0.9 };
 export const STAR_A: [number, number, number] = [7.4, 148, ZE - 0.9 - 420];
 /**
  * The same star when the stone has woken: far away and high, so that the whole window lies on the floor from pier to pier, sharp, twenty-eight metres wide and
- * sixty-five long. Its pupil goes round the middle of the wheel (x 0, z) like the hand of a clock, sx and sz metres away from it.
+ * sixty-five long. It breathes: its pupil goes round the middle of the wheel (x 0, z) once in thirty-two bars, sx and sz metres away from it.
  * STAR_B is one end of its swing (the other is the mirror image), for which the shadows of the building are baked.
  */
-export const WHEEL = { z: -118, sx: 3.4, sz: 7, far: 620 };
+export const WHEEL = { z: -118, sx: 2.2, sz: 1.8, far: 620 };
+/** one clock for glass and people: everything rests on the beat and goes on between two of them */
+export const stepOf = (beats: number) => { const n = Math.floor(beats), f = Math.min(1, Math.max(0, (beats - n - 0.12) / 0.8)); return n + f * f * (3 - 2 * f); };
+/** how far the wheel has turned (radians, clockwise as seen from the nave): five and a half degrees a bar, once round in sixty-four */
+export const turnOf = (beats: number) => ((stepOf(beats) * Math.PI) / 128) % (Math.PI * 2);
+/** where the pupil of the window lies on the floor */
+export const pupilOf = (beats: number): [number, number] => { const h = (stepOf(beats) * Math.PI) / 64; return [WHEEL.sx * Math.sin(h), WHEEL.z + WHEEL.sz * Math.cos(h)]; };
 /** the star whose light lays the pupil of the rose on the floor at (x, z) */
 export function starFor(x: number, z: number): [number, number, number] { const f = WHEEL.far / Math.hypot(x, ROSE.y, z - ROSE.z); return [-x * f, ROSE.y * (1 + f), ROSE.z - (z - ROSE.z) * f]; }
 /** where light that passes the window at radius r (1 = rim) and angle a (clockwise from the top, seen from the nave) meets the floor */
@@ -97,10 +103,11 @@ export const CLOTHS: ClothSpec[] = [
   { x: -10.15, z: bayZ[7], w: 8.6, top: 23.4, drop: 11.0, q: 0, nu: 54, nv: 48, seed: 3 }, { x: 10.15, z: bayZ[9], w: 8.6, top: 23.4, drop: 10.0, q: 0, nu: 54, nv: 44, seed: 4 },
   { x: -24.5, z: crossZ[0] - HW, w: 17, top: 33, drop: 21, q: 0, nu: 84, nv: 76, seed: 5 }, { x: 24.5, z: crossZ[0] - HW, w: 17, top: 33, drop: 20, q: 0, nu: 84, nv: 72, seed: 6 },
 ];
-/** resting shape of a cloth. u across, v down */
+/** folds across a cloth: one for every loop it hangs from */
+export const foldsOf = (c: ClothSpec) => (c.w > 12 ? 13 : 7);
+/** resting shape of a cloth. u across, v down. It is slung over its pole at the loops, sags between them and falls in deep folds (the same in life.ts, n_cloth) */
 export function clothPoint(c: ClothSpec, u: number, v: number): [number, number, number] {
-  const s = c.x > 0 ? -1 : 1, k = c.seed * 1.7; const gather = 1 - 0.14 * v * (0.5 + 0.5 * Math.sin(k)); const a = (u - 0.5) * gather; const hem = 1 - 0.1 * Math.sin(u * 9 + k) * Math.sin(u * 4.1 + k * 2) - 0.12 * Math.pow(Math.abs(2 * u - 1), 3);
-  const sag = 0.008 * c.drop * 4 * u * (1 - u); const y = c.top - sag * (1 - v) * 0.8 - v * c.drop * hem;
-  const f = Math.sin(u * 19 + k + 2.2 * v + Math.sin(v * 5 + k) * 0.7) * 0.34 + Math.sin(u * 41 + k * 3 - 3 * v) * 0.1 + Math.sin(v * 13 + u * 6 + k) * 0.08; const d = 0.12 + (0.25 + 0.75 * v) * (0.36 + f) * (c.w > 12 ? 1.6 : 1);
+  const s = c.x > 0 ? -1 : 1, k = c.seed * 1.7, N = foldsOf(c), T = Math.PI * 2; const a = (u - 0.5) * (1 - 0.05 * v * (0.6 + 0.4 * Math.sin(k))); const lp = 0.5 - 0.5 * Math.cos(T * u * N), hem = 1 - 0.03 * Math.sin(u * 9 + k) - 0.025 * Math.sin(u * 23 + k * 2); const y = c.top + (0.10 - 0.26 * lp) * Math.pow(1 - v, 5) - v * c.drop * hem;
+  const ph = T * u * N + (0.7 * Math.sin(v * 3.1 + k) + 0.5 * Math.sin(v * 6.3 + u * 5 + k * 2)) * v, t = Math.min(1, v / 0.5), am = 0.06 + 0.17 * t * t * (3 - 2 * t); const d = (0.27 + Math.cos(ph) * am * (0.8 + 0.2 * Math.sin(u * 7 + k * 3)) + 0.05 * Math.cos(2 * ph + k) * v + 0.3 * v * v * (0.5 + 0.5 * Math.sin(k * 2))) * (c.w > 12 ? 1.4 : 1);
   return [c.x + s * d, y, c.z + a * c.w];
 }

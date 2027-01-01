@@ -70,7 +70,7 @@ static float queenBody(V p) {
    
   return weather(p, d, 0.85f);
 }
-static float queenHead(V p) { V c = p - V(0, 27.5, 5); HeadOpt o; float d = headSDF(c / QHEAD, o) * QHEAD; d = smin(d, roundCone(p, V(0, -3, 0), V(0, 14, 0), 11.8f, 12.5f), 3.f); d = bite(p, d, V(-19, 51, 8), 8, 4); d = crack(p, d, norm(V(0.85, -0.5, 0.1)), -28, 0.35f, 2.f); float calm = sstep(8, 20, p.z); return weather(p + V(0, 169, 0), d, 0.55f - 0.40f * calm); }
+static float queenHead(V p) { V c = p - V(0, 27.5, 5); HeadOpt o; float d = headSDF(c / QHEAD, o) * QHEAD; d = smin(d, roundCone(p, V(0, -3, 0), V(0, 14, 0), 11.8f, 12.5f), 3.f); d = bite(p, d, V(-19, 51, 8), 8, 4); d = crack(p, d, norm(V(0.85, -0.5, 0.1)), -41, 0.35f, 2.f); float calm = sstep(8, 20, p.z); return weather(p + V(0, 169, 0), d, 0.55f - 0.40f * calm); }
 // ---- a face half drowned -----------------------------------------------------
 static float drowned(V p) { static const V yh(-0.985f, 0.05f, 0.165f), z0 = norm(V(0.10, 0.80, 0.60)); static const V xh = norm(cross(yh, z0)), zh = cross(xh, yh); const float S = 52.f; V c = p - V(4, 6, 0); V h(dot(c, xh), dot(c, yh), dot(c, zh)); float d = headSDF(h / S) * S; d = smin(d, roundCone(h, V(0, -40, -8), V(0, -95, -14), 25.f, 27.f), 6.f); for (int i = 0; i < 4; i++) d = smin(d, torusY(h - V(0, -58.f - 7.f * i, -10.5f), 26.5f, 3.4f), 0.6f);
   d = bite(p, d, V(-46, 34, 12), 15, 7); d = bite(p, d, V(38, 40, 26), 9, 17); d = crack(h, d, norm(V(1, 0.45, 0.15)), 9, 0.6f, 5.f); d = crack(h, d, norm(V(-0.4, 1, 0.1)), 26, 0.45f, 4.f); float calm = sstep(20, 42, h.z) * sstep(52, 30, std::fabs(h.y + 8)); return weather(h, d, 0.95f - 0.62f * calm); }
@@ -156,5 +156,7 @@ static Figure rawFigure(const std::string& n) {
   if (n == "keeper") return {n, keeper, V(-20, -2, -20), V(20, 56, 24), 0.42f, 13000, 0, 9};
   fprintf(stderr, "no figure %s\n", n.c_str()); exit(1);
 }
+/** how far a point (of the figure's own frame) lies in a face: no crack may run there */
+static float faceZone(const std::string& n, V p) { struct Fc { V c; float r; V d; }; std::vector<Fc> F; if (n == "queenhead") F = {{V(0, 27.5, 5), 26, V(0, 0.05, 1)}}; else if (n == "strider") F = {{V(0, 181, 8), 16.2f, V(0.55, -0.1, 0.83)}}; else if (n == "mother") F = {{V(3.5, 155, 4.5), 14.6f, V(0.46, -0.3, 0.82)}, {V(35, 69.5, 13), 10.4f, V(0, 0.58, 0.81)}}; else if (n == "drowned") F = {{V(4, 6, 0), 52, V(0.1, 0.8, 0.6)}}; else if (n == "keeper") F = {{V(0, 45.5, -2.5), 7, V(0, -0.1, 1)}}; float m = 0; for (auto& f : F) { V d = p - f.c; float l = len(d) + 1e-3f; m = std::max(m, sstep(0.02f, 0.42f, dot(d, norm(f.d)) / l) * sstep(1.75f, 1.35f, l / f.r)); } return m; }
 /** the stones themselves: some stand a hand proud, some have lost a corner */
 static Figure makeFigure(const std::string& n) { Figure f = rawFigure(n); if (n == "head") return f; if (n == "queenall") { static const Figure a = makeFigure("queen"), b = makeFigure("queenhead"); f.d = [](V p) { return std::min(a.d(p), b.d(rotX(p - QNECK, 0.36f))); }; return f; } auto B = bonesOf(n); float m = measure(n), amt = n == "drowned" ? 0.7f : 1.f; auto d0 = f.d; f.d = [=](V p) { return mason(p, d0(p), B, m, amt); }; return f; }

@@ -42,8 +42,9 @@ vec4 smoke(float rho, float ph, float fp){
   const float TP=30.0; float om=EOM*pow(rho,-1.5); vec4 s=vec4(0.0); float w0=0.0, w1=0.0; vec4 v=1.0-smoothstep(vec4(0.080,0.028,0.0110,0.0045),vec4(0.200,0.072,0.0280,0.0115),vec4(fp));
   for(int i=0;i<2;i++){ float u=uEyeT.x/TP+0.5*float(i), k=floor(u), fr=u-k; float w=1.0-abs(2.0*fr-1.0); w=w*w*(3.0-2.0*w); if(i==0) w0=w; else w1=w; if(w<0.004) continue;
     float a=(ph-om*(fr+0.70)*TP)/L_TAU; vec3 sd=fract(vec3(k)*vec3(0.618034,0.754878,0.569840)+float(i)*vec3(0.5,0.31,0.17));
-    float n0=l_n3(vec3(a,rho*0.36,0.0)+sd.yxz).r, n1=v.x>0.0?l_n3(vec3(a,rho*1.10+n0*0.10,0.0)+sd).r:NM, n2=v.y>0.0?l_n3(vec3(a*2.0,rho*3.1+n1*0.14,0.0)+sd.yzx).r:NM, n3=v.z>0.0?l_n3(vec3(a*3.0,rho*8.3+n2*0.18,0.0)+sd.zxy).r:NM, n4=v.w>0.0?l_n3(vec3(a*6.0,rho*21.0+n3*0.20,0.0)+sd.yxz).r:NM;
-    float h3=max(1.0-abs(n3-NM)*9.0,0.0); s+=w*vec4((n1-NM)*1.00*v.x+(n2-NM)*0.95*v.y+(n3-NM)*0.85*v.z+(n4-NM)*0.70*v.w,n0,h3*h3*v.z*smoothstep(NM-0.02,NM+0.10,n1),(n2-NM)*0.8*v.y+(n3-NM)*1.0*v.z+(n4-NM)*0.9*v.w); }
+    vec4 N0=l_n3(vec3(a,rho*0.36,0.0)+sd.yxz), N1=v.x>0.0?l_n3(vec3(a,rho*1.10+N0.r*0.10,0.0)+sd):vec4(NM), N2=v.y>0.0?l_n3(vec3(a*2.0,rho*3.1+N1.r*0.14,0.0)+sd.yzx):vec4(NM); float n0=N0.r, n1=N1.r, n2=N2.r; /* threads come in bundles: where the fine ones gather the light is hair, between them lies soft gas 10 to 40 pixels wide */ float bun=smoothstep(0.30,0.72,N1.g*0.55+N0.b*0.45), fz=mix(0.10,1.75,bun), fw=mix(0.05,2.1,bun*bun), cl=(N2.g-0.5)*0.9*v.y;
+    float n3=v.z>0.0?l_n3(vec3(a*3.0,rho*8.3+n2*0.18,0.0)+sd.zxy).r:NM, n4=v.w>0.0?l_n3(vec3(a*6.0,rho*21.0+n3*0.20,0.0)+sd.yxz).r:NM;
+    float h3=max(1.0-abs(n3-NM)*9.0,0.0); s+=w*vec4((n1-NM)*1.15*v.x+(n2-NM)*mix(0.70,1.15,bun)*v.y+(n3-NM)*0.85*fz*v.z+(n4-NM)*0.70*fw*v.w+cl*0.055,n0,h3*h3*v.z*fz*0.8*smoothstep(NM-0.02,NM+0.10,n1),(n2-NM)*0.8*v.y+(n3-NM)*1.0*v.z+(n4-NM)*0.9*v.w); }
   float n=w0+w1; s/=n; float k=n/sqrt(w0*w0+w1*w1); s.xw*=k*3.5/max(v.x+0.95*v.y+0.85*v.z+0.70*v.w,1.25)*mix(0.80,1.0,v.w); /* what is too fine for the pixel leaves its share of the contrast to the rest */ s.y=clamp((s.y-NM)*k+NM,0.0,1.0); return s; }
 
 /* half thickness of the disc: a blade, thickest where it is hottest, nothing at its rim */

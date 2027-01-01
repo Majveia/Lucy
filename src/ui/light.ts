@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Ctx } from '../core/types';
+import { smooth } from '../core/math';
+import { V } from './dom';
 
 /**
  * How bright is the picture behind a line of text? Reads the smallest bloom level a few times per second through a
@@ -13,6 +15,8 @@ export class Light {
     const { L, w, h } = this; if (!L) return [0.02, 0.05]; const v: number[] = []; for (let y = 0; y < h; y++) { const fy = 1 - (y + 0.5) / h; if (fy < y0 - 0.5 / h || fy > y1 + 0.5 / h) continue; for (let x = 0; x < w; x++) { const fx = (x + 0.5) / w; if (fx >= x0 && fx <= x1) v.push(L[y * w + x]); } }
     if (!v.length) return [0.02, 0.05]; v.sort((a, b) => a - b); return [v[Math.floor((v.length - 1) * 0.15)], v[Math.ceil((v.length - 1) * 0.85)]];
   }
+  /** 0 in the dark .. 1 before a white sky: how much more shade a small thing needs at this place. x, y in units of the glass, `r` half its size */
+  behind(x: number, y: number, r = 50) { const [, hi] = this.range((x - r) / V.w, (y - r) / V.h, (x + r) / V.w, (y + r) / V.h); return smooth(0.3, 0.85, hi); }
   /** how much of a noon it is there: 1 when even the darker parts are bright. Light ink with its shade holds on everything below that */
   noon(x0: number, y0: number, x1: number, y1: number) { return this.range(x0, y0, x1, y1)[0] / 0.42; }
   update(dt: number, wanted: boolean) {

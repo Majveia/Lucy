@@ -1,6 +1,6 @@
 import type { Ctx } from '../core/types';
 import VO from '../story/vo.json';
-import { calm, el } from './dom';
+import { V, calm, edges, el } from './dom';
 
 interface Line { dur: number; text: string; words: { w: string; s: number; e: number }[] }
 interface Row { text: string; at: number }
@@ -13,7 +13,7 @@ export class Captions {
   get active() { return !!this.live; }
   /** sentences become rows, long ones break where she would breathe; two rows share a page (three on a narrow screen) */
   private pages(L: Line, em: number): Row[][] {
-    const W = innerWidth, tall = innerHeight > W, max = Math.min(W * 0.84, em * 27, !tall && this.ctx.input.device === 'touch' ? W - 312 : 1e9) /* between the two thumbs */, cap = tall ? 3 : 2; this.g.font = `700 ${em}px "Lucy Voice",Georgia,serif`; const wide = (t: string) => this.g.measureText(t).width;
+    const W = V.w, tall = V.h > W, max = Math.min(W * 0.84, em * 27, !tall && this.ctx.input.device === 'touch' ? W - 2 * (Math.max(edges().l, edges().r) + 141) : 1e9) /* between the two thumbs */, cap = tall ? 3 : 2; this.g.font = `700 ${em}px "Lucy Voice",Georgia,serif`; const wide = (t: string) => this.g.measureText(t).width;
     const say: { w: string[]; at: number }[] = []; let cur: string[] = [], at = 0; L.words.forEach((w, i) => { if (!cur.length) at = w.s; cur.push(w.w); const next = L.words[i + 1]?.w ?? ''; if (!next || /[.?!]["”’]?$/.test(w.w) || (/…$/.test(w.w) && /^["“‘]?\p{Lu}/u.test(next) && next !== 'I')) { say.push({ w: cur, at }); cur = []; } });
     const out: Row[][] = []; let page: Row[] = [];
     for (const s of say) {
@@ -33,7 +33,7 @@ export class Captions {
   }
   /** inside the black bar of a letterboxed shot when it is tall enough, else over the picture */
   private place(p: HTMLElement) {
-    const W = innerWidth, H = innerHeight, k = Math.max(this.ctx.rig.letterbox, this.ctx.realm?.look.letterbox ?? 0), bar = H * 0.5 * k * Math.max(0, 1 - W / H / 2.39), h = Math.max(...[...p.children].map(c => (c as HTMLElement).offsetHeight)); if (bar > h + 14) p.style.bottom = Math.max(bar > H * 0.24 ? bar - h - 26 : (bar - h) / 2, 14) + 'px';
+    const W = V.w, H = V.h, k = Math.max(this.ctx.rig.letterbox, this.ctx.realm?.look.letterbox ?? 0), bar = H * 0.5 * k * Math.max(0, 1 - W / H / 2.39), h = Math.max(...[...p.children].map(c => (c as HTMLElement).offsetHeight)); if (bar > h + 14) p.style.bottom = Math.max(bar > H * 0.24 ? bar - h - 26 : (bar - h) / 2, 14) + 'px';
   }
   clear() { const p = this.live; if (!p) return; this.live = null; const a = p.animate([{ opacity: getComputedStyle(p).opacity }, { opacity: 0 }], { duration: 260, fill: 'forwards', easing: 'ease-out' }); a.onfinish = () => p.remove(); }
   hold(on: boolean) { for (const a of this.box.getAnimations({ subtree: true })) if (on) a.pause(); else if (a.playState === 'paused') a.play(); }

@@ -39,14 +39,14 @@ export const matter = (c: RC) => (c.t >= 0 ? 1 - smooth(RIVER.end0, RIVER.end1, 
 /** The giant's shadow. The disc is wide, so the edge of the dark could lie anywhere inside a broad twilight; it lies where a
  *  point on the far side of the disc sets behind the limb. That point is chosen so that the rider, who wakes up in the
  *  dark, crosses the edge a few seconds after his first look, just when the Eye has cleared the limb. */
-export const DAWN = LOOK0.clone().add(new THREE.Vector3(GX * 168, -118, GZ * 168));
+export const DAWN = LOOK0.clone().add(new THREE.Vector3(GX * 128, 96, GZ * 128));
 export const LAMP = (() => { const p = new THREE.Vector3(), d = new THREE.Vector3(); const miss = (k: number) => { p.copy(EYE).addScaledVector(EYE_AXES.x, -k * RS); d.copy(p).sub(DAWN).normalize(); const s = -DAWN.dot(d); return p.copy(DAWN).addScaledVector(d, s).length() - RP; }; let a = -4, b = 12; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (miss(m) > 0) a = m; else b = m; } return EYE.clone().addScaledVector(EYE_AXES.x, -a * RS); })();
 /** width of the edge in metres of clearance above the cloud tops */
 export const EDGE = 13;
 /** the great standing wave the rider wakes up on: centre x, z, height, spread across and along the first look */
-export const HILL = [R0 * Math.cos(TH0) - 100 * GX, R0 * Math.sin(TH0) - 100 * GZ, 64, 640, 330];
+export const HILL = [R0 * Math.cos(TH0) - 100 * GX, R0 * Math.sin(TH0) - 100 * GZ, 165, 640, 330];
 /** its lip: centre x, z, height, spread across and along, turn */
-export const LIP = [R0 * Math.cos(TH0) - GX, R0 * Math.sin(TH0) - GZ, 6, 330, 31, 0.54];
+export const LIP = [R0 * Math.cos(TH0) - GX, R0 * Math.sin(TH0) - GZ, 26, 330, 31, 0.54];
 
 // ------------------------------------------------------------------ the ring as a landscape
 /** long swells: amplitude m, arms, radial wave number 1/m, phase */

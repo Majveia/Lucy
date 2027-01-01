@@ -67,6 +67,8 @@ export class Input {
     // the page must never scroll, zoom, select or open a menu under a thumb
     const stop = (e: Event) => { if (e.cancelable) e.preventDefault(); }; const NP = { passive: false } as AddEventListenerOptions;
     for (const k of ['touchstart', 'touchmove', 'contextmenu', 'dblclick', 'dragstart', 'selectstart']) el.addEventListener(k, stop, NP); for (const k of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(k, stop, NP);
+    // nor may anything that lies over the picture move the page: petals, plates, the cross. Only a page longer than the glass, a slider and a picture that is held keep their own ways
+    document.addEventListener('touchmove', e => { if (!(e.target as HTMLElement)?.closest?.('.panel,.sheet,input')) stop(e); }, NP); document.addEventListener('wheel', e => { if (e.ctrlKey) stop(e); }, NP);
     document.addEventListener('gesturechange', (e: any) => { if (e.scale && this.device !== 'touch') { this.zoom -= Math.log(e.scale / (this.scale0 || 1)); this.scale0 = e.scale; } }); document.addEventListener('gesturestart', () => { this.scale0 = 1; });
     // browsers sometimes swallow a pointerup: when no finger is left on the glass, none is left here. Only those that were known at that moment: on a busy page the next one may land before the timer runs
     const none = (e: any) => { if (!e.touches || e.touches.length) return; const ghosts = [...this.fingers.values()]; if (ghosts.length) setTimeout(() => { for (const f of ghosts) if (this.fingers.get(f.id) === f) this.drop(f); }, 0); }; addEventListener('touchend', none, { passive: true }); addEventListener('touchcancel', none, { passive: true });
