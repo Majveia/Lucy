@@ -17,7 +17,7 @@ body{position:fixed;inset:0;height:100dvh}
 #boot{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center;background:#000;transition:opacity 1.6s ease;z-index:50}
 /* the ring around a star: edge, engraving (a dashed circle) and one bead that goes round. The same figure is the menu, the ring under the thumb and the scale of the lens.
    It turns in ticks and glows by a gradient: while a slow frame is computed, smooth endless motion under a filter piles up until the page dies */
-#boot svg{width:clamp(118px,19vh,176px);fill:none;stroke:#fff3dd;overflow:visible}#boot .s{fill:url(#glow);stroke:none;animation:b 3.4s steps(14) infinite}
+#boot svg{width:clamp(118px,19vh,176px);transform:translateY(-1.4vh);fill:none;stroke:#fff3dd;overflow:visible}#boot .s{fill:url(#glow);stroke:none;animation:b 3.4s steps(14) infinite}
 #boot .h{opacity:0;animation:h 2.4s .5s ease-out forwards}#boot .t{stroke-width:3;stroke-dasharray:.8 4.122;opacity:.6}#boot .r{animation:w 7s steps(56) infinite}#boot .r circle{stroke:none;fill:url(#glow)}#boot .r circle+circle{fill:#ffc983}
 /* on a wall the whole interface grows (dom.ts), and this ring is its first picture */
 @media(min-width:1600px) and (min-height:900px){#boot svg{width:min(11vw,19.556vh)}}

@@ -46,11 +46,22 @@ if __name__ == '__main__':
         print('  roughness per union (mean, worst 5 %), relative to the organ alone'); base = np.mean([rough(x) for x in G['organ'][::4] if x])
         for k in range(1, 16):
             on = [s for i, s in enumerate(HUB) if k >> i & 1]; ls = [l for s in on for l in HUB[s]] + ['bass']; r = np.array([rough(sum((G[l][i] for l in ls), [])) for i in range(0, 512, 4)]); n = sum(len(pair(G[a], G[b])[0]) for a, b in itertools.combinations(ls, 2)); print(f'   {"+".join(on):26s} {r.mean()/base:4.2f} {np.percentile(r,95)/base:4.2f}  hard {n}')
+    one = [(0, 64, 57, .5), (0, 64, 69, .9), (0, 64, 81, .3)]; print('\n the one note under everything: beats in which a layer leans on it by a semitone')
+    for mj in (False, True):
+        G = {k: grid(v) for k, v in L(mj).items()}; print('  ', 'major' if mj else 'minor', ' '.join(f"{k} {sum(any(abs(p - q) == 1 for p, _ in c for q in (57, 69, 81)) for c in g) / 8:.1f}" for k, g in G.items()))
+    MEL = eval(re.search(r'MELODY = (\[.*?\]);', ts).group(1)); AV = eval(re.search(r'AVOID: number\[\]\[\] = (\[.*?\]\]);', ts).group(1)); SC = [2, 4, 5, 9, 10]
+    def degree(n, beat, mj, base=62):
+        p = base + 12 * (n // 5) + SC[n % 5] - 2; c = AV[int(beat % 64 // 8)]
+        if not mj and p % 12 in c: p += -1 if p % 12 in (10, 5) else -2
+        return pit(p, mj)
+    tune = lambda mj, step=.5: [(i * step, step * .9, degree(d, i * step, mj), .9) for i, d in enumerate(MEL * 4)][:int(64 / step)]
+    for mj in (False, True):
+        G = {k: grid(v) for k, v in L(mj).items()}; t = grid(tune(mj)); print('   the collected tune against', 'major' if mj else 'minor', ' '.join(f"{k} {len(pair(t, g)[0])}" for k, g in G.items()))
     if len(sys.argv) > 1:
-        import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt; col = {'organ': '#9b7bff', 'choir': '#d9b8ff', 'cello': '#39b6ff', 'flute': '#66e08a', 'masenqo': '#ff9a3c', 'kora': '#2f6b43', 'bass': '#888', 'NAVE': '#b58cff', 'SEA': '#39b6ff', 'GARDEN': '#66e08a', 'DUNES': '#ff9a3c', 'TUTTI': '#ffd9a0'}; A = L(False); B_ = L(True); fig, ax = plt.subplots(6, 1, figsize=(19, 22), sharex=True, facecolor='#0d0c12')
-        for x, (t, D, ls) in zip(ax, [('hub, minor: the four lines and the arpeggio', A, ['bass', 'kora', 'organ', 'choir', 'cello', 'flute', 'masenqo']), ('nave awake', B_, ['bass', 'NAVE']), ('sea awake', B_, ['bass', 'SEA']), ('garden awake', B_, ['bass', 'kora', 'GARDEN']), ('dunes awake', B_, ['bass', 'DUNES']), ('tutti', B_, ['bass', 'TUTTI'])]):
-            x.set_facecolor('#14121b'); [x.axvline(b, color='#fff', alpha=.22 if b % 8 == 0 else .06, lw=1) for b in range(0, 65, 4)]
+        from sheet import Image, ImageDraw, F; col = {'organ': '#9b7bff', 'choir': '#d9b8ff', 'cello': '#39b6ff', 'flute': '#66e08a', 'masenqo': '#ff9a3c', 'kora': '#2f6b43', 'bass': '#777788', 'NAVE': '#b58cff', 'SEA': '#39b6ff', 'GARDEN': '#66e08a', 'DUNES': '#ff9a3c', 'TUTTI': '#ffd9a0', 'one': '#ffffff', 'tune': '#ff5c8a'}; A = L(False); B_ = L(True); A['one'] = B_['one'] = one; A['tune'] = tune(False); B_['tune'] = tune(True); im = Image.new('RGB', (1280, 30 + 6 * 205), '#0b0b12'); d = ImageDraw.Draw(im); lo, hi = 27, 92
+        for r, (t, D, ls) in enumerate([('hub, minor: the lines of four worlds, the arpeggio, the one note', A, ['bass', 'kora', 'organ', 'choir', 'cello', 'flute', 'masenqo', 'one']), ('nave awake', B_, ['bass', 'NAVE', 'one']), ('sea awake', B_, ['bass', 'SEA', 'one']), ('garden awake', B_, ['bass', 'kora', 'GARDEN', 'one']), ('dunes awake', B_, ['bass', 'DUNES', 'one']), ('the tune of the collected lights (one every half beat), over everything', B_, ['bass', 'TUTTI', 'tune', 'one'])]):
+            y0 = 26 + r * 205; H = 176; X = lambda b: 40 + b / 64 * 1225; Y = lambda p: y0 + H * (1 - (p - lo) / (hi - lo)); d.rectangle([40, y0, 1265, y0 + H], fill='#13121b'); [d.line([(X(b), y0), (X(b), y0 + H)], fill='#3a3a4a' if b % 8 == 0 else '#1d1c28') for b in range(0, 65, 4)]; [d.text((36, Y(m(q))), q, fill='#99a', font=F(9), anchor='rm') for q in ('D2', 'D3', 'A3', 'D4', 'A4', 'D5', 'A5', 'D6')]
             for n in ls:
-                for a, b, p, *v in D[n]: x.barh(p, b * .97, left=a, height=.82, color=col[n], alpha=.35 + .6 * min(1, v[0] if v else .8), label=None)
-            x.set_yticks([m(q) for q in ('D2', 'D3', 'A3', 'D4', 'F4', 'A4', 'D5', 'A5', 'D6')]); x.set_yticklabels(['D2', 'D3', 'A3', 'D4', 'F4', 'A4', 'D5', 'A5', 'D6'], color='#ccc', fontsize=8); x.set_title(t + '   [' + ', '.join(ls) + ']', color='#eee', fontsize=10, loc='left'); x.set_xlim(0, 64); x.tick_params(colors='#aaa')
-        plt.tight_layout(); plt.savefig(sys.argv[1], dpi=70, facecolor=fig.get_facecolor())
+                for a, b, p, *v in D[n]: k = .35 + .65 * min(1, v[0] if v else .8); c = tuple(int(int(col[n][i:i + 2], 16) * k) for i in (1, 3, 5)); d.rectangle([X(a), Y(p + .45), X(a + b * .97), Y(p - .45)], fill=c)
+            d.text((40, y0 - 3), t + '   [' + ', '.join(ls) + ']', fill='#eee', font=F(11), anchor='lb')
+        im.save(sys.argv[1])

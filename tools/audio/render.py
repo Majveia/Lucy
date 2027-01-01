@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
 LUCY audio: renders every shipped sound and writes src/audio/manifest.json.
-  pip install numpy scipy numba soundfile ; python tools/audio/render.py [stems|drums|keys|sfx|pads|amb|all|name ...]
+  needs numpy, scipy, ffmpeg and a C compiler ; python tools/audio/render.py [stems|drums|keys|sfx|pads|amb|all|name ...]
 WAV masters go to $LUCY_WAV (default /tmp/lucy-wav), mp3 to public/audio.
 """
 import sys, time
 from instruments import *
+from dsp import _env
 import score as S
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); OUT = ROOT + '/public/audio/'; WAV = os.environ.get('LUCY_WAV', '/tmp/lucy-wav') + '/'; MAN = ROOT + '/src/audio/manifest.json'
 PRE, TAIL = .35, 2.2; import json

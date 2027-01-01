@@ -53,7 +53,7 @@ export class Fx {
       uniform vec3 uFxUpDummy;
       void main(){ gl_Position=vec4(2.0,2.0,2.0,1.0); vC=vec4(0.0); vD=vec2(0.0); float a=uTime-iP.w-max(iV.w,0.0); if(iP.w<0.0||a<0.0||a>iC.w) return; float b,w,b2,w2; float u=position.x; vec3 p=fig(u,a,iC.w,b,w), n=fig(u+0.004,a,iC.w,b2,w2); /* a dark stretch has no width; it never leaves its place */ float on=step(0.004,b); vec4 q=uViewProjJ*vec4(p,1.0), r=uViewProjJ*vec4(n,1.0); float px=max(w*t_ppm(q.w),iX.w>0.5&&iX.w<1.5||iX.w>3.5?1.3:0.0), hw=t_half(px)*smoothstep(0.15,0.8,q.w)*on; vC=leaf(iC.rgb,b*on*smoothstep(0.3,2.5,q.w),beside(q,hw+8.0)); vD=vec2(position.y*hw,px); gl_Position=t_push(q,r,position.y*hw); }`.replace('uniform vec3 uFxUpDummy;', '').replace('vec3 fig(', 'uniform vec3 uFxUp,uFxVel;\n      vec3 fig('), uniforms: { uFxUp: this.up, uFxVel: this.vel, tPrev }, fragment: WIRE }), 24, 'fxFigures');
 
-    this.song = new Song(ctx, r); r.fx.add(this.song.mesh); if (this.song.flares) r.fx.add(this.song.flares);
+    this.song = new Song(ctx, r); for (const o of this.song.objs) r.fx.add(o);
 
     // ---------------------------------------------------------------- the air at speed: particles that stand still in the world
     { const g = strip(1); seeds(g, Math.round(300 * dn), 3);

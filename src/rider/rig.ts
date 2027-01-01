@@ -42,6 +42,7 @@ const DIVE = key({ b: [10, 0, 0, 0], p: [-0.050, 0.715, 0.000], P: [146, 36, 4],
 /** braking: weight on the rear leg, the front one pushed long against the way, palms against the wind */
 const BRAKE = key({ p: [-0.050, 0.760, 0.215], P: [116, -14, -2], C: [138, -12, 4], L: { h: [0.66, -0.10, 0.62], e: [0.3, -0.9, -0.2], n: [0.0, 0.50, -0.86], c: [0.05, 0.6, -0.4] }, R: { h: [0.88, 0.02, -0.06], e: [0.2, -0.9, -0.3], n: [0.0, 0.70, -0.70], c: [0.05, 0.6, -0.4] }, b: [26, 9, 0, 0], fl: [-0.010, 0, -0.380, 128, 0, 0], fr: [0.010, 0, 0.330, 102, 0, 0] });
 
+const LEAD = [0.40, 0.95, 1.20, 1.40], LAX = [0.03, 0.15, 0.26, 0.34];
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const a0 = V(), a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), a6 = V(), a7 = V(), a8 = V(), aF = V(), q0 = Q(), q1 = Q(), q2 = Q(), q3 = Q(), q4 = Q(), m4 = new THREE.Matrix4(); const EX = new THREE.Vector3(1, 0, 0), EY = new THREE.Vector3(0, 1, 0), EZ = new THREE.Vector3(0, 0, 1);
 /** facing angle, then a lean of the whole segment towards the nose (f) and the toes (r), degrees */
@@ -58,7 +59,7 @@ export class Rig {
   /** measured by the cape: how far it has lifted from his back (radians); the mantle opens under it */
   capeLift = 0;
   /** 0..1 strength of a grab, for effects */
-  /** degrees the board tips back so that its tail lies in the ground while he stands */ sink = 0; grab = 0; pulseK = 0; /** how he is turned, and how much of the player's lean he shows (rad); set by the rider before every update */ readonly quat = new THREE.Quaternion(); bank = 0;
+  /** degrees the board tips back so that its tail lies in the ground while he stands */ sink = 0; /** degrees it is turned about its length, right rail down */ cant = 0; grab = 0; pulseK = 0; /** how he is turned, and how much of the player's lean he shows (rad); set by the rider before every update */ readonly quat = new THREE.Quaternion(); bank = 0;
   private x = new Float64Array(NP); private v = new Float64Array(NP); private t = new Float64Array(NP); private k = new Float64Array(NP); private fz = new Float64Array(NP);
   private wAir = 0; private wGrab = 0; private wFly = 0; private wDive = 0; private wRide = 0; private wSurge = 0; private wBrake = 0; private wC = 0; private lx = 0; private look = { yaw: 0, pitch: 0, vy: 0, vp: 0 }; private upH = V().set(0, 1, 0); private acc = V(); private acc0 = V(); private pulseT = 9; private snap = true;
   private flap = new Float64Array(8); private flapV = new Float64Array(8); private g = [0, 0]; private gT = [V(), V()];
@@ -135,7 +136,7 @@ export class Rig {
   private child(i: number, p: number) { return this.X[i].copy(this.bind[i]).sub(this.bind[p]).applyQuaternion(this.R[p]).add(this.X[p]); }
 
   private solve() {
-    const { x, X, R, bind } = this, B = BONE; this.boardP.set(0, x[I.b + 3], 0); this.boardQ.setFromAxisAngle(EY, x[I.b] * D).multiply(q0.setFromAxisAngle(EX, (x[I.b + 1] + this.sink) * D)).multiply(q0.setFromAxisAngle(EZ, -x[I.b + 2] * D));
+    const { x, X, R, bind } = this, B = BONE; this.boardP.set(0, x[I.b + 3], 0); this.boardQ.setFromAxisAngle(EY, x[I.b] * D).multiply(q0.setFromAxisAngle(EX, (x[I.b + 1] + this.sink) * D)).multiply(q0.setFromAxisAngle(EZ, -(x[I.b + 2] + this.cant) * D));
     /* pelvis, kept within reach of both ankles */
     tilt(x[I.P], x[I.P + 1], x[I.P + 2], R[0]); X[0].set(x[I.p], DECK + Math.max(0.40, x[I.p + 1]), x[I.p + 2]);
     for (let s = 0; s < 2; s++) { const o = s ? I.fr : I.fl, yaw = x[o + 3] * D, r = R[B.FOOT + s * RL].setFromAxisAngle(EY, yaw - this.footYaw[s]).multiply(q1.setFromAxisAngle(EX, x[o + 4] * D)).premultiply(this.boardQ); void r; /* a foot that changes its place is lifted, not dragged */ const step = Math.min(0.045, 0.10 * Math.hypot(this.v[o], this.v[o + 2])); X[B.FOOT + s * RL].set(x[o] - Math.sin(yaw) * 0.062, DECK + ANKLE + x[o + 1] + step, x[o + 2] - Math.cos(yaw) * 0.062).applyQuaternion(this.boardQ).add(this.boardP); }
@@ -161,7 +162,7 @@ export class Rig {
       q0.setFromAxisAngle(a4, tw); a2.copy(a5).applyQuaternion(q0); q0.setFromAxisAngle(a4, tw * 0.80); R[B.FORETW + o].copy(q0).multiply(R[E]); X[B.FORETW + o].copy(X[E]).lerp(X[H], 0.5);
       const fx = clamp(x[i + 11], -0.9, 0.9); a5.copy(a4).addScaledVector(a2, -Math.tan(fx)).normalize(); basis(a5, a2, R[H]).multiply(this.bHA[s]);
       /* the palm lies on the sash, the fingers follow its curve */ if (s && x[I.sash] > 0.001) { a5.set(0.44, -0.34, 0.83).applyQuaternion(R[0]).normalize(); a2.set(-0.86, 0.12, 0.48).applyQuaternion(R[0]); basis(a5, a2, q1).multiply(this.bHA[s]); R[H].slerp(q1, clamp(x[I.sash]) * (1 - g)); }
-      const cu = lerp(clamp(x[i + 9], 0, 1), 0.75, g), sp = x[i + 10]; for (let k = 0; k < 4; k++) { const j = B.IX1 + o + k * 2; this.child(j, H); const cc = cu * (0.9 + 0.12 * k) + 0.02 * k; R[j].copy(R[H]).multiply(q0.setFromAxisAngle(this.hBack[s], -sg * (1.4 - k) * 0.13 * sp)).multiply(q0.setFromAxisAngle(this.hAx[s], -cc * 1.35)); this.child(j + 1, j); R[j + 1].copy(R[j]).multiply(q0.setFromAxisAngle(this.hAx[s], -cc * 1.55)); }
+      const cu = lerp(clamp(x[i + 9], 0, 1), 0.75, g), sp = x[i + 10]; /* a hand at rest: the index leads, each finger after it hangs a little deeper */ const ease = (s ? 1 : 0.55) * (1 - g); for (let k = 0; k < 4; k++) { const j = B.IX1 + o + k * 2; this.child(j, H); const cc = lerp(cu * (0.9 + 0.12 * k) + 0.02 * k, cu * LEAD[k] + LAX[k], ease); R[j].copy(R[H]).multiply(q0.setFromAxisAngle(this.hBack[s], -sg * (1.4 - k) * 0.13 * sp)).multiply(q0.setFromAxisAngle(this.hAx[s], -cc * 1.35)); this.child(j + 1, j); R[j + 1].copy(R[j]).multiply(q0.setFromAxisAngle(this.hAx[s], -cc * 1.55)); }
       const t1 = B.TH1 + o; this.child(t1, H); R[t1].copy(R[H]).multiply(q0.setFromAxisAngle(this.hBack[s], sg * (0.35 * cu - 0.30 * sp))).multiply(q0.setFromAxisAngle(this.hAx[s], -0.35 * cu)); this.child(t1 + 1, t1); R[t1 + 1].copy(R[t1]).multiply(q0.setFromAxisAngle(this.hBack[s], -sg * 0.5 * cu));
     }
     /* legs */

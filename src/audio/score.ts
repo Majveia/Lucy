@@ -53,4 +53,11 @@ export const BASS: Record<string, [number, number, number, number][]> = {
   drop: [[0, 1.4, 0, 1], [1.5, 0.45, 0, 0.8], [2.5, 1.4, 0, 1], [4, 1.4, 0, 1], [5.5, 0.45, 2, 0.75], [6.5, 0.5, 1, 0.8], [7, 0.9, 0, 0.95]] };
 export const PULSE_TIMBRE: Record<string, [string, number][]> = { nave: [['stab', 0.8], ['bell', 0.22]], sea: [['glass', 0.55], ['drop', 0.4]], garden: [['kora', 0.9], ['mallet', 0.3]], dunes: [['krar', 0.9], ['tek', 0.3]], deep: [['piano', 0.7], ['glass', 0.35]], night: [['glass', 0.5], ['piano', 0.3]], eye: [['piano', 0.6], ['kora', 0.45], ['glass', 0.3]] };
 export const SPARK_TIMBRE: Record<string, string> = { nave: 'bell2', sea: 'glassy', garden: 'kora', dunes: 'krar', deep: 'mallet', night: 'mallet', eye: 'mallet' };
+/**
+ * What the collected lights sing: four lines of eight, in steps of the scale (0 = D). It begins with the figure that looks up (D F A), asks
+ * twice, climbs, and only the last note of the fourth line comes home. Whoever drops the thread hears a question left open.
+ */
+export const MELODY = [0, 2, 3, 5, 4, 3, 2, 3, 1, 3, 5, 6, 5, 4, 3, 1, 2, 3, 5, 7, 6, 5, 6, 8, 7, 6, 5, 3, 4, 5, 6, 5];
+/** the colour of the rider's throat in each world */
+export const THROAT: Record<string, string> = { nave: 'v_nave', sea: 'v_sea', garden: 'v_garden', dunes: 'v_dunes', deep: 'v_deep', eye: 'v_deep', night: 'v_sea' };
 export const songOf = (id: RealmId | string): SongId | null => (id === 'nave' || id === 'sea' || id === 'garden' || id === 'dunes' ? id : null);

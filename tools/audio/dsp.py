@@ -1,6 +1,7 @@
-"""LUCY audio: core DSP (numpy + numba, 48 kHz). See render.py for how it is used."""
-import os, subprocess
-import numpy as np, numba as nb
+"""LUCY audio: core DSP (numpy, scipy, a C compiler; 48 kHz). See render.py for how it is used."""
+import os, subprocess, tempfile, wave
+import ctypes as C
+import numpy as np
 from scipy.signal import butter, sosfilt, sosfiltfilt, fftconvolve
 
 SR = 48000; B = 64; CR = SR / B; TAU = 2 * np.pi; DF = 5.0; NF = int(24000 / DF) + 3
@@ -19,70 +20,19 @@ def major(p):
     """Tizita minor -> Tizita major: F -> F#, Bb -> B"""
     p = m(p); k = round(p) % 12; return p + 1 if k in (5, 10) else p
 
-# ------------------------------------------------------------------ kernels
-@nb.njit(fastmath=True, cache=True)
+# ------------------------------------------------------------------ kernels (kernels.c, compiled on first use; nothing to install)
+def _lib():
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kernels.c'); so = os.path.join(os.environ.get('LUCY_TMP', tempfile.gettempdir()), f'lucy-kernels-{int(os.path.getmtime(src))}.so')
+    if not os.path.exists(so): subprocess.run([os.environ.get('CC', 'cc'), '-O3', '-ffast-math', '-march=native', '-shared', '-fPIC', '-o', so + '.tmp', src, '-lm'], check=True); os.replace(so + '.tmp', so)
+    return C.CDLL(so)
+_L = _lib()
+def _d(x): x = np.ascontiguousarray(x, np.float64); return x, x.ctypes.data_as(C.POINTER(C.c_double))
 def _add(f0, amp, fc, mix, envs, src, tau, lfr, lfd, ph0, p, out):
-    K = f0.shape[0] - 1; N = src.shape[0]; E = envs.shape[0]
-    prev = np.zeros(N); c = np.empty(B); s = np.empty(B); zr = np.empty(B); zi = np.empty(B)
-    ph = 0.0; cs = np.cos(ph0); sn = np.sin(ph0); live = 0
-    for k in range(K):
-        a0 = f0[k]; a1 = f0[k + 1]
-        for i in range(B):
-            ph += TAU * (a0 + (a1 - a0) * i / B) / SR
-            c[i] = np.cos(ph); s[i] = np.sin(ph); zr[i] = c[i]; zi[i] = s[i]
-        if ph > 1e4: ph -= TAU * np.floor(ph / TAU)
-        t = (k + 1) * B / SR; A = amp[k + 1]; nm = min(N, int(20500.0 / a1) + 1); top = max(nm, live)
-        if A <= 1e-7 and live == 0: continue
-        live = 0
-        for n in range(min(top, N)):
-            g = 0.0; f = (n + 1) * a1
-            if n < nm and f < 20500.0 and A > 1e-7:
-                x = f / DF; j = int(x); fr = x - j; e = 0.0
-                for q in range(E):
-                    w = mix[k + 1, q]
-                    if w > 1e-5: e += w * (envs[q, j] * (1 - fr) + envs[q, j + 1] * fr)
-                r = f / fc[k + 1]; g = src[n] * e * A * (1.0 + r * r) ** (-0.5 * p)
-                if tau[n] > 0: g *= 1.0 - np.exp(-t / tau[n])
-                g *= 1.0 + lfd * np.sin(TAU * lfr[n] * t + ph0[n] * 3.0)
-                if f > 16500.0: g *= (20500.0 - f) / 4000.0
-            q0 = prev[n]
-            if q0 != 0.0 or g != 0.0:
-                d = (g - q0) / B; cn = cs[n]; sm = sn[n]; o = k * B
-                for i in range(B): out[o + i] += (q0 + d * i) * (zi[i] * cn + zr[i] * sm)
-                live = n + 1
-            prev[n] = g
-            for i in range(B):
-                u = zr[i] * c[i] - zi[i] * s[i]; zi[i] = zr[i] * s[i] + zi[i] * c[i]; zr[i] = u
-    return out
-
-@nb.njit(fastmath=True, cache=True)
+    (f0, a), (amp, b), (fc, c), (mix, d), (envs, e), (src, f), (tau, g), (lfr, h), (ph0, i), (out, o) = map(_d, (f0, amp, fc, mix, envs, src, tau, lfr, ph0, out)); _L.k_add(len(f0), a, b, c, envs.shape[0], d, envs.shape[1], e, len(src), f, g, h, C.c_double(lfd), i, C.c_double(p), o); return out
 def _modal(fr, am, dec, ph, gl, n, out):
-    for q in range(fr.shape[0]):
-        if fr[q] > 21000 or am[q] == 0.0: continue
-        xr = am[q] * np.sin(ph[q]); xi = am[q] * np.cos(ph[q]); r = np.exp(-dec[q] / SR)
-        for k in range((n + B - 1) // B):
-            w = TAU * fr[q] * gl[min(k, gl.shape[0] - 1)] / SR; cr = r * np.cos(w); ci = r * np.sin(w)
-            for i in range(k * B, min(n, k * B + B)):
-                out[i] += xr; u = xr * cr + xi * ci; xi = xi * cr - xr * ci; xr = u
-            if xr * xr + xi * xi < 1e-16: break
-    return out
-
-@nb.njit(fastmath=True, cache=True)
-def _svf(x, fc, res, mode, out):
-    """zero-delay state variable filter, per-sample cutoff. mode 0 lp, 1 bp, 2 hp"""
-    a = 0.0; b = 0.0; k = 1.0 / res
-    for i in range(x.shape[0]):
-        g = np.tan(np.pi * min(fc[i], 22000.0) / SR); h = 1.0 / (1.0 + g * (g + k))
-        v1 = h * (a + g * (x[i] - b)); v2 = b + g * v1; a = 2 * v1 - a; b = 2 * v2 - b
-        out[i] = v2 if mode == 0 else (v1 * k if mode == 1 else x[i] - k * v1 - v2)
-    return out
-
-@nb.njit(fastmath=True, cache=True)
-def _env(x, at, rl):
-    y = np.empty_like(x); s = 0.0; ca = np.exp(-1 / (at * SR)); cr = np.exp(-1 / (rl * SR))
-    for i in range(x.shape[0]):
-        v = abs(x[i]); c = ca if v > s else cr; s = c * s + (1 - c) * v; y[i] = s
-    return y
+    (fr, a), (am, b), (dec, c), (ph, d), (gl, e), (out, o) = map(_d, (fr, am, dec, ph, gl, out)); _L.k_modal(len(fr), a, b, c, d, len(gl), e, int(n), o); return out
+def _svf(x, fc, res, mode, out): (x, a), (fc, b), (out, o) = map(_d, (x, fc, out)); _L.k_svf(len(x), a, b, C.c_double(res), int(mode), o); return out
+def _env(x, at, rl): (x, a), (y, o) = map(_d, (x, np.empty(len(x)))); _L.k_env(len(x), a, C.c_double(at), C.c_double(rl), o); return y
 
 # ------------------------------------------------------------------ helpers
 def G(seed): return np.random.default_rng(seed)
@@ -176,7 +126,8 @@ def truepeak(x):
     from scipy.signal import resample_poly
     return float(20 * np.log10(np.abs(resample_poly(x, 4, 1, axis=0)).max() + 1e-12))
 def save(path, x):
-    import soundfile as sf; os.makedirs(os.path.dirname(path), exist_ok=True); sf.write(path, x, SR, subtype='PCM_24')
+    os.makedirs(os.path.dirname(path), exist_ok=True); y = np.ascontiguousarray((np.clip(x.reshape(len(x), -1), -1, 1 - 2 ** -23) * 2 ** 31).astype('<i4')); b = y.view(np.uint8).reshape(len(y), y.shape[1], 4)[:, :, 1:]
+    with wave.open(path, 'wb') as w: w.setnchannels(y.shape[1]); w.setsampwidth(3); w.setframerate(SR); w.writeframes(b.tobytes())
 MARK, HEAD = .020, .140     # marker position and start of content, seconds
 def encode(path, x, kbps):
     """mp3 with a one-sample marker so that the player can measure the codec delay itself"""

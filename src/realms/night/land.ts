@@ -82,6 +82,8 @@ export class Land {
     const N = Math.round(5200 * q); for (let i = 0; i < N; i++) { const a = r() * 6.283; let R = LAKE.r; const sx = Math.sin(a), sz = Math.cos(a); for (let k = 0; k < 6; k++) R -= shoreDist(LAKE.x + sx * R, LAKE.z + sz * R) * 0.9; R += -1.5 + 7 * r() * r(); const x = LAKE.x + sx * R, z = LAKE.z + sz * R; if (Math.hypot(x, z) < 24) continue; const cl = vn(x * 0.045, z * 0.045); fringe.push([x, Math.min(0, height(x, z)) - 0.05, z, 0.5 + 2.1 * Math.max(0, cl - 0.25) * (0.6 + 0.6 * r()), 0.02 + 0.03 * r(), r() * 6.283, 0.3 * r(), r(), 0, r()]); } for (let i = 0; i < 900 * q; i++) { const u = r(), side = r() < 0.5 ? -1 : 1, x = -56 - 90 * u * u, z = -62 + 32 * ((x + 56) / -274) + side * (10 + 3 * r()); fringe.push([x, -0.05, z, 0.4 + 1.2 * r() * vn(x * 0.2, z * 0.2) * 1.6, 0.012 + 0.012 * r(), r() * 6.283, 0.35 * r(), r(), 0, r()]); }
     // where the film stands: a stand of reeds at its right edge, bent into the picture by the wind, and a few low blades at its feet
     clump(3.02, 5.30, 0.42, 0.50, Math.round(34 * q), 0.55, 1.42, 0.16, -0.9); clump(2.35, 4.95, 0.30, 0.22, Math.round(12 * q), 0.22, 0.58, 0.0, -0.9);
+    // a few stems that only the first look has, at the right rim of the circle (state.sill)
+    { const n0 = near.length; clump(1.86, 4.55, 0.20, 0.24, Math.max(9, Math.round(15 * q)), 0.62, 1.34, 0.24, -0.9); clump(1.66, 4.70, 0.10, 0.10, Math.max(4, Math.round(6 * q)), 0.30, 0.62, 0, -0.9); this.blades(near.splice(n0), 11, 'reeds-first'); }
     this.blades(near, 11, 'reeds'); this.blades(fine, 4, 'sedge'); this.blades(fringe, 2, 'fringe');
   }
 
