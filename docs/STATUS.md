@@ -19,18 +19,18 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 |---|---|---|
 | engine, travel, other visitors | – | done |
 | narration (33 lines) | – | done |
-| The Deep | deep | the page keeps round 4 (ec0f522); round 6 in the tree, cut off by the limit on 1 January 09:05: air between road and hole, the first look and whale of round 4, the shadows of round 5 |
-| First Night, intro, story, epilogue | night-story | round 6 (one unbroken close-up of her eye) on the page; preferred blind 2 of 8, 6.6 (critics/film-6.md; the older frames won 28, 38, 49, 56, 58, 64 s, several by a hair); round 7 to start: ONE CIRCLE of the same size and place hands over from pupil to tear to hole to eclipse to sun |
-| rider | rider | round 6 (one asymmetric mantle from the left shoulder) on the page; 4 of 5, 5.2 (critics/rider-6.md); round 7 to start: an opaque obsidian board he stands on, the mantle becomes the trail, hands, three blacks |
-| score and sound | audio | landed, nobody has heard it yet, no notes file yet. 25 December: the convolution reverb is gone (it piled up gigabytes on a busy machine), the rooms are an exact processor now (`Hall` in src/audio/mixer.ts, measured with tools/audio/rooms.mjs). Round 2 to start: sync with the film's beats (hand over the light 55-58 s) and the new awakenings, mix, limiter, codec delay in the bank, `cue('pause',{on})`, a guard that lowers HRTF and voice count when the audio clock falls behind |
-| controls, camera, interface | flow-ui | round 4 on the page (critics/ui-4.md, 6.9); round 5 in the tree, nearly landed: one living astrolabe, one kit for desktop and phone |
+| The Deep | deep | the page keeps round 4 (ec0f522); round 6 finishing since 1 January 13:02 (mist without ghost pillars, black stays black) |
+| First Night, intro, story, epilogue | night-story | round 6 (one unbroken close-up of her eye) on the page; preferred blind 2 of 8, 6.6 (critics/film-6.md); round 7 running since 1 January 13:06: ONE CIRCLE of the same size and place from the first star to the first flight |
+| rider | rider | round 6 (one asymmetric mantle) on the page; 4 of 5, 5.2 (critics/rider-6.md); round 7 running: the board is a giant hand axe of knapped obsidian, the mantle becomes the trail |
+| score and sound | audio | round 1 on the page, nobody has heard it; the rooms are an exact processor now (`Hall` in src/audio/mixer.ts, measured with tools/audio/rooms.mjs); round 2 running since 1 January 13:06: everything grows out of one held note, sync with film and awakenings, loudness, limiter |
+| controls, camera, interface | flow-ui | round 5 (one living astrolabe) on the page; 7 of 8, 7.0 (critics/ui-5.md); round 6 to start: one instrument that unfolds, sunlight-proof lines, names |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | round 5 on the page (critics/nave-5.md, 6.8); round 6 in the tree, cut off: one coherent projection of the rose that paints the whole congregation, real rubble |
+| The Nave | nave | round 6 on the page; 2 of 3, 7.1 (critics/nave-6.md; `dance` lost against round 5); notes file is still round 4; round 7 to start: the light changes what it touches, one near figure half lit, half ash |
 | The Mirror Sea | sea | round 6 (a true mirror) on the page; 4 of 4, 7.0 (critics/sea-6.md); round 7 to start: a surface that remembers, the reflection whose eye stays open |
 | The Garden | garden | round 5 (the tree lights the world) on the page; 3 of 4, 7.1 (critics/garden-5.md); round 6 to start: the doorway as the single sacred light in every view |
-| The Dust | dunes | round 3 on the page (critics/dunes-3.md, 6.9); round 4 in the tree, cut off: the colossi displace the world |
-| Inside the Eye | eye | round 4 on the page (critics/eye-4.md, 6.6); round 5 in the tree, nearly landed: the thousands turn their faces to the traveller |
-| paths of light, song | threads | round 4 on the page; paths 1 of 3, path 5.4, song 2.8 (critics/threads-2.md); round 5 to start: the song written ahead of him, a wave that wakes matter |
+| The Dust | dunes | round 4 (the colossi displace the world) on the page; 3 of 4, 6.9 (critics/dunes-4.md; `stride` lost: cotton-wool dust); notes file is still round 3; round 5 to start: one walker eclipses the sun |
+| Inside the Eye | eye | round 5 on the page; 5 of 8, 6.4 (critics/eye-5.md); round 6 running: the people are the light |
+| paths of light, song | threads | round 4 on the page; path 5.4, song 2.8 (critics/threads-2.md); round 5 running: the song is cymatics, the path is his song written ahead of him |
 | doors, tunnel | threads | round 4 on the page; 6 of 6, doors 7.6, tunnel 6.8 (critics/threads-2.md); notes file docs/notes/doors.md missing; to do: the dark side bars near the exit, wood-grain moire of the sand, fringes on open doors |
 
 ## After the waves
@@ -49,6 +49,6 @@ Fresh agent (`model: sonnet`), the prompt of `CRITIC.md` verbatim, neutral file 
 - `tools/check/memory.mjs <base url> start,deep,nave,… --q high`: graphics memory per world (25 December: 150 to 470 MB at 1280x720, high). `tools/check/heap.mjs <base url> 150 1280 720`: main memory while the film runs.
 
 ## Preview page
-- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey, updated 1 January, 12:56 UTC (a33c9db with src/realms/deep from ec0f522 and the endless css animations in ticks). Build, test and compare with the scripts in `tools/lead/`, send only what changed to the same slug and remove stale files.
+- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey, updated 1 January, 13:22 UTC (6496e75 with src/realms/deep from ec0f522). Build, test and compare with the scripts in `tools/lead/`, send only what changed to the same slug and remove stale files.
 - `src/core/stats.ts`: frame rate, resolution and GPU stand in the open menu only (values of the last seconds of play; the key left of 1 pins the line), because this container has no GPU.
 - Preview from HEAD with older parts: build, then `git show <commit>:<file> > <out>/<file>` for parts whose next round is half done, and `npx vite build` again in the out dir. Everything binary must go through `loadBytes()`: a direct `fetch('….bin')` works in dev and is a 404 on the page (check the server log for 404s in every test).
