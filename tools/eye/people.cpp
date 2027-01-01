@@ -1,4 +1,4 @@
-// The people of the Eye, cut from distance fields: twelve poses that can stand on one another, asleep and awake. Life size, metres, facing +z, left hand at +x.
+// The people of the Eye, cut from distance fields: twelve calm poses, each with a flame at the height of the heart (a pose may still have a second state, see wake). Life size, metres, facing +z, left hand at +x.
 // people look out.ppm W H pose,yaw ...   |   people mesh pose cell out.raw   |   people shade pose eps in.f32 out.f32   (people.mjs drives all three)
 #include <cmath>
 #include <vector>

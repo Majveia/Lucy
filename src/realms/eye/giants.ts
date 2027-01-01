@@ -118,10 +118,10 @@ export class Giants {
             if(xi<T&&held>0.02) T*=walk(p,nl,lo,uv); /* and the far contour, hardly more than guessed */ T=max(T,0.085*smoothstep(0.42,0.05,nv)*step(0.0,nv)*smoothstep(-0.35,0.0,p.y)*(0.4+0.6*ao));
         #endif
           }
-          float on=xi<T?1.0:0.0, face=held*on; if(face<0.01&&!star) return;
+          /* his brow and nose are nearest to the lamp: fewer and quieter there, or they run together into white */ float on=xi<T*(uGi.z>0.5&&uGi.z<1.5&&eye<0.5?mix(1.0,0.74,smoothstep(0.35,0.85,T)):1.0)?1.0:0.0, face=held*on; if(face<0.01&&!star) return;
           vec3 dir=normalize(rn*2.0-1.0+1e-3); { float q=1.0-A, a=q*q*1.3; vec3 o=dir*vec3(1.0,0.8,1.0)*(16.0+95.0*rn.z)*q*q; o.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*o.xz; W+=o+(n*0.7+dir*0.9+vec3(0.0,0.28,0.0))*(9.0+80.0*rn.z*rn.z)*S*S; }
           vec4 q=uViewProjJ*vec4(W,1.0); if(q.w<1.0) return; float ppm=uRes.y*0.5/(q.w*uCamNF.z), ps=uRes.y/540.0, spark=step(0.965,rn.y), px=uGi.w*0.0027*(0.75+0.7*rn.z)*(1.0+0.9*spark)*(1.0+1.3*eye)*ppm, e=clamp(px,0.56+0.08*ps,1.9*ps), k=min(px/e,1.0);
-          vec3 warm=mix(vec3(1.0,0.37,0.10),vec3(1.0,0.79,0.49),smoothstep(0.10,0.90,T))*(0.46+0.92*T)*(0.45+0.95*rn.x)*(1.0+2.4*spark)*mix(1.0,0.62,cl)*(0.93+0.07*sin(uT*(3.0+4.0*rn.z)+xi*60.0)); if(eye>0.5) warm=vec3(1.0,0.80,0.52)*3.2*smoothstep(0.12,0.30,uGi.x); vec3 far=mix(vec3(1.0,0.62,0.30),vec3(0.86,0.90,1.0),step(0.72,rn.x))*(0.35+2.6*rn.z*rn.z*rn.z);
+          vec3 warm=mix(vec3(1.0,0.37,0.10),vec3(1.0,0.79,0.49),smoothstep(0.10,0.90,T))*(0.46+0.92*T)*(uGi.z>0.5&&uGi.z<1.5?mix(1.0,0.40,smoothstep(0.20,0.75,T)):1.0)*(0.45+0.95*rn.x)*(1.0+2.4*spark)*mix(1.0,0.62,cl)*(0.93+0.07*sin(uT*(3.0+4.0*rn.z)+xi*60.0)); if(eye>0.5) warm=vec3(1.0,0.80,0.52)*3.2*smoothstep(0.12,0.30,uGi.x); vec3 far=mix(vec3(1.0,0.62,0.30),vec3(0.86,0.90,1.0),step(0.72,rn.x))*(0.35+2.6*rn.z*rn.z*rn.z);
           vC=(warm*face*min(uFlame.w,1.0)+far*(star?1.0-held:0.0)*smoothstep(0.0,0.22,uPh.x)*(1.0-smoothstep(0.55,1.0,uPh.y)))*k*k*1.25*smoothstep(1.5,7.0,q.w); gl_Position=q; gl_Position.xyz+=vec3(0.0); gl_PointSize=e*5.2; }`, fragment: /* glsl */ `varying vec3 vC; void main(){ vec2 q=(gl_PointCoord-0.5)*5.2; float r2=dot(q,q); gl_FragColor=vec4(vC*(exp(-r2*0.95)+0.055*exp(-r2*0.28)),0.0); }` });
       const fire = new THREE.Points(hand ? palm! : dots[who], pm); fire.frustumCulled = false; fire.renderOrder = 7; fire.name = 'giantFire' + who; fire.visible = false; this.fire.add(fire); return { mesh, fire, u, look, ph, del, who, t: 0, yaw: 0, pitch: 0, roll: 0 };
     };

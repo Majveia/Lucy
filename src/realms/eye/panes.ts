@@ -4,7 +4,7 @@ import { gbufferMaterial } from '../../core/scene-kit';
 import { drawing } from './drawings';
 import { EYE_GLSL, EYE_LIT } from './glsl';
 import { PANES, T, ZN, clamp, smooth } from './time';
-import { WEB_GLSL } from './web'; import { DOOR } from './people';
+import { WEB_GLSL } from './web'; import { DOOR, DOORS, STAIR } from './people';
 
 /** metres per unit of the drawing sheet, height of its lower edge, half width and springing of the slab, distance from the axis, cant towards the rider */
 const K = 0.212, Y0 = 2.6, HW = 11.6, SP = 32, PX = 26.6, CANT = 0.2, SW = 24, SH = 48, BAND = 2.6; export const PANE_CENTER_Y = 25;
@@ -27,6 +27,12 @@ async function carve(ctx: Ctx, names: string[], W: number, H: number) {
   const a = new THREE.DataArrayTexture(F, W, H, n); a.format = THREE.RGFormat; a.type = THREE.HalfFloatType; a.minFilter = a.magFilter = THREE.LinearFilter; a.needsUpdate = true; const g = new THREE.DataArrayTexture(G, W, H, n); g.format = THREE.RedFormat; g.type = THREE.UnsignedByteType; g.minFilter = THREE.LinearMipmapLinearFilter; g.magFilter = THREE.LinearFilter; g.generateMipmaps = true; g.unpackAlignment = 1; g.needsUpdate = true; return { a, g };
 }
 
+/** what a door stands on when there is only water: four steps, each with a worn edge of gold, and below them stone down to the ground of the sea */
+function stairs() {
+  const P: number[] = [], N: number[] = [], Q: number[] = [], ix: number[] = []; const quad = (a: number[], b: number[], c: number[], d: number[], n: number[], k: number) => { const o = P.length / 3; for (const p of [a, b, c, d]) { P.push(...p); N.push(...n); Q.push(p[0], p[1], k + 0.5, n[0] ? p[2] : p[0]); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  const box = (x: number, y0: number, y1: number, z0: number, z1: number, k: number, nose = k) => { quad([-x, y0, z1], [x, y0, z1], [x, y1, z1], [-x, y1, z1], [0, 0, 1], nose); quad([-x, y1, z1], [x, y1, z1], [x, y1, z0], [-x, y1, z0], [0, 1, 0], k); quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], [1, 0, 0], k); quad([-x, y0, z0], [-x, y0, z1], [-x, y1, z1], [-x, y1, z0], [-1, 0, 0], k); };
+  for (let i = 0; i < 4; i++) { const x = HW + 9.6 + 2.6 * i, z = 10.0 + 4.2 * i, y = -STAIR * i; box(x, i === 3 ? y - 18 : y - STAIR, y - 0.24, -7, z, 6); box(x + 0.16, y - 0.24, y, -7.1, z + 0.16, 6, 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(Q, 4)); g.setIndex(ix); return g;
+}
 /** the portal around a slab: three stepped orders of stone, swept along a pointed arch */
 function portal() {
   const R = HW * 1.9, C = HW * 0.9, a1 = Math.acos(C / R); const out: [number, number, number, number][] = []; const NS = 7, NA = 14; for (let i = 0; i <= NS; i++) out.push([-HW, (SP * i) / NS, -1, 0]); for (let i = 1; i <= NA; i++) { const a = (a1 * i) / NA; out.push([C - R * Math.cos(a), SP + R * Math.sin(a), -Math.cos(a), Math.sin(a)]); } const m = out.length; for (let i = m - 1; i >= 0; i--) { const [x, y, nx, ny] = out[i]; out.push([-x, y, -nx, ny]); }
@@ -57,10 +63,10 @@ export class Panes {
   readonly solid = new THREE.Group(); private items: { g: THREE.Group; w: THREE.Vector4; t: number; z: number; c: THREE.Vector3 }[] = [];
   static async make(ctx: Ctx, E: Record<string, { value: any }>, fine: boolean) { const names = [...new Set(PANES.map(p => p.name))]; const { a, g } = await carve(ctx, names, fine ? 288 : 160, fine ? 576 : 320); return new Panes(ctx, { ...E, tCarve: { value: a }, tGlow: { value: g } }, names); }
   private constructor(ctx: Ctx, E: Record<string, { value: any }>, names: string[]) {
-    const plane = new THREE.PlaneGeometry(HW * 2 + 0.2, 52).translate(0, 26, 0), arch = portal();
+    const plane = new THREE.PlaneGeometry(HW * 2 + 0.2, 52).translate(0, 26, 0), arch = portal(), foot = stairs();
     const vert = /* glsl */ `${EYE_GLSL}${WEB_GLSL} varying vec3 vW,vN,vX; varying vec2 vQ; varying vec4 vA; varying vec3 vE1,vD1; varying vec4 vE2; `;
     PANES.forEach((p, i) => {
-      const w = new THREE.Vector4(0, 0, names.indexOf(p.name), 0), U = { ...E, uW: { value: w } }; const rib = Math.round((ZN - p.z) / 40); const g = new THREE.Group(); g.position.set(p.side * PX, 0, p.z); g.rotation.y = -p.side * CANT; g.scale.setScalar(DOOR); void i;
+      const w = new THREE.Vector4(0, 0, names.indexOf(p.name), 0), U = { ...E, uW: { value: w } }; const rib = Math.round((ZN - p.z) / 40); const g = new THREE.Group(); const D = DOORS[i]; g.position.set(p.side * D.x, D.y, p.z); g.rotation.y = -p.side * CANT; g.scale.setScalar(DOOR); void i;
       const slab = gbufferMaterial(ctx.U, { name: 'eyeSlab', uniforms: U, side: THREE.DoubleSide, vertex: vert + /* glsl */ `void main(){ vec4 p=modelMatrix*vec4(position,1.0); vW=p.xyz; vN=normalize(mat3(modelMatrix)*vec3(0.0,0.0,1.0)); vX=normalize(mat3(modelMatrix)*vec3(1.0,0.0,0.0)); vQ=position.xy; vA=vec4(0.0); vE1=vec3(0.0); vD1=vec3(0.0); vE2=vec4(0.0); gl_Position=uViewProjJ*p; }`, fragment: /* glsl */ `${EYE_GLSL}${WEB_GLSL}${EYE_LIT}${STONE} varying vec3 vW,vN,vX; varying vec2 vQ;
         float sL(vec2 q, float h, float foot){ float x=abs(q.x), c=h*0.9; float a=q.y>0.0?length(vec2(x+c,q.y))-(h+c):x-h; return max(a,-q.y-foot); }
         void main(){ vec2 q=vQ; float px=max(length(fwidth(vQ))*0.6,0.002); if(sL(q-vec2(0.0,${SP.toFixed(1)}),${HW.toFixed(1)},${SP.toFixed(1)})>0.05) discard; vec3 v=normalize(uCam-vW), N=normalize(vN), X=normalize(vX), Y=vec3(0.0,1.0,0.0); vec3 vt=vec3(dot(v,X),dot(v,Y),max(dot(v,N),0.12)); vec4 w=eLead(eBar(vW.z)); { float o=eWoven(eBar(vW.z)); w+=o*eOne(uW.z*1.7+2.0); } vec4 st=cStone(w);
@@ -80,9 +86,10 @@ export class Panes {
       const jamb = gbufferMaterial(ctx.U, { name: 'eyeJamb', uniforms: U, side: THREE.DoubleSide, vertex: vert + /* glsl */ `attribute vec4 aQ; void main(){ vec4 p=modelMatrix*vec4(position,1.0); vW=p.xyz; vN=normalize(mat3(modelMatrix)*normal); vX=normalize(mat3(modelMatrix)*vec3(0.0,0.0,1.0)); vQ=vec2(position.z,aQ.w); vA=aQ; eSouls(vW,${rib - 1},vE1,vD1); vE2=eStrand(vW); gl_Position=uViewProjJ*p; }`, fragment: /* glsl */ `${EYE_GLSL}${WEB_GLSL}${EYE_LIT}${STONE} varying vec3 vW,vN,vX; varying vec2 vQ; varying vec4 vA; varying vec3 vE1,vD1; varying vec4 vE2;
         void main(){ eE1=vE1; eD1=vD1; eE2=vE2; vec3 v=normalize(uCam-vW), n=normalize(vN); if(dot(n,v)<0.0) n=-n; float px=max(length(fwidth(vQ))*0.6,0.002); vec4 w=eLead(eBar(vW.z)); { float o=eWoven(eBar(vW.z)); w+=o*eOne(uW.z*1.7+2.0); } vec4 st=cStone(w); float k=floor(vA.z+0.001), u=fract(vA.z+0.001);
           vec2 h=vec2(vQ.y,vQ.x*1.0+k*3.1); float h0=cHew(h,w), h1=cHew(h+vec2(0.07,0.0),w), h2=cHew(h+vec2(0.0,0.07),w); vec3 along=normalize(cross(n,vX)); n=normalize(n-(along*(h1-h0)+vX*(h2-h0))/0.07*0.55/(1.0+px*3.0)); /* courses: the arch is built of blocks */ float jt=abs(fract(vQ.y/3.1)-0.5)*3.1; float joint=smoothstep(0.045+px,0.045-px*0.5,1.55-jt)*min(1.0,0.05/px); vec3 alb=st.rgb*(0.55+1.4*h0)*(1.0-0.75*joint)*0.34; eGlow=0.55; float rough=max(st.w,0.55); /* one fillet of gold, worn */
+          if(k>5.5){ /* the steps: wet stone, smooth from feet and water */ n=normalize(vN); if(dot(n,v)<0.0) n=-n; vec4 wn=textureLod(tNoise3,vW*vec3(0.30,0.30,0.30),0.0); n=normalize(n+(wn.xyz-0.5)*0.16); alb=vec3(0.028,0.036,0.050)*(0.5+1.0*wn.x)*(1.0-0.6*joint); rough=0.34+0.3*wn.y; eGlow=n.y>0.5?1.1:0.5; }
           float gold=(k>1.5&&k<2.5?1.0:0.0)*smoothstep(0.15,0.55,textureLod(tNoise3,vW*0.16,0.0).y+0.25); alb=mix(alb,vec3(0.95,0.56,0.20)*(0.4+h0),gold); rough=mix(rough,0.30,gold); float metal=step(0.5,gold);
           /* the light of the grooves on the reveal: strongest at the slab, fading towards us */ vec2 b=vA.xy*vec2(0.93,1.0); b.y=clamp(b.y,0.5,46.0); float spill=(cGlow(b,3.4)*1.4+cGlow(b*vec2(0.86,1.0),4.6)*2.6+cGlow(b*vec2(0.7,1.0),5.6)*3.0)*smoothstep(0.0,0.35,uW.x); vec3 inw=normalize(-vec3(vA.x,0.0,0.0)); float face=k<0.5?1.0/(1.0+max(vQ.x,0.0)*0.55):k<3.5?0.42:k<5.5?0.16:0.0; float amb; vec3 c=eShade(vW,n,v,alb,rough,metal,0.9,amb); float la=l_luma(c); la*=amb; float ind; c+=eWide(vW,n,v,alb*(1.0-0.6*metal),1.0-0.6*joint,vec3(0.5,0.45,1.5),ind); la+=ind; c+=(alb*5.0+0.006)*vec3(1.0,0.52,0.19)*spill*face*uW.y*(0.92+0.14*uNave.w)*(0.12+0.5*eThrough(vW))*0.45; amb=clamp(la/max(l_luma(c),1e-4),0.0,1.0); lucyOut(c,amb,n,alb,rough,metal); }` });
-      const a = new THREE.Mesh(plane, slab), b = new THREE.Mesh(arch, jamb); a.frustumCulled = b.frustumCulled = false; a.name = 'slab:' + p.name; b.name = 'portal:' + p.name; g.add(a, b); g.updateMatrixWorld(true); this.solid.add(g); this.items.push({ g, w, t: p.t, z: p.z, c: new THREE.Vector3(p.side * PX, PANE_CENTER_Y, p.z) });
+      const a = new THREE.Mesh(plane, slab), b = new THREE.Mesh(arch, jamb); a.frustumCulled = b.frustumCulled = false; a.name = 'slab:' + p.name; b.name = 'portal:' + p.name; g.add(a, b); if (D.sea) { const c = new THREE.Mesh(foot, jamb); c.frustumCulled = false; c.name = 'stairs:' + p.name; g.add(c); } g.updateMatrixWorld(true); this.solid.add(g); this.items.push({ g, w, t: p.t, z: p.z, c: new THREE.Vector3(p.side * D.x, PANE_CENTER_Y, p.z) });
     });
   }
   /** near slabs are being cut; the three that shine most light the stone around them */
