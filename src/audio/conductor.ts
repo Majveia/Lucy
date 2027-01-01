@@ -67,7 +67,7 @@ export class Conductor {
   }
   setRealm(id: RealmId, fade = 1.6) {
     const now = this.now(), was = this.realm, r = this.ctx.realm; this.realm = id; this.sparks = 0; for (const q of this.ctx.story?.awakened ?? []) this.awakened.add(q); this.sparkTotal = Math.max(1, r?.paths?.reduce((a, q) => a + q.count, 0) ?? 1); this.spawnD = r?.heart ? r.spawn.position.distanceTo(r.heart.position) : 1; this.near = 0; this.I = 0; this.aw = r?.id === id ? clamp(r?.awaken ?? 0) : 0; const song = songOf(id); if (song && this.awakened.has(song)) this.aw = 1;
-    if (this.scene.startsWith('awaken') || (this.scene.startsWith('eye') && id !== 'eye' && !this.muted) || (this.scene.startsWith('end') && id !== 'night') || (this.scene.startsWith('intro') && id !== 'night' && id !== 'deep') || (this.scene === 'deep.open' && id !== 'deep')) this.go(''); if (id === 'deep' && this.petal) { this.bloom = 0; this.hold = 9; } else this.petal = null;
+    if (this.scene.startsWith('awaken') || (this.scene.startsWith('eye') && id !== 'eye' && !this.muted) || (this.scene.startsWith('end') && id !== 'night') || (this.scene.startsWith('intro') && id !== 'night' && id !== 'deep') || (this.scene === 'deep.open' && id !== 'deep')) this.go(''); if (id === 'deep' && this.scene === 'intro.drop' && !this.torn && this.sceneT > 0.4) this.cue('intro.tear'); /* he skipped the last seconds of the film: the floor begins all the same */ if (id === 'deep' && this.petal) { this.bloom = 0; this.hold = 9; } else this.petal = null;
     this.setMode(song ? this.aw > 0.5 : id === 'deep' ? this.awakened.size >= 4 : false); this.m?.space(id, now, fade); if (this.ac) this.bank.load(this.ac, 'amb_' + id); this.want(); if (this.travel) this.travel = null; else if (was !== id && !this.scene) this.phase(0, now + 0.12);
   }
   setMode(v: boolean) { this.major = v; }
@@ -118,7 +118,7 @@ export class Conductor {
   /** dB that bring every place to the same loudness, measured with tools/audio/check: asleep, near the heart, awake. In the hub the songs add up */
   private house() {
     const sc = this.scene; if (sc.startsWith('intro') || sc.startsWith('end') || this.realm === 'eye' || this.realm === 'night' || this.travel) return 0; const h = HOUSE[this.realm]; if (h) { const a = sc === 'awaken.hit' ? 1 : this.aw, k = smooth(0.1, 0.85, this.I); return lerp(lerp(h[0], h[1], k), h[2], a); }
-    if (this.realm !== 'deep') return 0; let p = 0.0056; for (const s of this.awakened) p += HUB_P[s]; return -17.4 + 0.6 * this.awakened.size - 10 * Math.log10(p);
+    if (this.realm !== 'deep') return 0; let p = 0.0051; for (const s of this.awakened) p += HUB_P[s]; return -17.4 + 0.6 * this.awakened.size - 10 * Math.log10(p);
   }
   /** cinematic scenes bend whatever the place is doing */
   private stage(a: number, open: number) {
@@ -247,7 +247,7 @@ export class Conductor {
   /** a trick that lands gets an answer: two notes, the second one higher */
   flourish() { if (!this.p || this.quiet) return; const t = this.at(Math.ceil(this.pos(this.now() + 0.02) * 4) / 4), i = PULSE_TIMBRE[this.realm]?.[0][0] ?? 'mallet', o = this.over!; this.p.note(i, ladder(this.pos(t + 0.01), 5, this.major), t, o, { gain: 0.3, send: 0.5, echo: 0.3 }); this.p.note(i, ladder(this.pos(t + 0.01), 7, this.major), t + BEAT / 2, o, { gain: 0.34, send: 0.6, echo: 0.4 }); }
   /** a door is close: fetch what is behind it */
-  near_(id: RealmId) { for (const f of (STEMS_FOR[id] ?? []).slice(0, 3)) void this.bank.prefetch(f); void this.bank.prefetch('cloud1'); void this.bank.prefetch('cloud2'); void this.bank.prefetch('amb_' + id); }
+  near_(id: RealmId) { for (const f of (STEMS_FOR[id] ?? []).slice(0, 3)) void this.bank.prefetch(f); void this.bank.prefetch('hit_' + id); void this.bank.prefetch('r_gasp'); void this.bank.prefetch('cloud1'); void this.bank.prefetch('cloud2'); void this.bank.prefetch('amb_' + id); }
 
   // ------------------------------------------------------------------ phrases
   /** a phrase of the film or a great event: whole, past the glue, held by nothing but the limiter. `ends`: it must be over at that moment */
@@ -263,7 +263,7 @@ export class Conductor {
   /** the menu: music behind a door. The groove goes on; a phrase that belongs to a picture waits with the picture */
   pause(on: boolean) {
     if (on === this.paused) return; this.paused = on; const now = this.now(); this.m?.door(on, now); if (on) { for (const [k, q] of this.R) if (now < q.t0 + q.dur - 0.25) { this.held.push({ name: k, at: now - q.t0, gain: q.gain }); q.h.stop(now + 0.01, 0.14); this.R.delete(k); } }
-    else { const w = this.held; this.held = []; for (const q of w) this.reel(q.name, now + 0.04 + Math.max(0, -q.at), q.gain, { skip: Math.max(0, q.at), attack: 0.3 }); }
+    else { const w = this.held; this.held = []; for (const q of w) this.reel(q.name, now + 0.04 + Math.max(0, -q.at - 0.04), q.gain, { skip: Math.max(0, q.at + 0.04), attack: 0.3 }); }
   }
 
   // ------------------------------------------------------------------ cues

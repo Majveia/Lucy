@@ -3,7 +3,7 @@ import man from './manifest.json';
 /** Everything that ships as a file. Bytes may be fetched early; decoding needs a context. */
 export interface Clip { buf: AudioBuffer; at: number; dur: number }
 export interface StemInfo { at: number; b0: number; b1: number; dur: number }
-export const MAN = man as unknown as { mark: number; head: number; stems: Record<string, StemInfo>; sprites: Record<string, Record<string, [number, number]>>; /** phrases of the films and the great events: [start, length] */ reels: Record<string, [number, number]>; loops: Record<string, { at: number; dur: number }> };
+export const MAN = man as unknown as { mark: number; head: number; stems: Record<string, StemInfo>; sprites: Record<string, Record<string, [number, number]>>; /** phrases of the films and the great events: [start, length] */ reels: Record<string, [number, number]>; /** lines that were mastered again: id -> file */ takes: Record<string, string>; loops: Record<string, { at: number; dur: number }> };
 
 export class Bank {
   private bytes = new Map<string, Promise<ArrayBuffer | null>>(); private jobs = new Map<string, Promise<void>>();

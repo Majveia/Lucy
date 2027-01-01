@@ -10,7 +10,7 @@ import measure
 R = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..')); OUT = R + '/shots/audio'; D = sys.argv[1]; OLD = sys.argv[2] if len(sys.argv) > 2 else None; o = []; P = lambda s='': (o.append(s), print(s)); has = lambda n: os.path.exists(f'{D}/{n}.f32')
 def onset(x, t, hp_=700, a=.04, b=.12):
     """when does the first new energy after t arrive? ms after t"""
-    for f, q in ((hp_, 8), (3000, 8), (hp_, 3), (5000, 3), (3000, 1.8)):
+    for f, q in ((hp_, 8), (3000, 8), (hp_, 3), (5000, 3), (3000, 1.8), (1700, 1.5), (5000, 1.5)):
         y = (hp(x[int((t - a) * SR):int((t + b) * SR)], f, 2) ** 2).sum(1); e = np.convolve(y, np.ones(48) / 48, 'valid')[::12]; pre = e[:int(a * .8 * SR / 12)].max() + 1e-12; w = e > max(pre * q, e.max() * .02)
         if w.any(): return (np.argmax(w) * 12 + 48) / SR * 1000 - a * 1000
     return np.nan
@@ -45,10 +45,22 @@ for l in c:
     if q: cnt.setdefault(mode, []).append((int(q[4]), q[1]))
 for k, v in cnt.items(): P(f'  {k}: {len(v)} unions and the empty one, {sum(a == 0 for a, _ in v)} without any semitone held for half a beat; worst {max(v)[0]} in 64 beats ({max(v)[1]})')
 [P('  ' + l.strip()) for l in c if l.strip().startswith('major organ') or 'tune against' in l]
+P('\nTHE RIDER (one throat, five worlds; sprite song.mp3)     rises in ms   after 2.5 s dB   tuning, cents (worst of six)')
+sg = json.load(open(R + '/src/audio/manifest.json'))['sprites']['song']; xs = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{R}/public/audio/song.mp3', '-f', 'f32le', '-ac', '1', '-ar', '48000', '-'], capture_output=True).stdout, np.float32).astype(float); z0 = int(np.abs(xs[:6000]).argmax())
+for c in ('nave', 'sea', 'garden', 'dunes', 'deep'):
+    up_, lv, ce = [], [], []
+    for k, (a, d) in sg.items():
+        if not k.startswith(c): continue
+        y = xs[z0 + int(a * SR):z0 + int((a + d) * SR)]; f = 440 * 2 ** ((int(k[len(c):]) - 69) / 12); n = 192; e = np.sqrt(np.convolve(y ** 2, np.ones(n) / n, 'same')); pk = e[:int(.16 * SR)].max(); up_.append((np.argmax(e > .9 * pk) - np.argmax(e > .1 * pk)) / 48); lv.append(20 * np.log10(np.sqrt((y[int(2.35 * SR):int(2.55 * SR)] ** 2).mean()) / np.sqrt((y[int(.1 * SR):int(.3 * SR)] ** 2).mean()))); w = y[int(.5 * SR):int(1.9 * SR)]; N = 2 ** 20; S_ = np.abs(np.fft.rfft(w * np.hanning(len(w)), N)); q = np.arange(len(S_)) * SR / N; i = (q > f * .97) & (q < f * 1.03); ce.append(1200 * np.log2((q[i] * S_[i] ** 2).sum() / (S_[i] ** 2).sum() / f))
+    P(f'  {c:54s}{np.mean(up_):9.0f}{np.mean(lv):17.1f}{max(ce, key=abs):18.1f}')
 P('\nTIME'); sys.argv = ['grid.py', D]; b = io.StringIO()
 with contextlib.redirect_stdout(b): exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'grid.py')).read(), {'__file__': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'grid.py'), '__name__': '__main__'})
 [P('  ' + l) for l in b.getvalue().strip().split('\n') if l and 'riff' not in l]; g = {k: float(v) for k, v in re.findall(r'solo_(\w+).*?on the beat\s+([+-][\d.]+)', b.getvalue()) if k != 'riff'}; P(f'  the chain itself (glue, limiter look-ahead) takes {g["kick"]:.1f} ms, the same for everything; against it: ' + ', '.join(f'{k} {v - g["kick"]:+.1f} ms' for k, v in g.items() if k != 'kick') + ' (the clap is nine pairs of hands, 13 ms apart, on purpose)' if g else ''); P(f'  worst onset error on the beat {max([abs(v - g["kick"]) for k, v in g.items() if k not in ("kick", "clap")] or [0]):.1f} ms, worst cue to sound {np.nanmax(W):.1f} ms')
 if os.path.exists(D + '/codec.json'): C = json.load(open(D + '/codec.json')); z = [v['zero'] * 1000 - 20 for v in C.values()]; P(f'  codec: marker found in all {len(C)} files, {min(z):+.3f} to {max(z):+.3f} ms from where it was written; the player starts from the marker, so what is left is under {max(abs(a) for a in z):.3f} ms')
+P('\nLIFE (real audio clock, headless browser)')
+if has('door'): x = read(D, 'door'); P(f'  the menu opens: {lufs(x[4 * SR:int(9.9 * SR)]):.1f} LUFS -> {lufs(x[11 * SR:int(17.9 * SR)]):.1f} behind the door -> {lufs(x[19 * SR:27 * SR]):.1f}')
+if has('nave_awake.low'): x = read(D, 'nave_awake.low'); P(f'  phone tier in the awake nave: {lufs(x):.1f} LUFS, {truepeak(x):.1f} dBTP (36 voices, no HRTF)')
+if os.path.exists(D + '/live.json'): l = json.load(open(D + '/live.json')); P(f'  menu during a sentence: nave_1 ({l["pause"]["its_length"]} s) took {l["pause"]["nave_1_took"]} s with one second of menu; a film phrase goes on {l["phrase"]["slip_ms"]:.0f} ms from where it stopped'); P(f'  hidden tab: {l["first"]["state"]} -> {l["hidden"]["state"]} -> {l["back"]["state"]}, the beat goes on without a jump ({l["back"]["beats"]} beats in {l["back"]["awake_s"] + .29:.2f} s awake = {l["back"]["beats"] * 60 / 112:.2f} s)'); P(f'  audio clock 300 ms behind: level {l["guard"]["strain"]}, {l["guard"]["cap"]} voices instead of 96, HRTF {"on" if l["guard"]["hrtf"] else "off"}'); P(f'  no sound allowed: beat {l["refused"]["beat"]}, spectrum {l["refused"]["spectrum"]}, "Come." still takes {l["refused"]["said"]} s, errors: {len([w for w in l["warnings"] if "refused" not in w])}')
 P('\nFAULTS'); tot = 0
 for n in ['film', 'coda'] + ['wake_' + k for k in ('dunes', 'nave', 'garden', 'sea', 'deep')]:
     if has(n): x = read(D, n + ('.music' if has(n + '.music') else '')); lim_ = M['tear'] if n == 'film' else 1e9; k = [c for c in measure.clicks(x, 12.) if c[0] < lim_]; names = [float(s.split()[0]) for s in meta(D, n)['meta'].get('names', [])]; k = [c for c in k if not any(-.03 < c[0] - t < .06 for t in names + [9., 9 + meta(D, n)['meta'].get('hit', 1e3)])]; tot += len(k) if n in ('film', 'coda') else 0; P(f'  {n:12s} bursts above 9 kHz that no cue explains: {len(k)} {["%.2f s" % a for a, _ in k[:6]] if n in ("film", "coda") else "(drums from the song on)" if k else ""}')

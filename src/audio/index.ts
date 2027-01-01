@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { AudioAPI, Ctx, RealmId, SfxName, SongId } from '../core/types';
 import { clamp } from '../core/math';
 import LINES from '../story/vo.json';
-import { Bank } from './bank';
+import { Bank, MAN } from './bank';
 import { Body, Places } from './body';
 import { Conductor } from './conductor';
 import { dB, Mixer } from './mixer';
@@ -10,7 +10,7 @@ import { BEAT, songOf } from './score';
 import { Player2, type Shot } from './voices';
 
 /** the few narration takes that needed care; everything else is mastered to -21.5 LUFS already (see tools/audio/voice.py) */
-const TAKE: Record<string, string> = { eye_2: 'vo_eye_2' };
+const TAKE: Record<string, string> = MAN.takes;
 const TRIM: Record<string, number> = { nave_4: -3.2, end_3: -1.6, nave_3: 0.5, intro_1: 1.4, intro_10: 1.0 };
 /** level, reverb, echo of the plain one-shots */
 const PLAIN: Partial<Record<SfxName, [string, number, number, number]>> = { surge: ['surge', 0.42, 0.18, 0], surgeEnd: ['surgeEnd', 0.24, 0.15, 0], jump: ['jump', 0.30, 0.18, 0], roll: ['roll', 0.30, 0.15, 0], gate: ['gate', 0.62, 0.35, 0], awaken: ['awaken', 0.8, 0.3, 0], title: ['title', 0.8, 0.35, 0], plunge: ['plunge', 0.62, 0.3, 0], ripple: ['ripple', 0.36, 0.6, 0.2], whoosh: ['whoosh', 0.34, 0.2, 0], impact: ['impact', 0.7, 0.35, 0], shimmer: ['shimmer', 0.34, 0.7, 0.2], ui: ['ui', 0.24, 0.15, 0], photo: ['photo', 0.36, 0.2, 0], thunder: ['thunder', 0.62, 0.6, 0], bell: ['bell', 0.44, 0.6, 0], choirSwell: ['choirSwell', 0.34, 0.8, 0], riser: ['riser', 0.34, 0.3, 0], subdrop: ['subdrop', 0.55, 0.1, 0], heart: ['heart', 0.75, 0.35, 0] };
@@ -22,9 +22,9 @@ const ONE = new Set<SfxName>(['impact', 'subdrop', 'choirSwell', 'riser', 'bell'
 interface Line { f?: string; at?: number; t0?: number; cut?: boolean; id: string; left: number; done: boolean; end: () => void; stop: (() => void) | null; go?: () => void; src?: AudioBufferSourceNode }
 
 /** her level between 1 and 4 kHz as the ear would read it, and how far above everything else she stands there */
-const HER = -41, ROOM = 12;
-/** the takes are equally loud, but some are whispered: dB of each line's softest phrase in that band against the mean (tools/audio/check/lines.py). The music knows whom it accompanies */
-const BAND: Record<string, number> = { intro_1: 0.5, intro_2: -5.7, intro_3: -3.6, intro_4: -0.1, intro_5: -9.1, intro_6: -7.2, intro_7: -5.7, intro_8: -8.9, intro_9: -0.4, intro_10: 10.6, intro_11: 7.9, deep_1: -0.8, deep_2: -4.4, deep_3: -6.9, deep_4: -3, nave_1: -0.9, nave_2: -1.3, nave_3: 6, nave_4: -4.9, sea_1: -9.1, sea_2: -8.5, garden_1: -5.8, garden_2: -6.5, dunes_1: -3.9, dunes_2: -9, eye_1: -2.9, eye_2: 10.1, end_1: 0, end_2: -3.5, end_3: 4.2, end_4: 0, end_5: -4.6, end_6: -0.9 };
+const HER = -41, ROOM = 13;
+/** the takes are equally loud, but some are whispered: dB of each line's softest phrase in that band against the mean (tools/audio/check/lines.py; four of them corrected by what table.py measured in place). The music knows whom it accompanies */
+const BAND: Record<string, number> = { intro_1: 0.5, intro_2: -5.7, intro_3: -3.6, intro_4: -0.1, intro_5: -9.1, intro_6: -7.2, intro_7: -5.7, intro_8: -8.9, intro_9: -0.4, intro_10: 10.6, intro_11: 7.9, deep_1: -0.8, deep_2: -4.4, deep_3: -6.9, deep_4: -4.5, nave_1: -0.9, nave_2: -1.3, nave_3: 6, nave_4: -4.9, sea_1: -9.1, sea_2: -8.5, garden_1: -8.5, garden_2: -6.5, dunes_1: -6, dunes_2: -9, eye_1: -2.9, eye_2: 10.1, end_1: 0, end_2: -3.5, end_3: 4.2, end_4: 0, end_5: -9, end_6: -0.9 };
 
 export class Audio implements AudioAPI {
   readonly beat: THREE.Vector4; readonly spectrum = new THREE.Vector4(0.18, 0.16, 0.12, 0.08); ac: BaseAudioContext | null = null; m: Mixer | null = null; readonly bank: Bank; readonly c: Conductor; p: Player2 | null = null; private body: Body | null = null; private places: Places | null = null; private voice: AudioNode | null = null; private near: BiquadFilterNode | null = null; private her = 0;
@@ -36,6 +36,8 @@ export class Audio implements AudioAPI {
     if (typeof document !== 'undefined' && !ctx.shot) { document.addEventListener('visibilitychange', () => this.tab()); addEventListener('pagehide', () => this.tab(true)); for (const e of ['pointerdown', 'touchend', 'keydown'] as const) addEventListener(e, () => { if (this.ac && this.state !== 'running' && !document.hidden) void (this.ac as AudioContext).resume?.().catch(() => {}); }, { passive: true, capture: true }); setInterval(() => { if (this.ac && performance.now() - this.last > 110 && this.state === 'running') this.safe('late', () => this.c.update(0)); }, 60); }
     if (!ctx.shot) setTimeout(() => { for (const f of ['one', 'amb_night', 'vo/intro_1', 'sfx', 'r_stars', 'vo/intro_2', 'vo/intro_3', 'drums', 'keys', 'drone', 'r_moving', 'r_tear', 'r_drop', 'r_burst']) void this.bank.prefetch(f); }, 900);
   }
+  /** every file this part ships, as the page asks for it (tools/audio/check/app.mjs) */
+  static files() { return [...Object.keys(MAN.stems), ...Object.keys(MAN.loops), ...Object.keys(MAN.sprites), ...Object.keys(MAN.reels), ...Object.values(MAN.takes)].map(f => 'audio/' + f).concat(Object.keys(LINES).map(l => 'vo/' + l)); }
   private safe(tag: string, f: () => void) { try { f(); } catch (e) { if (!this.told.has(tag)) { this.told.add(tag); console.warn('[audio]', tag, e); } } }
   private get state(): string { return (this.ac as any)?.state ?? 'none'; }
   get unlocked() { return !!this.ac && (this.state === 'running' || this.warmed); }
@@ -73,16 +75,16 @@ export class Audio implements AudioAPI {
   }
   stopVoice() { const l = this.line; if (!l) return; this.safe('hush', () => l.stop?.()); l.end(); }
   /** the menu opens in the middle of a word: she waits, and goes on from there */
-  private hush(on: boolean) { const l = this.line, ac = this.ac; if (!ac) return; if (on) { if (!l || l.t0 === undefined || l.cut) return; l.at = Math.max(0, ac.currentTime - l.t0 - 0.06); l.cut = true; l.stop?.(); } else if (l?.cut && l.go) l.go(); }
+  private hush(on: boolean) { const l = this.line, ac = this.ac; if (!ac) return; if (on) { if (!l || l.t0 === undefined || l.cut) return; l.at = Math.max(0, ac.currentTime - l.t0 - 0.06); l.cut = true; l.stop?.(); this.duck(false); /* nobody speaks now: nothing has to lean back */ } else if (l?.cut && l.go) l.go(); }
   /**
    * The music leans back while she speaks: just as far as it must, and it returns like a tide. An ear on everything else (before it leaned) tells
    * how much of it lies between 1 and 4 kHz, where her consonants are; she stands ROOM dB above it, whatever is playing, and nobody has to know
    * which songs are awake.
    */
   private duck(on: boolean) { this.speaks = on; if (on) this.back = 0; }
-  private speaks = false; private back = 9; private d = 0; private loud = -60; private earB: Float32Array<ArrayBuffer> | null = null;
+  private speaks = false; private back = 9; private d = 0; private loud = -60; private pow = 1e-6; private earB: Float32Array<ArrayBuffer> | null = null;
   private ear(now: number, dt: number) {
-    const m = this.m!, e = m.ear, b = (this.earB ??= new Float32Array(e.frequencyBinCount)); e.getFloatFrequencyData(b); const h = this.ac!.sampleRate / e.fftSize; let s = 0; for (let i = Math.round(1000 / h), n = Math.round(4000 / h); i <= n; i++) s += Math.pow(10, b[i] / 10); const v = 10 * Math.log10(s + 1e-12); this.loud += (v - this.loud) * (1 - Math.exp(-dt / (v > this.loud ? 0.12 : 0.5))); this.back = this.speaks ? 0 : this.back + dt; if (!this.speaks && this.c.vacuum) { this.d = 0; m.lean(0, now, 0.03); return; } /* nothing may still be leaning when the world is struck */
+    const m = this.m!, e = m.ear, b = (this.earB ??= new Float32Array(e.frequencyBinCount)); e.getFloatFrequencyData(b); const h = this.ac!.sampleRate / e.fftSize; let s = 0; for (let i = Math.round(1000 / h), n = Math.round(4000 / h); i <= n; i++) s += Math.pow(10, b[i] / 10); /* energy, not decibels: a plucked string counts for what it covers */ this.pow += (s - this.pow) * (1 - Math.exp(-dt / (s > this.pow ? 0.10 : 0.45))); this.loud = 10 * Math.log10(this.pow + 1e-12); this.back = this.speaks ? 0 : this.back + dt; if (!this.speaks && this.c.vacuum) { this.d = 0; m.lean(0, now, 0.03); return; } /* nothing may still be leaning when the world is struck */
     const need = clamp(this.loud - HER - this.her + ROOM, 0, 20), goal = this.speaks ? Math.max(need, 1.5) : this.back < 0.4 ? this.d : 0; if (Math.abs(goal - this.d) < 0.05 && goal !== 0) return; this.d += (goal - this.d) * (1 - Math.exp(-dt / (goal > this.d ? 0.05 : this.speaks ? 1.2 : 0.55))); m.lean(this.d < 0.05 ? 0 : this.d, now, this.speaks ? 0.05 : 0.14);
   }
 

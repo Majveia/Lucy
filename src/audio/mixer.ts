@@ -92,7 +92,7 @@ export class Mixer {
   /** everything but the voice leans back by `d` dB in the band that carries her consonants: half of it the whole sound, half of it only that band */
   lean(d: number, now: number, tau: number) { const w = Math.min(7, d * 0.5), c = Math.min(15, (d - w) * 1.15); for (const [g, f] of this.lean_) { glide(g.gain, dB(-w), now, tau); f.gain.setTargetAtTime(-c, now, tau); } glide(this.sfxDuck.gain, dB(-d * 0.7), now, tau); glide(this.ambDuck.gain, dB(-d * 0.6), now, tau); }
   /** the menu is open: the music goes on in the next room */
-  door(shut: boolean, now: number) { for (const f of this.doors) { f.frequency.cancelScheduledValues(now); f.frequency.setTargetAtTime(shut ? 420 : 20000, now, shut ? 0.09 : 0.16); } for (const g of this.doorG) { g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(shut ? 0.56 : 1, now, 0.12); } }
+  door(shut: boolean, now: number) { for (const f of this.doors) { f.frequency.cancelScheduledValues(now); f.frequency.setTargetAtTime(shut ? 420 : 20000, now, shut ? 0.09 : 0.16); } for (const g of this.doorG) { g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(shut ? 0.36 : 1, now, 0.12); } }
   /** seamless part of the noise buffer */
   get noiseLoop() { return this.noise.duration - 0.05; }
   private tail: AudioNode; private lim: AudioNode[] = [];
