@@ -22,13 +22,15 @@ function key(k: Key) { const o = new Float64Array(NP); o.set(k.p, I.p); o.set(k.
 /* The player sees him from behind, so he is composed for that picture first: feet across the board, hips turned half way to the nose, chest almost square to it. Then his back is seen, not the profile of a
  * man sitting down; the legs part into a lunge along the board and the arms are drawn in the plane of the picture. Every pose must read as a black cut-out a hundred pixels tall (tools/rider/pose.mjs). */
 /** standing: contrapposto. The rear leg carries him, the hip above it stands high, the shoulders answer the other way, the free foot touches with its ball; one hand hangs, the other rests on the sash */
-const IDLE = key({ b: [12, 0, 0, 0], p: [0.035, 0.990, 0.165], P: [130, 12, -9], C: [146, -8, 6], L: { h: [0.30, -0.92, 0.12], e: [0.55, 0.0, -1], n: [0.92, 0.10, -0.15], c: [0.30, 0.10, 0.12] }, R: { h: [0.40, -0.70, 0.20], e: [1, 0.05, -0.12], n: [0.55, 0.55, 0.60], c: [0.34, 0.12, 0.30] }, fl: [0.030, 0.042, -0.170, 184, 26, 26], fr: [0.005, 0, 0.270, 112, 0, 0], sash: 1 });
+const IDLE = key({ b: [12, 0, 0, 0], p: [0.030, 0.985, 0.195], P: [108, 13, -7], C: [118, -9, 5], L: { h: [0.10, -0.95, 0.06], e: [0.55, 0.0, -1], n: [0.92, 0.10, -0.15], c: [0.30, 0.10, 0.12] }, R: { h: [0.40, -0.70, 0.20], e: [1, 0.05, -0.12], n: [0.55, 0.55, 0.60], c: [0.34, 0.12, 0.30] }, fl: [0.060, 0.030, -0.205, 158, 18, 18], fr: [0.000, 0, 0.275, 92, 0, 0], sash: 1 });
 /** cruising: a lunge down the line. Hips over the front third, front knee deep, rear leg long, chest open to the way, leading hand low in front of him, trailing hand wide, low and open */
 const RIDE = key({ b: [15, 0, 0, 0], p: [-0.020, 0.836, -0.150], P: [142, 10, 3], C: [168, 24, 4], L: { h: [0.52, -0.62, 0.50], e: [0.45, -0.45, -0.8], n: [0.35, 0.90, 0.10], c: [0.14, 0.30, -0.15] }, R: { h: [0.70, -0.54, -0.24], e: [0.25, -0.30, -0.95], n: [0.40, 0.88, -0.20], c: [0.10, 0.50, -0.25] }, cl: [0, 0], fl: [-0.020, 0, -0.360, 160, 0, 0], fr: [0.020, 0, 0.345, 118, 6, 6] });
 /** surging on a surface: a downhill racer. The back flat over the front knee, the leading hand reaches into the wind, the trailing arm is swept back low along his flank like a fin */
-const SURGE = key({ b: [12, 0, 0, 0], p: [-0.045, 0.640, -0.205], P: [150, 36, 5], C: [172, 62, 6], L: { h: [0.44, 0.10, 0.80], e: [0.9, -0.3, -0.1], n: [0.50, 0.80, 0.1], c: [0.08, 0.08, 0.0] }, R: { h: [0.66, -0.70, -0.20], e: [0.7, 0.1, -0.6], n: [0.35, 0.40, -0.80], c: [0.08, 0.20, -0.08] }, cl: [0, 4], fl: [-0.020, 0, -0.370, 162, 0, 0], fr: [0.020, 0, 0.375, 124, 14, 14] });
+const SURGE = key({ b: [12, 0, 0, 0], p: [-0.045, 0.600, -0.165], P: [148, 34, 6], C: [168, 56, 8], L: { h: [0.46, -0.06, 0.78], e: [0.9, -0.3, -0.1], n: [0.50, 0.80, 0.1], c: [0.08, 0.08, 0.0] }, R: { h: [0.80, -0.34, -0.40], e: [0.55, -0.1, -0.7], n: [0.35, 0.85, -0.30], c: [0.10, 0.18, -0.08] }, cl: [0, 4], fl: [-0.020, 0, -0.370, 162, 0, 0], fr: [0.020, 0, 0.375, 124, 14, 14] });
 /** airborne: one open diagonal through the picture, from the high trailing hand behind him to the low leading hand before him, seen from the side as well as from behind; legs drawn up unequally */
 const AIR = key({ p: [-0.030, 0.720, -0.060], P: [138, 10, 4], C: [160, 16, -4], L: { h: [0.78, -0.26, 0.50], e: [0.2, -0.6, -0.6], n: [0.25, 0.95, 0.05], c: [0.06, 0.45, -0.20] }, R: { h: [0.66, 0.44, -0.56], e: [0.30, -0.75, -0.5], n: [0.25, 0.75, -0.55], c: [0.08, 0.50, -0.15] }, cl: [2, 9], b: [16, 7, 0, 0], fl: [-0.010, 0, -0.345, 138, 0, 0], fr: [0.010, 0, 0.335, 112, 8, 8] });
+/** high in the air: folded over the board, knees at a right angle, the rear hand on its rail between the feet, the other arm a relaxed blade that points the way */
+const GRAB = key({ b: [16, 8, -24, 0], p: [-0.060, 0.430, 0.050], P: [110, 4, 46], C: [124, 10, 70], H: [0, 0, 0], L: { h: [0.84, 0.34, 0.34], e: [0.2, -0.75, -0.6], n: [0.20, 0.95, 0.10], c: [0.10, 0.12, -0.06] }, R: { h: [0.30, -0.95, 0.35], e: [0.8, 0.1, -0.6], n: [0.55, 0.30, 0.70], c: [0.6, 0.05, 0.1] }, cl: [4, -12], fl: [-0.010, 0, -0.330, 136, 0, 0], fr: [0.010, 0, 0.330, 104, 0, 0] });
 /** open space, slow: hanging in the dark with open palms */
 const HOVER = key({ b: [14, 0, 0, 0], p: [-0.010, 0.945, -0.010], P: [134, 2, -2], C: [156, -3, 1], L: { h: [0.66, -0.66, 0.16], e: [0.3, -0.2, -0.9], n: [0.30, -0.25, -0.88], c: [0.12, 0.35, -0.1] }, R: { h: [0.72, -0.52, 0.02], e: [0.3, -0.3, -0.9], n: [0.36, -0.25, -0.86], c: [0.12, 0.35, -0.1] }, fl: [-0.010, 0, -0.300, 160, 0, 0], fr: [0.010, 0, 0.290, 114, 0, 0] });
 /** open space, cruising */
@@ -56,9 +58,9 @@ export class Rig {
   /** measured by the cape: how far it has lifted from his back (radians); the mantle opens under it */
   capeLift = 0;
   /** 0..1 strength of a grab, for effects */
-  grab = 0; pulseK = 0;
+  /** degrees the board tips back so that its tail lies in the ground while he stands */ sink = 0; grab = 0; pulseK = 0; /** how he is turned, and how much of the player's lean he shows (rad); set by the rider before every update */ readonly quat = new THREE.Quaternion(); bank = 0;
   private x = new Float64Array(NP); private v = new Float64Array(NP); private t = new Float64Array(NP); private k = new Float64Array(NP); private fz = new Float64Array(NP);
-  private wAir = 0; private wFly = 0; private wDive = 0; private wRide = 0; private wSurge = 0; private wBrake = 0; private wC = 0; private lx = 0; private look = { yaw: 0, pitch: 0, vy: 0, vp: 0 }; private upH = V().set(0, 1, 0); private acc = V(); private acc0 = V(); private pulseT = 9; private snap = true;
+  private wAir = 0; private wGrab = 0; private wFly = 0; private wDive = 0; private wRide = 0; private wSurge = 0; private wBrake = 0; private wC = 0; private lx = 0; private look = { yaw: 0, pitch: 0, vy: 0, vp: 0 }; private upH = V().set(0, 1, 0); private acc = V(); private acc0 = V(); private pulseT = 9; private snap = true;
   private flap = new Float64Array(8); private flapV = new Float64Array(8); private g = [0, 0]; private gT = [V(), V()];
   private bUA: THREE.Quaternion[] = []; private bFA: THREE.Quaternion[] = []; private bTH: THREE.Quaternion[] = []; private bSH: THREE.Quaternion[] = []; private bHA: THREE.Quaternion[] = []; private len: number[][] = []; private leg: number[][] = []; private dUA: THREE.Vector3[] = []; private dTH: THREE.Vector3[] = []; private hBack: THREE.Vector3[] = []; private hDir: THREE.Vector3[] = []; private hAx: THREE.Vector3[] = []; private footYaw = [0, 0];
   constructor(private ctx: Ctx, readonly bind: THREE.Vector3[], readonly parent: Int32Array) {
@@ -83,14 +85,14 @@ export class Rig {
     if (dt <= 0) { this.data.copyWithin(NB * 12, 0, NB * 12); this.tex.needsUpdate = true; return; }
     const { ctx } = this, pl = ctx.player, t = this.t, time = ctx.time, s = pl.speed01; const snap = this.snap; const f = (tau: number) => (snap ? 1 : damp(dt, tau));
     /* ---- what is he doing ---- */
-    const mode = pl.mode; this.wAir += ((mode === 'air' ? smooth(0.03, 0.30, pl.airTime) : 0) - this.wAir) * f(mode === 'air' ? 0.10 : 0.07); this.wFly += ((mode === 'fly' ? 1 : 0) - this.wFly) * f(0.25); this.wDive += ((mode === 'dive' ? 1 : 0) - this.wDive) * f(0.22);
+    const mode = pl.mode; this.wAir += ((mode === 'air' ? smooth(0.03, 0.30, pl.airTime) * smooth(0.15, 1.0, pl.height) : 0) - this.wAir) * f(mode === 'air' ? 0.10 : 0.07); this.wGrab += ((mode === 'air' && !pl.trick ? smooth(0.26, 0.42, pl.airTime) * smooth(1.0, 2.2, pl.height) : 0) - this.wGrab) * f(mode === 'air' ? 0.08 : 0.06); this.wFly += ((mode === 'fly' ? 1 : 0) - this.wFly) * f(0.25); this.wDive += ((mode === 'dive' ? 1 : 0) - this.wDive) * f(0.22);
     this.wRide += (smooth(0.03, 0.55, s) - this.wRide) * f(0.18); this.wSurge += (clamp(pl.surge) * smooth(0.45, 1.5, s) - this.wSurge) * f(0.14); this.wBrake += (clamp(pl.brake) * smooth(0.12, 0.7, s) - this.wBrake) * f(0.12);
     t.set(IDLE); this.mix(RIDE, this.wRide); this.mix(SURGE, this.wSurge);
-    if (this.wAir > 0.001) { this.mix(AIR, this.wAir); this.mix(FLYFAST, this.wAir * this.wSurge * 0.8); }
+    if (this.wAir > 0.001) { this.mix(AIR, this.wAir); this.mix(FLYFAST, this.wAir * this.wSurge * 0.6 * (1 - this.wGrab)); this.mix(GRAB, this.wGrab * this.wAir); }
     if (this.wFly > 0.001) { this.mix(HOVER, this.wFly); this.mix(FLY, this.wFly * smooth(0.12, 0.85, s)); this.mix(FLYFAST, this.wFly * Math.max(this.wSurge, smooth(1.3, 1.9, s))); }
     if (this.wDive > 0.001) this.mix(DIVE, this.wDive * (0.35 + 0.65 * this.wRide)); this.mix(BRAKE, this.wBrake * 0.92);
     const T0 = pl.trick; /* ---- forces he feels, in his own frame ---- */
-    q0.copy(pl.quat).invert(); a0.copy(pl.accel); const al = a0.length(); if (al > 70) a0.multiplyScalar(70 / al); a0.applyQuaternion(q0); this.acc0.lerp(a0, f(0.055)); this.acc.lerp(this.acc0, f(0.065)); const ax = this.acc.x, ay = this.acc.y, az = this.acc.z;
+    q0.copy(this.quat).invert(); a0.copy(pl.accel); const al = a0.length(); if (al > 70) a0.multiplyScalar(70 / al); a0.applyQuaternion(q0); this.acc0.lerp(a0, f(0.055)); this.acc.lerp(this.acc0, f(0.065)); const ax = this.acc.x, ay = this.acc.y, az = this.acc.z;
     t[I.C + 1] += clamp(-az * 0.55, -13, 13); t[I.P + 1] += clamp(-az * 0.28, -7, 7); t[I.p + 2] += clamp(az * 0.0024, -0.05, 0.06); t[I.p + 1] -= clamp(ay * 0.0022, -0.07, 0.10); t[I.L + 1] -= clamp(ay * 0.010, -0.25, 0.25); t[I.R + 1] -= clamp(ay * 0.012, -0.28, 0.28); t[I.L + 2] += clamp(az * 0.006, -0.2, 0.2); t[I.R + 2] += clamp(az * 0.007, -0.2, 0.2);
     /* ---- balance: his body stands in the forces he feels, not on the board. The rail bites at sixty degrees, he leans thirty-five: the hips drive in, knees and waist give, the shoulders stay nearly level ---- */
     a1.set(0, 1, 0).lerp(pl.up, this.wFly > 0.5 ? 1 : 0.5).applyQuaternion(q0).multiplyScalar(13); a1.x += clamp(ax, -26, 26) * 0.66; const lx = clamp(Math.atan2(a1.x, Math.max(2, a1.y)) / D, -44, 44) * (1 - 0.35 * this.wSurge); this.lx += (lx - this.lx) * f(0.09); const sway = this.lx * smooth(0.02, 0.4, s) * (T0 ? 0 : 1);
@@ -111,7 +113,7 @@ export class Rig {
       else if (T.type === 'flip') { this.lean(tw, 0.500, 116, 30, 20, 150, 52, 22); g0 = tw; this.arm(I.R, tw, 0.62, 0.62, -0.46, 0.1, 0.6, -0.7, 0.05); }
       else { this.lean(tw * 0.8, 0.66, 116, 6, 6, 142, 10, 6); const pull = smooth(0.14, 0.4, u) * (1 - smooth(0.62, 0.9, u)); this.arm(I.L, tw, lerp(0.92, 0.42, pull), lerp(0.24, 0.02, pull), lerp(0.1, 0.52, pull), 0, 0.9, -0.2, 0.1); this.arm(I.R, tw, lerp(0.92, 0.46, pull), lerp(0.30, 0.10, pull), lerp(-0.1, 0.46, pull), 0, 0.9, -0.2, 0.1); }
     }
-    this.g[0] += (g0 - this.g[0]) * f(0.045); this.g[1] += (g1 - this.g[1]) * f(0.045); this.grab = Math.max(this.g[0], this.g[1]);
+    g1 = Math.max(g1, this.wGrab * this.wAir); this.g[0] += (g0 - this.g[0]) * f(0.045); this.g[1] += (g1 - this.g[1]) * f(0.045); this.grab = Math.max(this.g[0], this.g[1]);
     /* ---- the song: the leading arm goes up, the chest opens ---- */
     this.pulseT += dt; const pk = smooth(0, 0.13, this.pulseT) * (1 - smooth(0.42, 1.05, this.pulseT)); this.pulseK = pk; if (pk > 0.001) { const w = pk * (1 - tw); this.arm(I.L, w, 0.26, 0.95, 0.18, 0.15, -0.35, -0.95, 0.0); t[I.L + 10] += (0.55 - t[I.L + 10]) * w; t[I.cl] += 14 * w; t[I.C + 1] -= 9 * w; t[I.C + 2] -= 6 * w; t[I.p + 1] += 0.02 * w; this.arm(I.R, w * 0.55, 0.62, -0.62, -0.12, 0.35, 0.1, -0.9, 0.05); }
 
@@ -133,7 +135,7 @@ export class Rig {
   private child(i: number, p: number) { return this.X[i].copy(this.bind[i]).sub(this.bind[p]).applyQuaternion(this.R[p]).add(this.X[p]); }
 
   private solve() {
-    const { x, X, R, bind } = this, B = BONE; this.boardP.set(0, x[I.b + 3], 0); this.boardQ.setFromAxisAngle(EY, x[I.b] * D).multiply(q0.setFromAxisAngle(EX, x[I.b + 1] * D)).multiply(q0.setFromAxisAngle(EZ, -x[I.b + 2] * D));
+    const { x, X, R, bind } = this, B = BONE; this.boardP.set(0, x[I.b + 3], 0); this.boardQ.setFromAxisAngle(EY, x[I.b] * D).multiply(q0.setFromAxisAngle(EX, (x[I.b + 1] + this.sink) * D)).multiply(q0.setFromAxisAngle(EZ, -x[I.b + 2] * D));
     /* pelvis, kept within reach of both ankles */
     tilt(x[I.P], x[I.P + 1], x[I.P + 2], R[0]); X[0].set(x[I.p], DECK + Math.max(0.40, x[I.p + 1]), x[I.p + 2]);
     for (let s = 0; s < 2; s++) { const o = s ? I.fr : I.fl, yaw = x[o + 3] * D, r = R[B.FOOT + s * RL].setFromAxisAngle(EY, yaw - this.footYaw[s]).multiply(q1.setFromAxisAngle(EX, x[o + 4] * D)).premultiply(this.boardQ); void r; /* a foot that changes its place is lifted, not dragged */ const step = Math.min(0.045, 0.10 * Math.hypot(this.v[o], this.v[o + 2])); X[B.FOOT + s * RL].set(x[o] - Math.sin(yaw) * 0.062, DECK + ANKLE + x[o + 1] + step, x[o + 2] - Math.cos(yaw) * 0.062).applyQuaternion(this.boardQ).add(this.boardP); }

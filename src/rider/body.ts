@@ -23,6 +23,7 @@ void riderMat(vec3 V){
   gFar=r_far(wP); float s0=vFd.x, s1=vFd.y, s2=vFd.z, e=vFd.w; float glow=r_seam(fl);
   vec4 nA=l_n3(vRest*2.3+0.17), nB=l_n3(vRest*9.0+0.53); vec3 an=abs(vRestN); an/=an.x+an.y+an.z+1e-4;
   gAlb=vec3(0.02); gEmi=vec3(0.0); gShe=vec3(0.0); gRou=0.6; gMet=0.0; gCC=0.0; gCCR=0.08; gSheR=0.5; gSpec=1.0; gH=0.0;
+  /* below the part of the mantle that is alive (SEAM in mesh.ts) the baked cloth is left out */ if((m==3||m==10)&&s1>-0.1){ float th=s2*20.0; if(s1>0.036&&(th>5.16||th<mix(2.40,2.06,clamp(s1/0.36,0.0,1.0)))) discard; }
   if(m==1||m==2||m==6){ /* obsidian, dark ceramic, hands */
     float band=l_n3(vRest*vec3(1.1,3.4,1.1)+nA.rrr*0.35).r; float smudge=smoothstep(0.42,0.72,nB.r);
     if(m==2){ gAlb=mix(vec3(0.030,0.028,0.030),vec3(0.052,0.047,0.046),nA.g); gRou=0.36+0.12*smudge; gCC=0.55; gCCR=0.16+0.08*smudge; }
@@ -32,11 +33,12 @@ void riderMat(vec3 V){
     float br=smoothstep(0.30,0.52,nA.b+0.25*nB.b-0.06); float hw=0.0011+0.0020*nB.r*nB.r; float ck=r_ln(s1,hw,wF.y)*br;
     float se=0.0;
     if(m==6){ float tip=e-0.0072-0.0035*(nB.g-0.4); float dip=r_edge(-tip,wF.w); ck*=0.8*(1.0-dip); se=r_ln(s0,0.00055,wF.x)*(1.0-dip)*smoothstep(0.0,0.02,uv.y-0.012); gAlb=mix(gAlb,R_GOLD*0.9,dip); gMet=mix(gMet,1.0,dip); gRou=mix(gRou,0.27+0.1*nB.r,dip); gCC*=1.0-dip; gEmi+=uGoldE*dip*(0.05+0.22*glow); }
-    inlay(ck,0.06+0.55*glow); gH+=0.0006*ck; if(m==6) seam(se,0.20+1.2*glow); else strip(e-0.0062,0.0046,wF.w,0.03+0.20*glow);
+    gH-=0.0005*ck; gAlb*=1.0-0.5*ck; /* the break in the plate is a scar, not a drawing: gold sits on the edges only */ if(m==6) seam(se,0.20+1.2*glow); else strip(e-0.0062,0.0046,wF.w,0.03+0.20*glow);
   }
   else if(m==3||m==10){ /* mantle, lining */
     if(m==3){ float fz=nB.r*0.6+l_n3(vRest*31.0).r*0.4; gAlb=vec3(0.0105,0.0102,0.0118)*(0.7+0.6*fz); gRou=0.92; gShe=vec3(0.078,0.080,0.096)*(0.6+0.8*fz); gSheR=0.42; vec2 q=vec2(uv.x,e)*520.0; gH=0.00022*r_twill(q,wU*520.0)+0.00010*fz; }
     else { gAlb=vec3(0.010,0.009,0.021); gRou=0.44; gShe=vec3(0.05,0.045,0.12); gSheR=0.3; vec2 c=floor(uv*26.0); vec3 h=l_hash32(c); vec2 q=(fract(uv*26.0)-0.25-0.5*h.xy)/26.0; float st=r_ln(length(q),0.0011*step(0.45,h.z),wU); inlay(st*0.85,0.12+0.3*glow); }
+    if(m==3&&s1>-0.1){ vec3 B=r_border(vec2(uv.x,e),max(wF.w,1e-5)); gAlb=mix(gAlb,R_GOLD*mix(0.34,0.96,B.z),B.x); gMet=mix(gMet,1.0,B.x); gRou=mix(gRou,mix(0.46,0.19,B.z),B.x); gShe*=1.0-B.x; gH=mix(gH,B.y,B.x); gEmi+=uGoldE*B.x*(0.03+0.10*glow)*mix(1.0,0.10,r_day()); return; }
     vec2 hg=r_harag(vec2(uv.x,e),max(wU,wF.w),m==3?1.0:0.62); float cv=hg.x*step(0.0015,e); float stitch=0.82+0.18*cos((uv.x*0.7+e)*L_TAU/0.0011)*(1.0-smoothstep(0.0003,0.0008,wU));
     inlay(cv,0.035+0.10*glow); gAlb*=mix(1.0,stitch,cv); gRou=mix(gRou,0.40,cv); gH+=0.0011*hg.y*cv;
     if(m==3){ float in1=step(0.041,e); if(in1>0.5) strip(s0,0.0036,wF.x,0.02+0.35*glow); strip(e-0.0066,0.0058,wF.w,0.03+0.15*glow); }
@@ -46,11 +48,11 @@ void riderMat(vec3 V){
     float rib=r_ln(abs(s0)-0.0045,0.0007,wF.x)+r_ln(s1,0.0010,wF.y); gH-=0.0004*min(rib,1.0); gAlb*=1.0-0.4*min(rib,1.0); gH-=0.0006*r_ln(s0,0.0016,wF.x);
   }
   else if(m==4){ /* trousers */
-    vec2 q=vec2(uv.x,uv.y)*560.0; float t=r_twill(q,wU*560.0); float slub=l_n3(vec3(uv.x*7.0,uv.y*1.2,0.3)).r; gH=0.00018*t; gAlb=mix(vec3(0.013,0.0125,0.0155),vec3(0.021,0.020,0.024),slub)*(0.85+0.4*t); gRou=0.86; gShe=vec3(0.050,0.048,0.058); gSheR=0.5;
+    vec2 q=vec2(uv.x,uv.y)*560.0; float t=r_twill(q,wU*560.0); float slub=l_n3(vec3(uv.x*7.0,uv.y*1.2,0.3)).r; gH=0.00018*t; gH*=0.35; /* satin leather, the second of his blacks: it has a sheen where the wool has none */ gAlb=mix(vec3(0.0150,0.0142,0.0165),vec3(0.0260,0.0240,0.0265),slub)*(0.92+0.16*t); gRou=0.44+0.12*nB.r; gShe=vec3(0.022,0.021,0.026); gSheR=0.5; gSpec=1.15;
     float st=r_ln(abs(s0)-0.0060,0.0005,wF.x)*step(0.3,fract(uv.y*170.0)); gAlb=mix(gAlb,vec3(0.10,0.085,0.06),st*0.8); strip(s0,0.0058,wF.x,0.03+0.40*glow);
   }
   else if(m==5||m==11){ /* linen wraps, sash */
-    vec2 q=uv*vec2(620.0,620.0); float t=r_weave(q,wU*620.0); float sl=l_n3(vec3(uv.x*4.0,uv.y*38.0,0.2)).r, dirt=smoothstep(0.35,0.75,nA.r*0.7+nB.b*0.45); vec3 li=mix(vec3(0.60,0.545,0.455),vec3(0.47,0.405,0.315),dirt*0.8); gAlb=li*(0.80+0.28*t+0.22*sl); gAlb*=mix(0.62,1.0,smoothstep(-0.25,0.10,cur+0.1)); gRou=0.88; gShe=vec3(0.10,0.095,0.08); gSheR=0.6; gH=0.00026*t+0.0002*sl;
+    vec2 q=uv*vec2(620.0,620.0); float t=r_weave(q,wU*620.0); float sl=l_n3(vec3(uv.x*4.0,uv.y*38.0,0.2)).r, dirt=smoothstep(0.35,0.75,nA.r*0.7+nB.b*0.45); /* aged linen: a third of white, darker where hands and sand have been */ vec3 li=mix(vec3(0.315,0.270,0.205),vec3(0.185,0.150,0.105),dirt*0.85); gAlb=li*(0.80+0.28*t+0.22*sl); gAlb*=mix(0.62,1.0,smoothstep(-0.25,0.10,cur+0.1)); gRou=0.88; gShe=vec3(0.10,0.095,0.08); gSheR=0.6; gH=0.00026*t+0.0002*sl;
     float y=m==5?e:abs(uv.y); float g=m==5?max(r_ln(y-0.0042,0.00055,wF.w),0.7*r_ln(y-0.0062,0.0003,wF.w)):max(max(r_ln(y-0.0105,0.0008,wU),r_ln(y-0.0065,0.0004,wU)),r_ln(max(abs(fract(uv.x*55.0)-0.5)/55.0+y*0.9-0.0042,-1.0),0.0006,wU)*step(y,0.0052)); inlay(g*(m==5?0.9:1.0),0.03+0.10*glow);
   }
   else if(m==7){ /* the face: a black mirror, and one slit of gold in it, like light under a door */
@@ -60,7 +62,7 @@ void riderMat(vec3 V){
   else if(m==8){ /* split-toe boots */
     float k=600.0; float h=r_weave(uv*k,wU*k); gAlb=vec3(0.018,0.017,0.019)*(0.9+0.4*h); gRou=0.66; gShe=vec3(0.03); gH=0.00015*h; float sole=smoothstep(0.0145,0.0135,e); gAlb=mix(gAlb,vec3(0.010),sole); gRou=mix(gRou,0.5,sole); strip(e-0.0175,0.0030,wF.w,0.03+0.3*glow);
   }
-  else { gAlb=R_GOLD*0.94; gMet=1.0; gRou=0.20+0.14*nB.r; gEmi=uGoldE*(0.02+0.22*glow)*smoothstep(0.018,0.0,s0)*mix(1.0,0.08,r_day()); }
+  else { gAlb=R_GOLD*0.94*mix(0.35,1.0,smoothstep(-0.35,0.15,cur)); gMet=1.0; gRou=0.20+0.14*nB.r; gEmi=uGoldE*(0.015+0.10*glow)*smoothstep(-0.2,0.3,cur)*mix(1.0,0.05,r_day()); }
 }
 `;
 

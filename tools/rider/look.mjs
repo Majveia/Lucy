@@ -10,8 +10,8 @@ const root = path.resolve(import.meta.dirname, '../..');
 // input script, seconds simulated, camera [right, up, back] and target in the heading frame (h = head height), fov
 const S = {
   play: { i: 'w:0-9', t: 3 },
-  surge: { i: 'w:0-9 shift:0.8-9', t: 3.4 },
-  back: { i: 'w:0-9', t: 3, c: [1.5, 1.55, 3.6], a: [0, 1.0, 0], f: 44 },
+  surge: { i: 'w:0-9 shift:0.8-9', t: 3.8 }, // the player's own camera, three seconds into full speed
+  back: { i: 'w:0-9', t: 5.05, c: [1.5, 1.55, 3.6], a: [0, 1.0, 0], f: 44 },
   behind: { i: 'w:0-9', t: 3, c: [0.15, 1.75, 2.5], a: [0, 1.25, 0], f: 46 },
   front: { i: 'w:0-9', t: 3, c: [2.0, 1.15, -2.7], a: [0, 0.95, 0], f: 44 },
   side: { i: 'w:0-9', t: 3, c: [3.6, 1.0, 0], a: [0, 0.95, 0], f: 42 },
@@ -19,10 +19,10 @@ const S = {
   idleback: { i: 'w:20-21', t: 3, c: [1.0, 1.7, 3.2], a: [0, 1.05, 0], f: 44 },
   face: { i: 'w:20-21', t: 3, head: 1, c: [0.42, 0.02, -1.12], a: [0, 0.02, 0], f: 36 },
   nape: { i: 'w:0-9', t: 3, head: 1, c: [0.55, 0.30, 1.25], a: [0, 0.0, 0.05], f: 40 },
-  carve: { i: 'w:0-9 d:1.6-9', t: 2.7, c: [2.3, 0.35, -2.5], a: [0.2, 0.75, 0], f: 50 },
+  carve: { i: 'w:0-9 d:1.6-9', t: 3.5, c: [1.75, 0.30, -2.95], a: [-0.15, 0.95, 0], f: 50 },
   carveL: { i: 'w:0-9 a:1.6-9', t: 2.7, c: [-1.6, 1.5, 3.6], a: [-0.2, 0.8, 0], f: 48 },
   carveback: { i: 'w:0-9 d:1.6-9', t: 2.7, c: [0.2, 1.5, 4.0], a: [0.2, 0.8, 0], f: 48 },
-  air: { i: 'w:0-9 space:2.2', t: 2.85, c: [3.9, 0.6, 0.6], a: [0, 0.95, 0.2], f: 46 },
+  air: { i: 'w:0-9 space:1.5', t: 2.15, c: [3.9, 0.6, 0.6], a: [0, 0.95, 0.2], f: 46 },
   airback: { i: 'w:0-9 space:2.2', t: 2.85, c: [-0.9, 0.1, 4.2], a: [0, 0.95, 0], f: 48 },
   roll: { i: 'w:0-9 roll:2.4', t: 2.72, c: [2.6, 1.2, 3.2], a: [0, 0.7, 0], f: 52 },
   flip: { i: 'w:0-9 flip:2.4', t: 2.76, c: [3.4, 0.9, 1.6], a: [0, 0.6, 0], f: 52 },
@@ -40,7 +40,7 @@ const S = {
   hand: { i: 'w:20-21', t: 2.5, hand: 1, c: [0.30, 0.12, -0.42], a: [0, -0.06, 0], f: 36 },
 };
 if (o.list) { console.log(Object.keys(S).join(' ')); process.exit(0); }
-const list = String(o.shots ?? 'play,back,idle,face,carve,air').split(','); for (const n of list) S[n] ??= S[n.split('.')[0]]; /* front.a, front.b: the same camera again, for --each to vary */ for (const n of list) if (!S[n]) { console.error('unknown shot ' + n); process.exit(1); }
+const list = String(o.shots ?? 'play,back,idle,face,carve,air').split(','); for (const n of list) { const [b, t] = n.split('@'); S[n] ??= t ? { ...S[b.split('.')[0]], t: +t } : S[n.split('.')[0]]; } /* carve@3.4: the same at another moment */ /* front.a, front.b: the same camera again, for --each to vary */ for (const n of list) if (!S[n]) { console.error('unknown shot ' + n); process.exit(1); }
 const evalJs = `
   const S=${JSON.stringify(Object.fromEntries(list.map(n => [n, S[n]])))}; const E=L.engine, V3=THREE.Vector3; const spawn=ctx.realm.spawn; const D=1/${+(o.dt ?? 60)};
   let landed=false; ctx.events.on('land',()=>{landed=true;}); const post=${JSON.stringify(String(o.eval ?? ''))}; const once=${JSON.stringify(String(o.each ?? ''))};

@@ -10,10 +10,10 @@ import { matter, MATTER_GLSL } from './matter';
 import { COAT_F, COAT_V, WALL_GLSL, WORLDS, type World } from './motifs';
 
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-/** radius of the tube, height of the board over its wall, how far ahead it straightens for the exit, how far the exit is then, how long it widens, seconds before it may open */
-const TR = 10, HOVER = 0.62, AHEAD = 90, EXIT = 262, BELL = 130, LEAST = 3.5;
+/** radius of the tube, height of the board over its wall, how far ahead it straightens for the exit, how far the exit is then, over how many metres it widens and how steeply (so that the mouth always fills a quarter of the view), seconds before it may open */
+const TR = 10, HOVER = 0.62, AHEAD = 90, EXIT = 335, BELL = 200, FLARE = 0.25, LEAST = 3.5;
 /** seconds the change takes when the next world is ready at once, and how much of it happens before the exit may open */
-const RIDE = 8, RIPE = 0.56;
+const RIDE = 8, RIPE = 0.47;
 /** bends: amplitude and length of two waves, sideways and up */
 const BX = [14, 112, 2.6, 47], BY = [8, 93, 1.8, 41];
 interface Frame { c: THREE.Vector3; t: THREE.Vector3; n: THREE.Vector3; b: THREE.Vector3 }
@@ -25,7 +25,7 @@ const CURVE = /* glsl */ `
 uniform vec4 uPh,uStr,uSt;  /* phases; place and slope where the straight part begins; (start of it, bend left, s of the exit, opening 0..1) */
 uniform vec4 uRide;         /* rider: metres, angle; lens: metres, angle */
 void frameAt(float s, out vec3 C, out vec3 T, out vec3 N, out vec3 B){ vec4 a=s/vec4(${f(BX[1])},${f(BX[3])},${f(BY[1])},${f(BY[3])})+uPh; const vec4 A=vec4(${f(BX[0])},${f(BX[2])},${f(BY[0])},${f(BY[2])}), D=vec4(${f(BX[0] / BX[1])},${f(BX[2] / BX[3])},${f(BY[0] / BY[1])},${f(BY[2] / BY[3])}); vec4 p=A*sin(a), q=D*cos(a); vec2 c=vec2(p.x+p.y,p.z+p.w), d=vec2(q.x+q.y,q.z+q.w); if(s>uSt.x){ c=mix(uStr.xy+uStr.zw*(s-uSt.x),c,uSt.y); d=mix(uStr.zw,d,uSt.y); } C=vec3(c,-s); T=normalize(vec3(d,-1.0)); N=normalize(cross(T,vec3(0.0,1.0,0.0))); B=cross(N,T); }
-float radiusAt(float s){ float x=smoothstep(uSt.z-${f(BELL)},uSt.z,s); return ${f(TR)}*(1.0+2.8*x*x*uSt.w); }
+float radiusAt(float s){ float x=s-uSt.z+${f(BELL)}; return ${f(TR)}+${f(FLARE / 2)}*(sqrt(x*x+400.0)+x)*uSt.w; }
 `;
 
 // ------------------------------------------------------------------ shapes of the pieces
@@ -103,9 +103,9 @@ export default class Between extends Realm implements TransitRealm {
     if (s > S.x) { const k = S.y, d = s - S.x; x = lerp(q.x + q.z * d, x, k); y = lerp(q.y + q.w * d, y, k); dx = lerp(q.z, dx, k); dy = lerp(q.w, dy, k); }
     o.c.set(x, y, -s); o.t.set(dx, dy, -1).normalize(); o.n.crossVectors(o.t, UP).normalize(); o.b.crossVectors(o.n, o.t); return o;
   }
-  private radius(s: number) { const S = this.u.uSt.value, x = smooth(S.z - BELL, S.z, s); return TR * (1 + 2.8 * x * x * S.w); }
+  private radius(s: number) { const S = this.u.uSt.value, x = s - S.z + BELL; return TR + (FLARE / 2) * (Math.sqrt(x * x + 400) + x) * S.w; }
   /** where the rider is: `last` = position, `U0` = away from the wall under him. Near the exit he leaves the wall and flies through its middle */
-  private place() { const F = this.at(this.s, this.fr), u = this.leap, c = Math.cos(Math.PI * u), free = smooth(-105, -15, this.s - this.u.uSt.value.z), r = lerp((this.radius(this.s) - HOVER - this.h) * (u > 0 ? c : 1), TR * 0.30, free); const sn = Math.sin(this.th), cs = Math.cos(this.th); this.last.copy(F.c).addScaledVector(F.n, sn * r).addScaledVector(F.b, -cs * r); const turn = u > 0 ? Math.PI * smooth(0.12, 0.88, u) * this.leapDir : 0; const a = this.th + turn; this.U0.set(0, 0, 0).addScaledVector(F.n, -Math.sin(a)).addScaledVector(F.b, Math.cos(a)); }
+  private place() { const F = this.at(this.s, this.fr), u = this.leap, c = Math.cos(Math.PI * u), free = smooth(-BELL + 15, -70, this.s - this.u.uSt.value.z), r = lerp((TR - HOVER - this.h) * (u > 0 ? c : 1), TR * 0.34, free); const sn = Math.sin(this.th), cs = Math.cos(this.th); this.last.copy(F.c).addScaledVector(F.n, sn * r).addScaledVector(F.b, -cs * r); const turn = u > 0 ? Math.PI * smooth(0.12, 0.88, u) * this.leapDir : 0; const a = this.th + turn; this.U0.set(0, 0, 0).addScaledVector(F.n, -Math.sin(a)).addScaledVector(F.b, Math.cos(a)); }
 
   enter() {
     const P = this.ctx.player as any, self = this; this.at(this.s, this.fr); this.place(); this.pose(0); P.frozen = true; P.up.copy(this.U0); P.mode = 'ride';
@@ -131,20 +131,20 @@ export default class Between extends Realm implements TransitRealm {
     if (this.leap) { this.leap += dt / 0.92; if (this.leap >= 1) { this.leap = 0; this.th += Math.PI * this.leapDir; this.crack(1); ctx.events.emit('land', { speed: 15, kind: 'light' }); ctx.audio.play('land', { gain: 0.5 }); ctx.rig.kick(0.12); inp.rumble(0.5, 0.3, 120); } }
     // the exit: the light at the end stops running away, the tube straightens out of sight and opens like a bell
     if (!open && this.ready >= 1 && this.t > LEAST && this.p > RIPE) { this.opened = this.t; const a = this.s + AHEAD, o = this.at(a, this.fa); this.u.uStr.value.set(o.c.x, o.c.y, o.t.x / -o.t.z, o.t.y / -o.t.z); S.set(a, 1, this.s + EXIT, 0); ctx.audio.play('shimmer', { gain: 0.7, rate: 0.8 }); }
-    if (this.opened >= 0) { const k = this.t - this.opened; S.y = 1 - smooth(0, 0.9, k); S.w = smooth(0.0, 1.3, k); if (S.z - (this.s - 6) < 30 && k > 0.6) this.done = true; }
-    this.place(); this.pose(dt); P.mode = this.leap ? 'air' : S.z - this.s < 70 ? 'fly' : 'ride'; P.up.copy(this.U0).normalize(); this.hit.n.copy(P.up); this.hit.y = P.pos.y - (P.up.y > 0.25 ? HOVER / P.up.y : 30); P.ground = P.mode === 'ride' ? this.hit : null; P.height = this.leap ? 4 : HOVER; const T = this.fr.t; ctx.rig.yaw = Math.atan2(-T.x, -T.z); ctx.rig.pitch = Math.asin(clamp(T.y, -1, 1)); P.addFlow(dt * 0.03 * Math.abs(P.carve));
+    if (this.opened >= 0) { const k = this.t - this.opened; S.y = 1 - smooth(0, 0.9, k); S.w = smooth(0.0, 1.1, k); if (S.z - (this.s - 6) < 34 && k > 0.6) this.done = true; }
+    this.place(); this.pose(dt); P.mode = this.leap ? 'air' : S.z - this.s < BELL - 25 ? 'fly' : 'ride'; P.up.copy(this.U0).normalize(); this.hit.n.copy(P.up); this.hit.y = P.pos.y - (P.up.y > 0.25 ? HOVER / P.up.y : 30); P.ground = P.mode === 'ride' ? this.hit : null; P.height = this.leap ? 4 : HOVER; const T = this.fr.t; ctx.rig.yaw = Math.atan2(-T.x, -T.z); ctx.rig.pitch = Math.asin(clamp(T.y, -1, 1)); P.addFlow(dt * 0.03 * Math.abs(P.carve));
   }
 
   /** the lens hangs behind him and rolls with the wall */
   private lens = (S: CineState, dt: number) => {
-    const P = this.ctx.player, u = this.leap, goal = this.th + (u > 0 ? Math.PI * smooth(0.05, 0.95, u) * this.leapDir : 0); if (this.ctx.rig.cut) this.cth = goal; this.cth += (goal - this.cth) * damp(dt, 0.15); const near = smooth(-120, -20, this.s - this.u.uSt.value.z); const d = 5.6 + 1.5 * P.surge + 0.9 * near, F = this.at(this.s - d, this.fl), lift = u > 0 ? Math.sin(Math.PI * u) : 0, r = (TR - 2.75) * (1 - 0.72 * lift) * (1 - 0.86 * near), sn = Math.sin(this.cth), cs = Math.cos(this.cth); S.pos.copy(F.c).addScaledVector(F.n, sn * r).addScaledVector(F.b, -cs * r); this.u0.set(0, 0, 0).addScaledVector(F.n, -sn).addScaledVector(F.b, cs);
+    const P = this.ctx.player, u = this.leap, goal = this.th + (u > 0 ? Math.PI * smooth(0.05, 0.95, u) * this.leapDir : 0); if (this.ctx.rig.cut) this.cth = goal; this.cth += (goal - this.cth) * damp(dt, 0.15); const near = smooth(-BELL + 15, -60, this.s - this.u.uSt.value.z); const d = 5.6 + 1.5 * P.surge + 0.9 * near, F = this.at(this.s - d, this.fl), lift = u > 0 ? Math.sin(Math.PI * u) : 0, r = (TR - 2.75) * (1 - 0.72 * lift) * (1 - 0.86 * near), sn = Math.sin(this.cth), cs = Math.cos(this.cth); S.pos.copy(F.c).addScaledVector(F.n, sn * r).addScaledVector(F.b, -cs * r); this.u0.set(0, 0, 0).addScaledVector(F.n, -sn).addScaledVector(F.b, cs);
     const A = this.at(this.s + 34, this.fa), q = TR * 0.30 * (1 - 0.8 * lift) * (1 - near); S.target.copy(A.c).addScaledVector(A.n, sn * q).addScaledVector(A.b, -cs * q); this.g1.copy(S.target).sub(S.pos).normalize(); this.r0.crossVectors(this.g1, UP).normalize(); this.g0.crossVectors(this.r0, this.g1); S.roll = Math.atan2(-this.u0.dot(this.r0), this.u0.dot(this.g0)) - P.carve * 0.10; S.fov = 74 + 12 * P.surge; S.dof = 0; S.focus = d;
   };
 
   update(dt: number) {
     const u = this.u, S = u.uSt.value, d = 5.6 + 1.5 * this.ctx.player.surge, lens = this.s - d; void dt; u.uRide.value.set(this.s, this.th - Math.round(this.th / TAU) * TAU, lens, this.cth);
     // the light at the end: he saw it in the door, it draws back before him and pulls the tunnel out of the world he leaves
-    const open = this.opened >= 0, away = 26 + (EXIT - 26) * smooth(0, 1.5, this.t), sE = open ? S.z : this.s + away, D = sE - lens; u.uLt.value.set(sE, open ? lerp(7, 9, S.w) : lerp(9, 7, smooth(0, 1.2, this.t)), open ? lerp(44, 52, S.w) : 44, S.w); { /* as much of the horizon as the mouth can hold: from afar the picture is drawn together, near by it is true */ let c = 9; for (let x = 12; x <= D; x += 6) c = Math.min(c, this.radius(lens + x) / x); u.uEnd.value.set(sE + 5 * S.w, open ? lerp(TR * 1.12, 60, S.w) : TR * 1.12, Math.max(1, 0.66 / c), this.cth); } u.uKeep.value = smooth(60, 8, D);
+    const open = this.opened >= 0, away = 26 + (EXIT - 26) * smooth(0, 1.5, this.t), sE = open ? S.z : this.s + away, D = sE - lens; u.uLt.value.set(sE, open ? lerp(7, 9, S.w) : lerp(9, 7, smooth(0, 1.2, this.t)), open ? lerp(44, 52, S.w) : 44, S.w); { /* as much of the horizon as the mouth can hold: from afar the picture is drawn together, near by it is true */ let c = 9; for (let x = 12; x <= D; x += 6) c = Math.min(c, this.radius(lens + x) / x); u.uEnd.value.set(sE + 5 * S.w, open ? lerp(TR * 1.12, 84, S.w) : TR * 1.12, Math.max(1, 0.66 / c), this.cth); } u.uKeep.value = smooth(60, 8, D);
     const F = this.s - 62 + 170 * Math.pow(1 - Math.min(this.p / 0.6, 1), 1.7), W = 48, left = 1 - smooth(0.50, 0.86, this.p); u.uFr.value.x = F; u.uFr.value.y = W;
     const rows = (m: THREE.Mesh, mt: THREE.ShaderMaterial, n: number, step: number, a: number, b: number) => { const j0 = Math.floor(a / step), j1 = Math.ceil(b / step); mt.uniforms.uG.value.z = j0; const c = Math.max(0, (j1 - j0) * n); (m.geometry as THREE.InstancedBufferGeometry).instanceCount = c; m.visible = c > 0; };
     for (const c of [this.a, this.b]) { const W0 = c.W, old = c === this.a, f0 = Math.min(sE + 3, old ? (left > 0 ? Math.max(F + W * 1.6, lens + 120) : 0) : 1e9), a0 = lens - (W0.k === 3 ? 17 : 9), from = old ? a0 : Math.max(a0, F - W * 0.4); c.mw.uniforms.uF.value.set(F, W, old ? 1 : -1, left); c.me.uniforms.uF.value.copy(c.mw.uniforms.uF.value); rows(c.wall, c.mw, W0.na, W0.p, from, old && left <= 0 ? from : f0); if (W0.ex) rows(c.ex, c.me, W0.en, W0.ep, from - 20, old && left <= 0 ? from - 20 : Math.min(f0, lens + 200)); }

@@ -68,9 +68,13 @@ const GROUND_V = /* glsl */ `${T_GLSL}${GLSL}
     float W=(uCore*(1.9*max(s1.w,s2.w)+0.3)+uSpill*(0.12+0.88*near))*uU+px*2.0, e=px*2.0+0.004*dist; vec2 o=X*position.x*W/max(dot(t,db),0.45);
     vec3 w=vec3(g.x+o.x,g.y-dot(o,n)+(position.y>0.5?mix(uBox.y*0.45,uBox.y,near)*uU+e:-uBox.x*uU-e),g.z+o.y); w.xz+=db*(B?0.03:-0.03)*uU;
     #ifdef FLAT
-      w.y=g.y-dot(o,n)+0.10*uU; w+=normalize(uCam-w)*min(0.35*uU+0.012*dist,0.5*dist);
+      w.y=g.y-dot(o,n);
     #endif
-    vW=w; vA=vec4(g1,iInf.x); vB=vec4(g2,iInf.y); vT=vec4(ta,tb); vN=vec4(f1.zw,f2.zw); vIa=s1; vIb=s2; vNt=iNote; vLv=vec2(l1,l2); gl_Position=uViewProjJ*vec4(w,1.0); }`;
+    vW=w; vA=vec4(g1,iInf.x); vB=vec4(g2,iInf.y); vT=vec4(ta,tb); vN=vec4(f1.zw,f2.zw); vIa=s1; vIb=s2; vNt=iNote; vLv=vec2(l1,l2); gl_Position=uViewProjJ*vec4(w,1.0);
+    #ifdef FLAT
+      /* it stays in its place and only its depth leans towards the lens */ vec3 tc=uCam-w; float ld=length(tc); vec4 q=uViewProjJ*vec4(w+tc/ld*min(0.45*uU+0.014*ld,0.5*ld),1.0); if(gl_Position.w>0.05&&q.w>0.01) gl_Position.z=q.z/q.w*gl_Position.w;
+    #endif
+  }`;
 
 /* the sea writes one albedo for its water and foam; nothing else in the world has it */
 const WATER = 'q.gnd=abs(q.alb.b-q.alb.r-0.015)<0.009&&q.alb.r>0.014&&q.N.y>0.3?1.0:0.0;';
@@ -82,7 +86,7 @@ const ground = (matter: string, water: string) => /* glsl */ `${T_GLSL}${GLSL}${
     float o=1.0+1.3*(1.0-exp(-age*4.0)), b=st<0.0?1.0:exp(-age*4.2)*2.6, an=atan(m.y,m.x), pet=0.62+0.38*pow(abs(cos(an*4.0)),0.7), R=0.62*o, e=r/(R*pet), f=max(q.fs,q.fw)/(q.u*R); float fl=smoothstep(1.0+f,0.72-f,e)*(0.35+0.65*smoothstep(0.1,0.95,e)), eye=exp(-l_sq(r/(R*0.20+f*0.3))); return uTone*(fl*1.5+eye*2.6)*b*smoothstep(0.35,0.12,abs(q.h)/q.u)*q.gnd*(0.7+max(0.0,l_luma(q.lit)*2.0)); }
   void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); 
     #ifdef FLAT
-      vec3 rd=vW-uCam; vec2 nn=0.5*(vN.xy+vN.zw); vec3 Gn=vec3(nn.x,1.0,nn.y); float den=dot(rd,Gn); if(den>-1e-4) discard; float th=dot(0.5*(vA.xyz+vB.xyz)-uCam,Gn)/den; if(th<0.0) discard; vec3 P=uCam+rd*th; float z=th/gl_FragCoord.w;
+      vec3 P=vW; float z=1.0/gl_FragCoord.w;
     #else
       float z=texelFetch(tLinC,ip,0).r; if(z>3e5) discard; vec3 P=uCam+(vW-uCam)*(z*gl_FragCoord.w);
     #endif

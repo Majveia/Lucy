@@ -100,7 +100,7 @@ export default class SeaRealm extends Realm {
   }
   /** The wind. It dies when he arrives: the calm runs out from his board until the whole sea is glass, and it goes where he goes. Later it comes back in gusts, each one a dark paw that brushes over the mirror and is gone */
   private wind(dt: number) {
-    const p = this.ctx.player.pos, c = ss(this.lull += dt, 0.2, 2.0); calm.set(p.x, p.z, 24 + 1180 * c * c, 1); const U = this.ctx.U.uWind.value, l = Math.hypot(U.x, U.z) || 1, dx = U.x / l, dz = U.z / l, D = this.ocean.pawD; D.x = dx; D.y = dz; U.multiplyScalar(1 - 0.72 * c);
+    const p = this.ctx.player.pos, c = ss(this.lull += dt, 0.2, 2.0); calm.set(p.x, p.z, 24 + 7200 * c * c * c, 1); const U = this.ctx.U.uWind.value, l = Math.hypot(U.x, U.z) || 1, dx = U.x / l, dz = U.z / l, D = this.ocean.pawD; D.x = dx; D.y = dz; U.multiplyScalar(1 - 0.72 * c);
     this.ocean.paw.forEach((w, i) => { const T = 15 + 4 * i, q = this.lull / T + 0.37 + i * 0.29, n = Math.floor(q), f = q - n, g = this.gust[i]; if (g.n !== n) { const h = (k: number) => (((Math.sin(n * 12.9898 + i * 78.233 + k * 37.719) * 43758.5453) % 1) + 1) % 1; g.n = n; const s = (n + i) % 2 ? 1 : -1, ah = 150 + 190 * h(1), of = s * (55 + 120 * h(2)); g.x = p.x + FX * ah + RX * of - dx * 90; g.z = p.z + FZ * ah + RZ * of - dz * 90; g.s = 46 + 54 * h(3); } const e = Math.sin(Math.PI * f); w.set(g.x + dx * 12 * f * T, g.z + dz * 12 * f * T, g.s * (0.7 + 0.5 * f), 0.95 * e * Math.sqrt(e)); });
   }
   /** under water he does not stand on his board: he lies in the stream, arms along his sides, the blade behind his feet like a fin */

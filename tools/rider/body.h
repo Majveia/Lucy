@@ -45,10 +45,10 @@ static const FootFrame F_FT = {J_AN, norm(cross(V3(0, 1, 0), D_FT)), V3(0, 1, 0)
 
 struct FingerDef { V3 b; float yaw, l0, l1, l2, r0, r1, r2, r3; float c0, c1, c2; };
 static const FingerDef FING[4] = { // base, spread(rad), lengths, radii, curls
-  {{0.0300f, 0.0905f, 0.0015f}, 0.085f, 0.0440f, 0.0262f, 0.0215f, 0.0100f, 0.0088f, 0.0078f, 0.0064f, 0.20f, 0.36f, 0.22f},
-  {{0.0095f, 0.0950f, 0.0030f}, 0.018f, 0.0490f, 0.0300f, 0.0225f, 0.0104f, 0.0092f, 0.0080f, 0.0066f, 0.26f, 0.42f, 0.25f},
-  {{-0.0112f, 0.0910f, 0.0015f}, -0.045f, 0.0450f, 0.0278f, 0.0220f, 0.0098f, 0.0087f, 0.0077f, 0.0063f, 0.32f, 0.46f, 0.26f},
-  {{-0.0302f, 0.0815f, -0.0015f}, -0.120f, 0.0350f, 0.0205f, 0.0195f, 0.0086f, 0.0076f, 0.0068f, 0.0056f, 0.36f, 0.48f, 0.26f}};
+  {{0.0345f, 0.0905f, 0.0015f}, 0.085f, 0.0440f, 0.0262f, 0.0215f, 0.0100f, 0.0088f, 0.0078f, 0.0064f, 0.20f, 0.36f, 0.22f},
+  {{0.0112f, 0.0950f, 0.0030f}, 0.018f, 0.0490f, 0.0300f, 0.0225f, 0.0104f, 0.0092f, 0.0080f, 0.0066f, 0.26f, 0.42f, 0.25f},
+  {{-0.0126f, 0.0910f, 0.0015f}, -0.045f, 0.0450f, 0.0278f, 0.0220f, 0.0098f, 0.0087f, 0.0077f, 0.0063f, 0.32f, 0.46f, 0.26f},
+  {{-0.0346f, 0.0815f, -0.0015f}, -0.120f, 0.0350f, 0.0205f, 0.0195f, 0.0086f, 0.0076f, 0.0068f, 0.0056f, 0.36f, 0.48f, 0.26f}};
 /** finger joints in hand-local coordinates: base, pip, dip, tip */
 static std::array<V3, 4> fingerJoints(int i) { const FingerDef &f = FING[i]; V3 d(std::sin(f.yaw), std::cos(f.yaw), 0), n(0, 0, 1); std::array<V3, 4> j; j[0] = f.b; float a = f.c0; V3 e = d * std::cos(a) - n * std::sin(a); j[1] = j[0] + e * f.l0; a += f.c1; e = d * std::cos(a) - n * std::sin(a); j[2] = j[1] + e * f.l1; a += f.c2; e = d * std::cos(a) - n * std::sin(a); j[3] = j[2] + e * f.l2; return j; }
 static const std::array<std::array<V3, 4>, 4> FJ = {fingerJoints(0), fingerJoints(1), fingerJoints(2), fingerJoints(3)};
@@ -104,19 +104,21 @@ inline float foreArmSDF(V3 q) {
   return d;
 }
 /** one hand in hand-local coordinates; which = -1 all */
+/** fingers a third stronger than nature: from the player's seat a natural hand is a twig */
+static const float STRONG = 1.28f;
 inline float handLocal(V3 l) {
-  float palm = sdBox({l.x + 0.001f, l.y - 0.052f, l.z + 0.001f * 0}, {0.0315f - 0.05f * std::max(0.0f, 0.05f - l.y), 0.0400f, 0.0050f}) - 0.0098f;
+  float palm = sdBox({l.x + 0.001f, l.y - 0.052f, l.z + 0.001f * 0}, {0.0345f - 0.05f * std::max(0.0f, 0.05f - l.y), 0.0400f, 0.0050f}) - 0.0098f;
   palm = smin(palm, sdEllipsoid(l, {0.020f, 0.038f, -0.011f}, {0.018f, 0.030f, 0.013f}), 0.012f);  // thenar
   palm = smin(palm, sdEllipsoid(l, {-0.024f, 0.036f, -0.009f}, {0.013f, 0.030f, 0.012f}), 0.012f); // hypothenar
   palm = smin(palm, sdEllipsoid(l, {0, 0.004f, 0}, {0.0275f, 0.026f, 0.0195f}), 0.018f);           // wrist
   float d = palm;
-  for (int i = 0; i < 4; i++) { const FingerDef &f = FING[i]; const auto &j = FJ[i]; if (len(l - j[1]) > 0.10f) { d = std::min(d, len(l - j[1]) - 0.05f); continue; }
+  for (int i = 0; i < 4; i++) { FingerDef f = FING[i]; f.r0 *= STRONG * 0.96f; f.r1 *= STRONG; f.r2 *= STRONG; f.r3 *= STRONG * 1.02f; const auto &j = FJ[i]; if (len(l - j[1]) > 0.10f) { d = std::min(d, len(l - j[1]) - 0.05f); continue; }
     V3 mc = V3(j[0].x * 0.72f, j[0].y - 0.045f, j[0].z + 0.001f); float g = sdCone(l, mc, j[0], 0.0085f, f.r0 * 0.98f);
     g = smin(g, sdSphere(l, j[0] + V3(0, 0, 0.0018f), f.r0 * 0.96f), 0.006f);
     float s = sdCone(l, j[0], j[1], f.r0, f.r1 * 0.97f); s = smin(s, sdSphere(l, j[1] + V3(0, 0, 0.0008f), f.r1 * 1.05f), 0.0035f); s = smin(s, sdCone(l, j[1], j[2], f.r1, f.r2 * 0.98f), 0.0035f); s = smin(s, sdSphere(l, j[2] + V3(0, 0, 0.0005f), f.r2 * 1.04f), 0.003f); s = smin(s, sdCone(l, j[2], j[3], f.r2, f.r3), 0.003f);
     V3 pd = (j[0] + j[1]) * 0.5f - V3(0, 0, 1) * (f.r0 * 0.35f); s = smin(s, sdSphere(l, pd, f.r0 * 0.78f), 0.006f);
     g = smin(g, s, 0.006f); d = std::min(d, smin(palm, g, 0.010f)); }
-  { float s = sdCone(l, TJ[0], TJ[1], 0.0145f, 0.0118f); s = smin(s, sdCone(l, TJ[1], TJ[2], 0.0114f, 0.0098f), 0.005f); s = smin(s, sdSphere(l, TJ[2], 0.0103f), 0.004f); s = smin(s, sdCone(l, TJ[2], TJ[3], 0.0097f, 0.0072f), 0.004f); d = smin(d, s, 0.013f); }
+  { float s = sdCone(l, TJ[0], TJ[1], 0.0165f, 0.0146f); s = smin(s, sdCone(l, TJ[1], TJ[2], 0.0142f, 0.0124f), 0.005f); s = smin(s, sdSphere(l, TJ[2], 0.0129f), 0.004f); s = smin(s, sdCone(l, TJ[2], TJ[3], 0.0122f, 0.0092f), 0.004f); d = smin(d, s, 0.013f); }
   return d;
 }
 inline float handSDF(V3 q) { V3 c = F_HA.at({0.006f, 0.085f, -0.005f}); float b = len(q - c) - 0.125f; if (b > 0.05f) return b; return handLocal(F_HA.to(q)); }

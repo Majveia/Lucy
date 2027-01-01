@@ -22,14 +22,16 @@ const SHAPE: Partial<Record<RealmId, Shape>> = { nave: 'rose', sea: 'cage', gard
 /** metres a door is hung in front of the place its realm gives it: the drop of ocean in the Deep would drown its own */
 const LIFT: Record<string, number> = { 'deep>sea': 25 };
 /** how much a piece hovers in its place when the door is open (radii), and how that runs along it */
-const SWAY: Record<Shape, [number, number]> = { rose: [0.007, 0], cage: [0.002, 1.5], roots: [0.010, 2.6], halo: [0.0015, 0], geode: [0.003, 0] };
+const SWAY: Record<Shape, [number, number]> = { rose: [0, 0], cage: [0.002, 1.5], roots: [0.010, 2.6], halo: [0.0015, 0], geode: [0.003, 0] };
 
 // ------------------------------------------------------------------ the matter of the doors
 /** uIris: how far it is open 0..1.25, how much of the view is there 0..1, -, seed.  uState: may it open 0..1, its light, seed */
 const POSE = /* glsl */ `attribute vec3 aO,aN,aC; attribute vec4 aU; attribute vec2 aP; uniform vec4 uIris; uniform vec2 uSw; varying vec4 vU,vO;
+vec3 rotv(vec3 v, vec3 k, float a){ float c=cos(a), s=sin(a); return v*c+cross(k,v)*s+k*dot(k,v)*(1.0-c); }
+vec3 hinge(){ return normalize(vec3(-aC.y,aC.x,0.0)+vec3(0.0,1e-5,0.0)); }
 float part(float ph){ float x=clamp(uIris.x*1.5-0.5*ph,0.0,1.4), e=min(x,1.0); return e*e*e*(e*(e*6.0-15.0)+10.0)+max(x-1.0,0.0)*0.5; }
-vec3 pose(float k){ vec3 p; if(aC.z>90.0) p=mix(position,aO,k); else { vec3 a=position-aC, b=aO-aC; float la=length(a), lb=length(b); vec3 v=mix(a/max(la,1e-4),b/max(lb,1e-4),min(k,1.0)); p=aC+v/max(length(v),1e-3)*mix(la,lb,k); } p.z+=sin(min(k,1.0)*L_PI)*aP.y;
-  float w=uSw.x*min(length(aO-position)*2.5,1.0); p+=vec3(sin(uTime*0.83+aU.z*43.0+p.y*uSw.y),cos(uTime*0.71+aU.z*31.0),sin(uTime*0.62+aU.z*57.0+p.y*uSw.y))*w; return p; }
+vec3 pose(float k){ vec3 p; if(aC.z>90.0) p=mix(position,aO,k); else if(aP.y>0.5) return aC+rotv(position-aC,-hinge(),aP.y*k); else { vec3 a=position-aC, b=aO-aC; float la=length(a), lb=length(b); vec3 v=mix(a/max(la,1e-4),b/max(lb,1e-4),min(k,1.0)); p=aC+v/max(length(v),1e-3)*mix(la,lb,k); } p.z+=sin(min(k,1.0)*L_PI)*aP.y;
+  /* only what hangs free in the open door hovers */ float w=uSw.x*min(length(aO-position)*2.5,1.0)*min(k,1.0); p+=vec3(sin(uTime*0.83+aU.z*43.0+p.y*uSw.y),cos(uTime*0.71+aU.z*31.0),sin(uTime*0.62+aU.z*57.0+p.y*uSw.y))*w; return p; }
 `;
 const PARS = /* glsl */ `#include <lucy_brdf>
 ${T_GLSL}${MATTER_GLSL} uniform sampler2D tRose; varying vec4 vU,vO; uniform vec3 uSx,uSy,uNz,uGlow,uState; uniform vec4 uAt,uIris; vec3 gT; float gM,gH,gR,gA,gL;
@@ -51,7 +53,7 @@ const FACE: Record<Shape, Skin> = {
   /* the Nave's own window. gT = what the glass lets through */
   rose: { albedo: /* glsl */ `float id=vU.w; vec3 g=pow(textureLod(tRose,vec2(0.5+0.5*vU.x/1.012,0.5-0.5*vU.y/1.012),log2(max(1024.0/(2.02*uAt.w*t_ppm(length(vWPos-uCam))),1.0))).rgb,vec3(2.2)); float ld=smoothstep(0.35,0.65,id), au=smoothstep(1.5,1.6,id); gT=g*(1.0-ld); gR=mt(5,vU.xy*uAt.w/0.7+vU.z,lodAt(0.7)); gM=ld; gH=(1.0-ld)*(gR-0.5)*0.0035+ld*gR*0.0012; diffuseColor.rgb=mix(g*0.05+0.002,mix(vec3(0.055,0.055,0.062)*(0.5+gR),vec3(1.0,0.66,0.29)*(0.42+0.40*gR),au),ld);`,
     rough: 'metalnessFactor=gM; roughnessFactor=mix(0.09+0.08*gR,0.42,gM);',
-    /* shut, the way stands behind every pane; open, each pane is lit from it, the outer ones less */ light: /* glsl */ `float k=min(vO.w,1.0), far=max(rl-0.95,0.0); float cl=0.45+1.1*l_n2(q0.xy*0.35+vec2(uTime*0.013,0.0),1.0).r, through=mix((0.30+1.25*exp(-dot(vU.xy,vU.xy)*3.4))*2.2,5.2/(1.0+3.6*far*far)*(0.30+0.70*smoothstep(1.25,0.05,far)),k)*cl; lamp+=gT*mix(vec3(l_max3(uGlow)),uGlow,0.40)*through*(0.80+0.40*gR);` },
+    /* shut, the way stands behind every pane; open, each pane is lit from it, the outer ones less */ light: /* glsl */ `float k=min(vO.w,1.0), far=max(rl-0.95,0.0); float cl=0.45+1.1*l_n2(q0.xy*0.35+vec2(uTime*0.013,0.0),1.0).r, through=mix((0.30+1.25*exp(-dot(vU.xy,vU.xy)*3.4))*2.6,5.0/(1.0+2.6*far+3.0*far*far),k)*cl; lamp+=gT*mix(vec3(l_max3(uGlow)),uGlow,0.40)*through*(0.80+0.40*gR);` },
   /* the giants' stone: gold left in some of the cuts, sand in what looks up */
   halo: { albedo: /* glsl */ `vec2 c0=vU.xy; float px=1.0/(t_ppm(length(vWPos-uCam))*uAt.w); float cut=cutAt(c0,px*1.2)*smoothstep(0.026,0.010,px)*smoothstep(0.0,0.4,abs(dot(normalize(vWNrm),uNz))); float st=mt(5,c0*uAt.w/5.0+vU.z*3.0,lodAt(5.0)), s2=mt(5,vec2(vU.x+vU.y,vO.z*1.0)*uAt.w/2.1+vU.z,lodAt(2.1)); gR=st; float gl=step(0.52,fract(vU.z*7.13+floor(length(c0)*9.0)*0.37)); gA=cut*gl; gM=gA*0.9; gH=-cut*0.030-(1.0-st)*0.014-(1.0-s2)*0.005; vec3 sto=mix(vec3(0.115,0.068,0.040),vec3(0.42,0.275,0.165),smoothstep(0.12,0.88,st*0.7+s2*0.3)); float wx=l_n2(vec2(dot(vWPos,uSx)*0.21,vWPos.y*0.013),1.0).r; sto*=0.62+0.62*smoothstep(0.35,0.62,wx); sto*=1.0-0.72*cut; float up=smoothstep(0.35,0.75,normalize(vWNrm).y+0.35*(s2-0.5)); sto=mix(sto,vec3(0.62,0.39,0.21),up*0.80); diffuseColor.rgb=mix(sto,vec3(1.0,0.64,0.25)*0.72,gA*(1.0-up)); gT=vec3(cut*(1.0-gl*0.5));`,
     rough: 'metalnessFactor=gM; roughnessFactor=mix(0.88,0.34,gM);', light: /* glsl */ `float inner=exp(-max(rl-1.0,0.0)*2.6); lamp+=uGlow*gT.x*(mix(0.75*exp(-rl*rl*1.6),0.30*inner,min(vO.w,1.0)));` },
@@ -60,8 +62,8 @@ const FACE: Record<Shape, Skin> = {
       else { float bl=step(0.945,vU.z), v=vU.x, u=vU.y; float ve=mt(8,vec2(abs(v)*0.9+0.03,u*0.9+0.05),1.5); gR=ve; gH=0.0; vec3 lf=mix(vec3(0.075,0.115,0.020),vec3(0.33,0.30,0.055),fract(vU.z*13.0)); diffuseColor.rgb=mix(lf*(0.6+0.7*ve),vec3(0.90,0.86,0.76),bl); gT=mix(lf*2.0*(0.5+ve),vec3(1.0,0.90,0.70)*0.8,bl); }`,
     rough: 'metalnessFactor=0.0; roughnessFactor=mix(0.86-0.25*gR,0.55,gA);', light: /* glsl */ `if(gA<0.5) lamp+=uGlow*gT.x*(0.30+0.9*exp(-max(rl-0.4,0.0)*1.6)); else { float sb=max(-dot(Nf,uSunDir),0.0); lamp+=gT*uGlow*0.9/(1.0+5.0*l_sq(max(rl-0.9,0.0))); totalEmissiveRadiance+=gT*uSunCol*sb*0.060; }` },
   /* ribs the sea has polished, a ring of water between them */
-  cage: { albedo: /* glsl */ `float wat=step(6.5,vU.w); gA=wat; gT=vec3(0.0); if(wat<0.5){ float L=lodAt(2.4), h=mt(6,vec2(vU.x*1.0+vU.z*3.0,vU.y*uAt.w/11.0+vU.z),L+1.0), s=mt(5,vec2(vU.x*2.0,vU.y*uAt.w/3.0)+vU.z,L); gR=s; gH=(h*0.35+s*0.65)*0.010/uAt.w*3.0; float old=smoothstep(0.10,0.75,h*0.25+s*0.75), wet=smoothstep(-0.35,-1.05,q0y+0.12*s); diffuseColor.rgb=mix(vec3(0.30,0.29,0.27),vec3(0.74,0.72,0.66),old)*mix(1.0,0.34,wet); gT=vec3(0.95,0.88,0.78)*old; }
-      else { vec3 h=mt3(0,vec2(vU.x*2.0-uTime*0.16,vU.y*uAt.w/2.6+uTime*0.10),lodAt(2.6),0.008); gH=h.x*0.05/uAt.w*3.0; gR=h.x; diffuseColor.rgb=vec3(0.004,0.012,0.016)+vec3(0.55,0.68,0.72)*smoothstep(0.80,0.95,h.x)*0.6; }`,
+  cage: { albedo: /* glsl */ `float wat=step(6.5,vU.w); gA=wat; gT=vec3(0.0); if(wat<0.5){ float L=lodAt(2.4), h=mt(6,vec2(vU.x*1.0+vU.z*3.0,vU.y*uAt.w/11.0+vU.z),L+1.0), s=mt(5,vec2(vU.x*2.0,vU.y*uAt.w/3.0)+vU.z,L); gR=s; gH=(h*0.35+s*0.65)*0.0035/uAt.w*3.0; float old=smoothstep(0.0,0.62,h*0.15+s*0.85), wet=smoothstep(-0.45,-1.10,q0y+0.10*s); diffuseColor.rgb=mix(vec3(0.52,0.51,0.48),vec3(0.84,0.83,0.79),old)*mix(1.0,0.40,wet); gT=vec3(0.95,0.88,0.78)*old; }
+      else { vec3 h=mt3(0,vec2(vU.x*2.0-uTime*0.16,vU.y*uAt.w/2.6+uTime*0.10),lodAt(2.6),0.008); gH=h.x*0.016/uAt.w*3.0; gR=h.x; diffuseColor.rgb=vec3(0.004,0.012,0.016)+vec3(0.55,0.68,0.72)*smoothstep(0.86,0.98,h.x)*0.35; }`,
     rough: 'metalnessFactor=0.0; roughnessFactor=mix(0.34+0.26*(1.0-gR),0.06,gA);', light: /* glsl */ `if(gA>0.5) lamp+=uGlow*(0.10+0.55*pow(1.0-abs(dot(Nf,V)),2.0)); else lamp+=gT*uGlow*0.16*exp(-max(rl-0.9,0.0)*2.4)*pow(1.0-abs(dot(Nf,V)),1.5);` },
   /* needles of the ring's ice: starlight in their edges, the other world in their hearts */
   geode: { albedo: /* glsl */ `vec2 b=vec2(vU.x*1.1,vU.y*0.9)+vU.z*4.0; float L=log2(max(400.0/(uAt.w*t_ppm(length(vWPos-uCam))),1.0)), c=mt(7,b,L), f=mt(7,b*2.3+0.4,L+1.0); gR=f; gT=vec3(c,vU.x,f); gH=(c*0.7+f*0.3)*0.010; diffuseColor.rgb=mix(vec3(0.045,0.075,0.115),vec3(0.62,0.74,0.86),smoothstep(0.45,1.0,c)*0.75+0.10*f);`,
@@ -70,7 +72,7 @@ const FACE: Record<Shape, Skin> = {
 function sculptureMaterial(ctx: Ctx, shape: Shape, U: Record<string, { value: any }>) {
   const F = FACE[shape], m = new THREE.MeshPhysicalMaterial({ name: 'gate.' + shape, color: 0xffffff, roughness: 0.5, metalness: 0, side: THREE.DoubleSide }), stuff = matter(ctx, shape === 'rose' ? 'nave' : null), u = { ...U, tMat: stuff.tMat, tRose: stuff.tRose };
   surface(m, ctx.U, {
-    key: 'gate4.' + shape, uniforms: u, vertexPars: POSE, vertexNormal: 'float pk=part(aP.x); objectNormal=normalize(mix(normal,aN,min(pk,1.0))+1e-5);', vertexTransform: 'transformed=pose(pk); vU=aU; vO=vec4(position,pk);',
+    key: 'gate4.' + shape, uniforms: u, vertexPars: POSE, vertexNormal: 'float pk=part(aP.x); objectNormal=aP.y>0.5?rotv(normal,-hinge(),aP.y*pk):normalize(mix(normal,aN,min(pk,1.0))+1e-5);', vertexTransform: 'transformed=pose(pk); vU=aU; vO=vec4(position,pk);',
     fragmentPars: PARS, albedo: `gT=vec3(0.0); gM=gH=gA=gL=0.0; gR=0.5; float q0y=dot(vWPos-uAt.xyz,uSy)/uAt.w; { ${F.albedo} }`, roughMetal: F.rough, normal: 'normal=relief(normal,-vViewPosition,gH*uAt.w,1.0);',
     /* the way is a lamp: what stands round it is lit from its nearest place */
     emissive: /* glsl */ `{ ${NEARD} vec3 V=normalize(uCam-vWPos), Nf=l_toWorld(normal); vec3 c1=fl*min(1.0,0.70/max(rl,1e-3)), L1=c1-q0; float l2=dot(L1,L1); L1/=sqrt(l2+1e-4); float lam=max(dot(Nf,L1)*0.88+0.12,0.0)/(1.0+2.4*l2)*(0.30+0.70*min(1.0,abs(hz)*2.0+wk)); vec3 lamp=vec3(0.0), sd; float sn, sg=t_song(vWPos,sd,sn); ${F.light} lamp+=(diffuseColor.rgb+0.015)*uGlow*lam*2.1; totalEmissiveRadiance+=lamp*uState.x*uState.y*(1.0+2.0*sg)+diffuseColor.rgb*vec3(1.0,0.70,0.40)*sg*0.5; }`,

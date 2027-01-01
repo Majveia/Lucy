@@ -20,7 +20,7 @@ export class Shared {
   constructor(readonly ctx: Ctx, readonly atm: Atmosphere) {
     const n = (v: any = null) => ({ value: v }); const V4 = (x = 0, y = 0, z = 0, w = 0) => n(new THREE.Vector4(x, y, z, w)), V3 = (x = 0, y = 0, z = 0) => n(new THREE.Vector3(x, y, z));
     this.u = {
-      tGH: n(), tGF: n(), tGS: n(), tGT: n(), tGR: n(), tTrail: n(), tLeafSh: n(), tWoodSh: n(), tShade: n(), tBloom: n(), uTreeM: n(new THREE.Matrix4()),
+      tGH: n(), tGF: n(), tGS: n(), tGT: n(), tGR: n(), tTrail: n(), tLeafSh: n(), tWoodSh: n(), tShade: n(), tBloom: n(), tGB: n(), uTreeM: n(new THREE.Matrix4()),
       uAmbUp: V3(), uAmbDn: V3(), uAmbSun: V3(), uLamp: V4(), uLampCol: V3(1, 0.62, 0.24),
       uBloomF: V4(0, 0, 0, 0) /* front radius, front glow, open everywhere, petals rising */, uGoldF: V4(0, 0, 0, 0) /* sap front m, glow, crown ignition, dance */, uNight: n(0), uHush: n(0), uWindD: V4(0.78, 0.62, 1, 0),
       uKey: V4(0, 0, 0, 1) /* the tree as the sun: on, radiance, how far its light has come (m), depth of the front (m) */, uSpark: V4(0, 0, 0, 0) /* the birds as sparks: how many have caught fire, their glow; how far the sap has run under the meadow (m); how far the spiral has climbed */,
@@ -30,7 +30,7 @@ export class Shared {
 }
 
 export const GARDEN = /* glsl */ `
-uniform highp sampler2D tGH,tGF,tGS,tGT,tTrail,tLeafSh,tWoodSh; uniform sampler2D tGR,tShade,tBloom; uniform mat4 uTreeM; uniform vec3 uAmbUp,uAmbDn,uAmbSun,uLampCol; uniform vec4 uLamp,uBloomF,uGoldF,uWindD; uniform float uNight,uHush; uniform vec4 uKey,uSpark,uWheel;
+uniform highp sampler2D tGH,tGF,tGS,tGT,tTrail,tLeafSh,tWoodSh; uniform sampler2D tGR,tShade,tBloom,tGB; uniform mat4 uTreeM; uniform vec3 uAmbUp,uAmbDn,uAmbSun,uLampCol; uniform vec4 uLamp,uBloomF,uGoldF,uWindD; uniform float uNight,uHush; uniform vec4 uKey,uSpark,uWheel;
 const vec2 G_HEART=vec2(${HEART.x.toFixed(3)},${HEART.z.toFixed(3)}); const float G_TREEY=${TREE_Y.toFixed(1)}; const vec3 G_LAMP=vec3(0.0,${LAMP_Y.toFixed(1)},0.0), G_SUN=vec3(0.0,${KEY_Y.toFixed(1)},0.0);
 const float LA_W=${SHADE.w.toFixed(1)}, LA_0=${SHADE.s0.toFixed(1)}, LA_L=${(SHADE.s1 - SHADE.s0).toFixed(1)}; const vec2 LA_A=vec2(${Math.cos(HEART_ANG).toFixed(5)},${Math.sin(HEART_ANG).toFixed(5)});
 /* ---- the key light. by day the sun; once the garden is awake the tree itself, seen from wherever you are ---- */
@@ -63,7 +63,7 @@ float g_open(float a){ return 1.0+max(a-90.0,0.0)/${SHADE.open.toFixed(1)}; }
 /* x across the line from the sun to the heart, y along it, metres on the flat; what stands higher is met later */
 vec2 g_laid(vec3 w){ float a=dot(w.xz,LA_A); vec2 q=vec2(w.x*LA_A.y-w.z*LA_A.x,a+(w.y-G_TREEY)*${SHADE.cot.toFixed(2)}); /* and it opens towards whoever comes, as if the sun stood just behind the trunk */ q.x/=g_open(a); return q; }
 /* what is left of the sun on the meadow. between the leaves it paints its own image, again and again */
-float g_shadow(vec3 w, float lod){ if(uKey.x>0.5) return 1.0; vec2 q=g_laid(w), uv=vec2(q.x/LA_W+0.5,(q.y-LA_0)/LA_L); if(uv.x<=0.0||uv.y<=0.0||uv.x>=1.0||uv.y>=1.0) return 1.0; vec2 m=textureLod(tShade,uv,lod).rg; if(m.g<0.98){ vec4 n=textureLod(tNoise2,vec2(q.x*0.0155,q.y*0.0062)+0.3,0.0), k=textureLod(tNoise2,vec2(q.x*0.052,q.y*0.021)+0.7,0.0); float f=smoothstep(0.50,0.66,n.r*0.62+k.g*0.38)*(0.45+0.9*smoothstep(0.40,0.62,n.g)); m.g=max(m.g,min(f,1.0)*0.80); } return m.r*m.g; }
+float g_shadow(vec3 w, float lod){ if(uKey.x>0.5) return 1.0; vec2 q=g_laid(w), uv=vec2(q.x/LA_W+0.5,(q.y-LA_0)/LA_L); if(uv.x<=0.0||uv.y<=0.0||uv.x>=1.0||uv.y>=1.0) return 1.0; vec2 m=textureLod(tShade,uv,lod).rg; if(m.g<0.98){ vec4 n=textureLod(tNoise2,vec2(q.x*0.0155,q.y*0.0062)+0.3,0.0), k=textureLod(tNoise2,vec2(q.x*0.052,q.y*0.021)+0.7,0.0); float f=smoothstep(0.50,0.66,n.r*0.62+k.g*0.38)*(0.45+0.9*smoothstep(0.40,0.62,n.g)); m.g=max(m.g,min(f,1.0)*0.80); } /* and down the middle, brighter than the open meadow, what the gate lets through */ return m.r*m.g*(1.0+1.15*exp(-l_sq(q.x/11.0))*smoothstep(20.0,70.0,q.y)*smoothstep(520.0,360.0,q.y)); }
 /* g: a place on the ground, px: metres one pixel covers there, across the line of sight and along it. x the burning rims, y the flesh, z ribs and veins, w how open the light may fall here */
 vec4 g_lotus(vec3 g, vec2 px){ if(uKey.x<0.5||uSpark.z<1.0) return vec4(0.0,0.0,0.0,1.0); vec2 q=g_laid(g), uv=vec2(q.x/LA_W+0.5,(q.y-LA_0)/LA_L); if(uv.x<=0.0||uv.y<=0.0||uv.x>=1.0||uv.y>=1.0) return vec4(0.0,0.0,0.0,1.0); float r=length(g.xz), at=g_arrive(g.xz), w=uKey.w, d=uKey.z-at, lead=smoothstep(0.0,10.0+0.12*uSpark.z,uSpark.z-at); if(lead<=0.0) return vec4(0.0,0.0,0.0,1.0);
   float on=smoothstep(0.0,w*0.8,d), grow=smoothstep(0.0,w*1.6,d), mg=g_open(dot(g.xz,LA_A)); vec4 m=textureLod(tBloom,uv,clamp(log2(px.x/(1.9*mg)),0.0,2.0)); vec4 y=textureLod(tNoise2,g.xz*0.0310+0.6,0.0), z=textureLod(tNoise2,g.xz*0.0062+0.2,0.0);
@@ -72,10 +72,10 @@ vec4 g_lotus(vec3 g, vec2 px){ if(uKey.x<0.5||uSpark.z<1.0) return vec4(0.0,0.0,
   float flesh=in_*(0.050+0.60*exp(-max(D,0.0)/9.0)+0.42*exp(-m.b*m.b*18.0))*(0.25+1.35*smoothstep(0.32,0.66,y.r))*(0.45+0.75*m.g);
   float v=m.g*24.0-m.b*1.7+(z.r-0.5)*0.7, dv=abs(fract(v)-0.5)*26.0, w2=0.75, W2=max(w2,(px.x*0.7+px.y*0.40)/mg*1.05), vein=exp(-dv*dv/(W2*W2))*pow(w2/W2,0.45)*in_*smoothstep(1.0,0.70,m.b)*(0.30+1.0*y.g); /* the limbs themselves: rivers with a white heart */ float nearer=smoothstep(2.0,0.35,px.x), sap=(1.15*pow(m.a+1e-4,mix(1.5,5.0,nearer))+0.28*m.a)*(0.45+1.05*y.r);
   float crest=uKey.z>3.0e4?0.0:exp(-l_sq((d-w*0.5)/(w*0.7))), run=uKey.z>3.0e4?0.0:lead*exp(-max(uSpark.z-at,0.0)/(30.0+uSpark.z*0.30)); /* it answers the beat from the trunk outwards */ float br=1.0+uGoldF.w*(0.35*uBeat.x+0.55*pow(0.5+0.5*cos((q.y*0.0052-uTime*0.21)*L_TAU),5.0)*(0.5+0.8*uSpectrum.x)); float nr=smoothstep(64.0,92.0,r), edge=smoothstep(1.0,0.9,uv.y)*smoothstep(0.0,0.05,uv.x)*smoothstep(1.0,0.95,uv.x);
-  return vec4(vec3(rim*(on*0.95+2.2*crest),flesh*(on*0.90+1.9*crest),(sap*1.25+0.50*vein)*(lead*0.80+2.2*run+1.2*crest)*mix(3.0,1.0,smoothstep(0.0,260.0,uKey.z)))*br*nr*edge*(0.80+0.9*exp(-r/300.0)),mix(1.0,0.055+0.24*in_,on*edge)); }
+  return vec4(vec3(rim*(on*0.95+2.2*crest),flesh*(on*0.90+1.9*crest),(sap*1.05+0.62*vein)*(lead*0.80+2.2*run+1.2*crest)*mix(3.0,1.0,smoothstep(0.0,260.0,uKey.z)))*br*nr*edge*(0.80+0.9*exp(-r/300.0)),mix(1.0,0.055+0.24*in_,on*edge)); }
 /* px for g_lotus from a place on the ground: a angle of one pixel */
 vec2 g_foot(vec3 w, float a){ vec3 v=uCam-w; float d=length(v), s=clamp(v.y/d,0.03,1.0); return d*a*vec2(1.0,1.0/s); }
-vec3 g_lotusCol(vec4 l){ return vec3(1.0,0.66,0.27)*l.x*1.55+vec3(1.0,0.44,0.100)*l.y*0.50+mix(vec3(1.0,0.46,0.110),vec3(1.0,0.74,0.38),clamp(l.z*0.6,0.0,1.0))*l.z*1.15; }
+vec3 g_lotusCol(vec4 l){ return vec3(1.0,0.68,0.30)*l.x*2.7+vec3(1.0,0.44,0.100)*l.y*0.66+mix(vec3(1.0,0.46,0.110),vec3(1.0,0.74,0.38),clamp(l.z*0.6,0.0,1.0))*l.z*1.15; }
 /* behind every tall tuft lies its shadow: strokes that all point away from the tree */
 float g_streak(vec2 p){ float r=length(p)+1.0, a=atan(p.y,p.x+1e-5)/L_TAU; vec4 w=textureLod(tNoise2,p*0.0047+0.13,1.0), c=textureLod(tNoise2,p*0.0190+0.61,1.0); a+=(w.r-0.5)*5.0/(L_TAU*r); float l=log2(L_TAU*r/9.0), l0=floor(l), k=smoothstep(0.25,0.75,l-l0); float rr=r*0.0105+w.g*0.7; float n=mix(textureLod(tNoise2,vec2(a*exp2(l0),rr),3.4).r,textureLod(tNoise2,vec2(a*exp2(l0+1.0),rr),3.4).r,k); return mix(1.0,smoothstep(0.41,0.545,n),smoothstep(0.30,0.56,c.r*0.6+w.b*0.4)); }
 /* height and normal: the CPU reads the very same texels */
@@ -84,6 +84,8 @@ vec4 g_hn(vec2 p){ vec2 a=abs(p); float m=max(a.x,a.y); vec4 t; if(m<${(NEAR - 8
 vec4 g_site(vec2 p){ vec2 a=abs(p); if(max(a.x,a.y)>${(NEAR - 10).toFixed(1)}) return max(a.x,a.y)<${(FAR - 20).toFixed(1)}?textureLod(tGT,p/${(FAR * 2).toFixed(1)}+0.5,0.0):vec4(-4.0,0.0,0.0,0.7); return textureLod(tGS,p/${(NEAR * 2).toFixed(1)}+0.5,0.0); }
 /* distance to the nearest root at ground level, metres (0..9) */
 float g_root(vec2 p){ vec2 a=abs(p); if(max(a.x,a.y)>399.0) return 9.0; return textureLod(tGR,p/800.0+0.5,0.0).r*9.0; }
+/* metres from the edge of the brook, negative on the water */
+float g_bank(vec2 p){ vec2 a=abs(p); if(max(a.x,a.y)>${(NEAR - 20).toFixed(1)}) return 40.0; return textureLod(tGB,p/${(NEAR * 2).toFixed(1)}+0.5,0.0).r; }
 /* metres above ground from where the key light is seen */
 float g_clear(vec4 s){ return uKey.x<0.5?s.x:s.y; }
 /* metres outside (or, negative, inside) the outline of the gate; the same as gate() in treeform.ts */

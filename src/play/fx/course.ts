@@ -21,5 +21,8 @@ export function course(r: Realm): Course[] {
     const road = P[P.length - 1], a = r.spawn.position, b = road.points[0], d = b.clone().sub(a), L = Math.hypot(d.x, d.z), f = new THREE.Vector3(d.x / L, 0, d.z / L), n = Math.round(L / 110), pts: THREE.Vector3[] = []; let y = a.y; for (let i = 0; i < n; i++) { const t = 18 + (i / n) * (L - 18), w = 9 * Math.sin(t * 0.0125) * Math.min(1, t / 160) + 14 * Math.sin(t * 0.0047 + 1) * Math.min(1, t / 700), p = new THREE.Vector3(a.x + f.x * t - f.z * w, y + 40, a.z + f.z * t + f.x * w), g = r.ground(p); y = g ? g.y : y; p.y = y + 1; pts.push(p); }
     return [...P.slice(0, -1), { ...road, points: [...pts, ...road.points], count: road.count + Math.round(L / 60) }];
   }
-  return P;
+  /* elsewhere the first path begins a little way off: the light comes to meet him where he wakes */
+  const a = r.spawn.position, b = P[0].points[0], c = P[0].points[1] ?? b, L = Math.hypot(b.x - a.x, b.z - a.z); if (L < 9 || L > 170 || r.id === 'between' || !r.ground(a)) return P;
+  const f = new THREE.Vector3(-Math.sin(r.spawn.yaw), 0, -Math.cos(r.spawn.yaw)), t = c.clone().sub(b).setY(0).normalize(), n = Math.max(2, Math.round(L / 14)), pts: THREE.Vector3[] = []; for (let i = 0; i < n; i++) { const k = (i + 0.35) / n, h1 = k * k * (3 - 2 * k), h2 = k * (1 - k) * (1 - k) * L * 0.9, h3 = k * k * (k - 1) * L * 0.9, p = new THREE.Vector3(a.x + (b.x - a.x) * h1 + f.x * h2 + t.x * h3, a.y + 2, a.z + (b.z - a.z) * h1 + f.z * h2 + t.z * h3), g = r.ground(p); p.y = (g ? g.y : b.y) + 0.8; pts.push(p); }
+  return [{ ...P[0], points: [...pts, ...P[0].points], count: P[0].count + Math.round(L / 8) }, ...P.slice(1)];
 }
