@@ -44,9 +44,9 @@ export const LAMP = (() => { const p = new THREE.Vector3(), d = new THREE.Vector
 /** width of the edge in metres of clearance above the cloud tops */
 export const EDGE = 13;
 /** the great standing wave the rider wakes up on: centre x, z, height, spread across and along the first look */
-export const HILL = [R0 * Math.cos(TH0) - 100 * GX, R0 * Math.sin(TH0) - 100 * GZ, 165, 640, 330];
+export const HILL = [R0 * Math.cos(TH0) - 100 * GX, R0 * Math.sin(TH0) - 100 * GZ, 120, 640, 720];
 /** its lip: centre x, z, height, spread across and along, turn */
-export const LIP = [R0 * Math.cos(TH0) - GX, R0 * Math.sin(TH0) - GZ, 26, 330, 31, 0.54];
+export const LIP = [R0 * Math.cos(TH0) - GX, R0 * Math.sin(TH0) - GZ, 3, 330, 60, 0.54];
 
 // ------------------------------------------------------------------ the ring as a landscape
 /** long swells: amplitude m, arms, radial wave number 1/m, phase */
@@ -91,8 +91,8 @@ vec3 ringN(vec2 p, vec3 h){ vec2 es=vec2(-gE.y,gE.x); vec2 g=gE*h.y+es*h.z; retu
 export const PROF_N = 4096, BANK_N = 2048;
 /** Separate ringlets with true gaps between them: inner and outer radius, optical depth, dust, reflectance, hue (0 warm .. 1 cold), bank (slope). The road is the one under the spawn. */
 export const RINGLETS: [number, number, number, number, number, number, number][] = [
-  [2566, 2730, 0.13, 0.85, 0.7, 0.7, 0.02], [2744, 2748, 0.9, 0.8, 0.9, 0.5, 0], [2762, 2784, 1.3, 0.5, 0.8, 0.45, 0], [2806, 3024, 1.5, 0.55, 0.62, 0.66, 0.05], [3040, 3046, 1.0, 0.8, 0.9, 0.6, 0],
-  [3060, 3424, 2.3, 0.5, 0.86, 0.5, 0.045], [3438, 3442, 0.9, 0.9, 0.9, 0.7, 0], [3458, 3486, 1.8, 0.45, 0.95, 0.4, 0.05], [3512, 3946, 1.9, 0.5, 0.60, 0.70, 0.03],
+  [2566, 2730, 0.13, 0.85, 0.7, 0.7, 0.02], [2744, 2748, 0.9, 0.8, 0.9, 0.5, 0], [2762, 2784, 1.3, 0.5, 0.8, 0.45, 0], [2806, 3024, 1.5, 0.55, 0.62, 0.66, 0.012], [3040, 3046, 1.0, 0.8, 0.9, 0.6, 0],
+  [3060, 3424, 2.3, 0.5, 0.86, 0.5, 0.010], [3438, 3442, 0.9, 0.9, 0.9, 0.7, 0], [3458, 3486, 1.8, 0.45, 0.95, 0.4, 0.05], [3512, 3946, 1.9, 0.5, 0.60, 0.70, 0.03],
   [3978, 3982, 0.8, 0.9, 0.9, 0.7, 0], [4014, 4040, 0.22, 0.9, 0.8, 0.8, 0], [4074, 4079, 1.0, 0.8, 0.9, 0.6, 0], [4108, 4566, 2.0, 0.5, 0.84, 0.46, 0.025], [4592, 4852, 0.60, 0.75, 0.62, 0.75, 0.03],
   [4880, 4884, 1.0, 0.8, 0.9, 0.6, 0], [4908, 5150, 1.6, 0.5, 0.86, 0.62, -0.03], [5182, 5190, 1.2, 0.6, 1, 0.6, 0], [5262, 5268, 0.9, 0.9, 1, 0.9, 0], [5292, 5312, 0.5, 0.9, 1, 0.9, 0], [5336, 5342, 1.0, 0.9, 1, 0.9, 0]];
 /** calm lanes of bright powder between the rubble: radius, half width. The first one runs under the spawn. */
@@ -111,7 +111,8 @@ export function ringProfile() {
   }
   return d;
 }
-const BANK = (() => { const d = new Float32Array(BANK_N * 4); for (let i = 0; i < BANK_N; i++) { const rr = RIN + ((i + 0.5) / BANK_N) * (ROUT - RIN); let best = 1e9; for (const [a, b, , , , , k] of RINGLETS) { const out = Math.max(a - rr, rr - b, 0); if (out < best) { best = out; const w = b - a; d[i * 4] = (rr - (a + b) / 2) * k; d[i * 4 + 1] = k; d[i * 4 + 2] = out > 0 || w < 20 || RINGLETS.find(q => q[0] === a)![2] < 0.3 ? 0 : Math.exp(-Math.min(rr - a, b - rr) / 9); } } let c = 0; for (const [l, w] of LANES) c = Math.max(c, Math.exp(-Math.pow((rr - l) / (w * 1.15), 6))); d[i * 4 + 3] = c; } return d; })();
+const BANK = (() => { const d = new Float32Array(BANK_N * 4); for (let i = 0; i < BANK_N; i++) { const rr = RIN + ((i + 0.5) / BANK_N) * (ROUT - RIN); let best = 1e9; for (const [a, b, , , , , k] of RINGLETS) { const out = Math.max(a - rr, rr - b, 0); if (out < best) { best = out; const w = b - a; d[i * 4] = (rr - (a + b) / 2) * k; d[i * 4 + 1] = k; d[i * 4 + 2] = out > 0 || w < 20 || RINGLETS.find(q => q[0] === a)![2] < 0.3 ? 0 : Math.exp(-Math.min(rr - a, b - rr) / 9); } } let c = 0; for (const [l, w] of LANES) c = Math.max(c, Math.exp(-Math.pow((rr - l) / (w * 1.15), 6))); d[i * 4 + 3] = c; }
+  /* no step between two ringlets: a rider who crosses a slit at a hundred and fifty metres a second would be thrown over the moon */ for (let k = 0; k < 2; k++) { const q = Float32Array.from({ length: BANK_N }, (_, i) => d[i * 4]), W = 11; for (let i = 0; i < BANK_N; i++) { let a = 0, n = 0; for (let j = -W; j <= W; j++) { a += q[clamp(i + j, 0, BANK_N - 1)]; n++; } d[i * 4] = a / n; } } const st = (ROUT - RIN) / BANK_N; for (let i = 0; i < BANK_N; i++) d[i * 4 + 1] = (d[clamp(i + 1, 0, BANK_N - 1) * 4] - d[clamp(i - 1, 0, BANK_N - 1) * 4]) / (2 * st); return d; })();
 export const bankData = () => BANK; void fr;
 
 // ------------------------------------------------------------------ the four doors
@@ -157,8 +158,11 @@ vec3 dRim(vec3 p){ vec3 l=LDIR(p), v=normalize(p-uCam+1e-3); float k=dot(l,v); v
 /* and they sleep until somebody turns towards them: nave, sea, garden, dunes 0..1 */
 uniform vec4 uTurn;
 vec3 dSunG(vec3 p, vec3 v){ float s=dot(p,v); vec3 q=p-v*s; float a=(length(q)-RP)/14.0; vec3 t=exp(-vec3(0.50,1.45,4.0)*exp(-clamp(a,-7.0,30.0))); return mix(t,vec3(1.0),smoothstep(-60.0,60.0,s)); }
-/* the cold counterweight: blue that the giant's own air throws back at everything around it */
-vec3 dBlue(vec3 p, vec3 n){ float r=length(p); return vec3(0.0130,0.0370,0.0940)*(0.30+0.70*max(dot(n,-p/r)*0.5+0.5,0.0))*min(l_sq(3200.0/r),2.0)*uIgn; }
+/* what the giant throws back at everything around it: soot and a little umber. The only cold light is hers */
+vec3 dBlue(vec3 p, vec3 n){ float r=length(p); return vec3(0.0300,0.0235,0.0205)*(0.30+0.70*max(dot(n,-p/r)*0.5+0.5,0.0))*min(l_sq(3200.0/r),2.0)*uIgn; }
+/* THE ONLY COLD LIGHT: the whale, a tube of night sky from her nose to her tail. What she sends to a face at p (n = 0: to air) */
+uniform vec4 uWhA, uWhB, uWhC[4], uWhL; /* nose and half width; tail; tips of the flippers and of the flukes; her light, how much of her is here */
+vec3 dCold(vec3 p, vec3 n){ if(uWhL.w<=0.0) return vec3(0.0); vec3 a=uWhA.xyz-p, u=uWhB.xyz-uWhA.xyz; float L2=max(dot(u,u),1.0), L=sqrt(L2), s=clamp(-dot(a,u)/L2,0.06,0.72); a+=u*s; float d=max(length(a),1.0), e=dot(n,n)<0.1?0.6:clamp((dot(n,a)/d+0.22)/1.22,0.0,1.0); return uWhL.rgb*(uWhA.w*L/(d*(L+1.6*d)))*e; }
 /* what the giant's air leaves of the light of something far behind it */
 vec3 dAir(vec3 ro, vec3 rd){ float s=-dot(ro,rd); if(s<=0.0) return vec3(1.0); float b=length(ro+rd*s)-RP; return exp(-vec3(0.62,1.45,3.4)*exp(-clamp(b,-8.0,900.0)/8.5)-vec3(1.4)*exp(-clamp(b,-8.0,900.0)/3.6)); }
 /* bending of a direction seen from ro by the Eye's mass, first order */

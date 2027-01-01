@@ -17,7 +17,7 @@ export const AIR_GLSL = /* glsl */ `
 void air(vec3 ro, vec3 rd, float d, float jit, out vec3 L, out vec3 T){ L=vec3(0.0); T=vec3(1.0); float s=-dot(ro,rd); vec3 q=ro+rd*s; float q2=dot(q,q), R1=RP+HAT; if(q2>=R1*R1) return; float h=sqrt(R1*R1-q2), t0=max(s-h,0.0), t1=min(s+h,d); if(t1<=t0) return;
   const int N=14; float dt=(t1-t0)/float(N); vec3 Lg=dLimb(); float c=dot(rd,LDIR(ro+rd*(t0+t1)*0.5)); float pr=0.0597*(1.0+c*c), pm=mix(l_hg(c,0.55),l_hg(c,0.86),0.45); const vec3 bR=vec3(1.7,3.9,9.2)*1e-3; const float bM=7.0e-3; float t=t0+dt*jit;
   for(int i=0;i<N;i++){ vec3 p=ro+rd*t; float a=max(length(p)-RP,-4.0); float top=smoothstep(HAT,HAT*0.6,a); float r=exp(-a/8.5)*top, m=exp(-a/3.6)*top; vec3 e=(bR*r+bM*m)*dt; vec3 st=exp(-e); vec3 sun=uSunCol*dSunG(p,Lg)*uIgn; vec3 S=sun*(vec3(2.1,2.0,2.2)*1e-3*r*pr+bM*m*pm*vec3(1.0,0.94,0.86)+(vec3(1.7,2.0,2.6)*1e-3*r*0.05+bM*m*0.018)); /* amber light on blue air would be grey: only its warm half comes back */
-    S+=(vec3(0.05,0.20,0.62)*exp(-max(a,0.0)/8.0)*top*4.5e-5+vec3(0.10,0.46,0.80)*3.0e-5*exp(-l_sq((a-26.0)/3.2)))*uIgn; /* its own air: a blue breath with one thread of brighter blue on top, day and night */ L+=T*S*dt; T*=st; t+=dt; } }
+    S+=(vec3(0.30,0.155,0.085)*exp(-max(a,0.0)/8.0)*top*3.0e-5+vec3(0.62,0.34,0.16)*2.4e-5*exp(-l_sq((a-26.0)/3.2)))*uIgn; /* its own air: a blue breath with one thread of brighter blue on top, day and night */ L+=T*S*dt; T*=st; t+=dt; } }
 `;
 
 export class Giant {

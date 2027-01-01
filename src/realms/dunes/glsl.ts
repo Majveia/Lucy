@@ -1,3 +1,4 @@
+import { WALK_GLSL } from './walker';
 /** Shared between vertex shaders, fragment shaders and passes. The functions `und`, `courtH` and `chladni` have exact twins in ground.ts. */
 export const SAND_GLSL = /* glsl */ `
 uniform highp sampler2D tSand;
@@ -34,8 +35,14 @@ export const LIGHT_GLSL = /* glsl */ `
 uniform highp sampler2D tGsm, tGsmB; uniform sampler2D tTer; uniform vec4 uGs; /* cos, sin of the sun's height, on, radius per metre */ uniform vec3 uSunC, uMoonD, uMoonC; uniform sampler2D tAmb; uniform float uNight; uniform vec4 uGw; /* shadow window: offset, height; moon shadows, _ */ uniform vec4 uRing2; /* radius of the wave, its light */
 vec3 gsQ(vec3 w){ return vec3((380.0-w.x)/800.0,(w.y*uGs.x+w.z*uGs.y+uGw.x)/uGw.y,w.z*uGs.x-w.y*uGs.y); }
 bool gsOff(){ return uGs.z<0.5&&uGw.z<=0.0; }
-float giantSh(vec3 w, float rnd, float bias){ vec3 q=gsQ(w); if(q.x<0.004||q.x>0.996||q.y<0.004||q.y>0.996||gsOff()) return 1.0; float b=textureLod(tGsmB,q.xy,0.0).r; if(q.z<b+bias) return 1.0; float rad=clamp((q.z-b)*uGs.w,0.10,7.0); float s=0.0; for(int i=0;i<6;i++){ float a=6.2831853*(rnd+float(i)*0.381966), r=sqrt((float(i)+0.5)/6.0)*rad; s+=step(q.z,textureLod(tGsm,q.xy+vec2(cos(a),sin(a))*r/vec2(800.0,uGw.y),0.0).r+bias); } return s/6.0; }
-float giantSh1(vec3 w){ vec3 q=gsQ(w); if(q.x<0.004||q.x>0.996||q.y<0.004||q.y>0.996||gsOff()) return 1.0; if(q.z<textureLod(tGsmB,q.xy,0.0).r) return 1.0; return step(q.z,textureLod(tGsm,q.xy,0.0).r+0.5); }
+${WALK_GLSL}
+float giantShS(vec3 w, float rnd, float bias){ vec3 q=gsQ(w); if(q.x<0.004||q.x>0.996||q.y<0.004||q.y>0.996||gsOff()) return 1.0; float b=textureLod(tGsmB,q.xy,0.0).r; if(q.z<b+bias) return 1.0; float rad=clamp((q.z-b)*uGs.w,0.10,7.0); float s=0.0; for(int i=0;i<6;i++){ float a=6.2831853*(rnd+float(i)*0.381966), r=sqrt((float(i)+0.5)/6.0)*rad; s+=step(q.z,textureLod(tGsm,q.xy+vec2(cos(a),sin(a))*r/vec2(800.0,uGw.y),0.0).r+bias); } return s/6.0; }
+float giantSh1S(vec3 w){ vec3 q=gsQ(w); if(q.x<0.004||q.x>0.996||q.y<0.004||q.y>0.996||gsOff()) return 1.0; if(q.z<textureLod(tGsmB,q.xy,0.0).r) return 1.0; return step(q.z,textureLod(tGsm,q.xy,0.0).r+0.5); }
+#ifdef DUNES_WALK
+float giantSh(vec3 w, float rnd, float bias){ return giantShS(w,rnd,bias); } float giantSh1(vec3 w){ return giantSh1S(w); }
+#else
+float giantSh(vec3 w, float rnd, float bias){ float k=walkSh(w); return k>0.003?k*giantShS(w,rnd,bias):k; } float giantSh1(vec3 w){ float k=walkSh(w); return k>0.003?k*giantSh1S(w):k; }
+#endif
 vec4 terTx(vec2 p){ return textureLod(tTer,(p*0.2+0.5)/1024.0,0.0); }
 float terSh(vec4 t, float above){ float s=t.x-above, w=0.28+t.y*0.007; return uGs.z<0.5?0.0:1.0-smoothstep(-0.25*w,w,s-0.10); }
 float moonSh(vec3 w, vec4 t, float rnd){ if(uGw.z<=0.0) return 1.0; float s=1.0-smoothstep(-0.4,0.9+t.y*0.012,t.w-w.y-0.2); if(s>0.01) s*=giantSh(w,rnd,1.2); return mix(1.0,s,uGw.z); }
@@ -53,7 +60,7 @@ vec3 ringL(vec3 w, vec3 n, float gy){ if(uRing2.y<=0.001) return vec3(0.0); vec4
 float seg2(vec2 p, vec2 a, vec2 b, float r0, float r1){ vec2 q=p-a, d=b-a; float t=clamp(dot(q,d)/dot(d,d),0.0,1.0); return length(q-d*t)-mix(r0,r1,t); }
 float outline(vec2 u){ float x=abs(u.x), d=length((u-vec2(0.0,1.640))*vec2(1.0,0.90))-0.115; d=min(d,seg2(vec2(x,u.y),vec2(0.0,1.30),vec2(0.0,1.52),0.075,0.06)); d=min(d,max((x-mix(0.360,0.170,smoothstep(0.0,0.92,u.y))-0.05*smoothstep(1.02,1.30,u.y)+0.10*smoothstep(1.30,1.46,u.y))*0.95,max(-u.y,u.y-1.44))); float k=uWit.w; vec2 el=mix(vec2(0.30,1.10),vec2(0.45,1.46),k), ha=mix(vec2(0.26,0.86),vec2(0.60,1.98),k); d=min(d,seg2(vec2(x,u.y),vec2(0.17,1.37),el,0.075,0.062)); d=min(d,seg2(vec2(x,u.y),el,ha,0.060,0.030)); return d; }
 /* light from a small lamp makes giants of us: how much of it she takes from a point */
-float witSh(vec3 w){ vec3 L=LAMP; L.y=mix(L.y,-36.98,uNight); vec3 r=w-L; vec2 a=uWit.xz-L.xz; float D=length(a); a/=D; float k=dot(r.xz,a); if(k<D) return 0.0; float t=D/k, u=dot(r.xz,vec2(-a.y,a.x))*t; if(abs(u)>1.45) return 0.0; float v=L.y+r.y*t-uWit.y; if(v>2.9) return 0.0; float s=min(v>-0.05?outline(vec2(u,v)*mix(vec2(1.0),vec2(0.60,0.79),uNight)):9.0,max(abs(u)-0.78,v-0.10)), p=0.016+0.034*(1.0-t); return smoothstep(p,-p,s); }
+float witSh(vec3 w){ vec3 L=LAMP; L.y=mix(L.y,-36.98,uNight); vec3 r=w-L; vec2 a=uWit.xz-L.xz; float D=length(a); a/=D; float k=dot(r.xz,a); if(k<D) return 0.0; float t=D/k, u=dot(r.xz,vec2(-a.y,a.x))*t; if(abs(u)>1.45) return 0.0; float v=L.y+r.y*t-uWit.y; if(v>2.9) return 0.0; float s=min(v>-0.05?outline(vec2(u,v)*mix(vec2(1.0),vec2(0.60,0.79),uNight)):9.0,max(abs(u)-0.78,v-0.10)), p=0.016+(0.034+uNight*0.20*smoothstep(0.35,1.9,v))*(1.0-t); return smoothstep(p,-p,s); }
 /* and the rider, when she comes near it at night */
 float ridSh(vec3 w){ vec3 L=LAMP, r=w-L; vec2 a=uPlayer.xz-L.xz; float D=length(a); if(D<6.0||D>110.0||uNight<0.01) return 0.0; a/=D; float k=dot(r.xz,a); if(k<D+0.4) return 0.0; float t=D/k, u=dot(r.xz,vec2(-a.y,a.x))*t; if(abs(u)>1.4) return 0.0; float v=L.y+r.y*t-uPlayer.y; if(v>2.3||v<-0.5) return 0.0; float s=min(seg2(vec2(u,v),vec2(0.0,0.5),vec2(0.0,1.45),0.30,0.24),length(vec2(u,v-1.80))-0.17); s=min(s,seg2(vec2(abs(u),v),vec2(0.0,0.12),vec2(0.85,0.16),0.07,0.02)); return smoothstep(0.07,-0.07,s)*uNight*smoothstep(110.0,70.0,D)*smoothstep(6.0,9.0,D); }
 /* a low sun in dust is a wide lamp: the glow around it reaches into every shadow that is not too deep */
@@ -67,5 +74,5 @@ vec3 lampL(vec3 w, vec3 n, float y0){ float s=0.0; for(int i=0;i<7;i++){ vec2 d=
 vec3 skyAmb(vec3 n){ vec3 uSkyUp=texelFetch(tAmb,ivec2(0,0),0).rgb, uSkyHz=texelFetch(tAmb,ivec2(1,0),0).rgb, uSkyBk=texelFetch(tAmb,ivec2(2,0),0).rgb; float up=0.5+0.5*n.y; float s=0.5-0.5*n.z; vec3 h=mix(uSkyBk,uSkyHz,s*s*(3.0-2.0*s)); return mix(h*0.5,mix(h,uSkyUp,0.62),up); }
 /* the lit dunes answer from below, on the sunward right */
 vec3 bounce(vec3 n){ float b=max(0.36+0.64*dot(n,vec3(0.50,-0.46,0.733)),0.0); return uSunC*vec3(0.60,0.43,0.31)*0.034*b*b*uGs.z; }
-vec3 shade(vec3 n, vec3 w, vec4 tt){ return skyAmb(n)*0.75+glowC()*glowV(tt,w.y)*glowN(n,0.02)*0.8+bounce(n); }
+vec3 shade(vec3 n, vec3 w, vec4 tt){ vec3 a=skyAmb(n)*0.75+glowC()*glowV(tt,w.y)*glowN(n,0.02)*0.8+bounce(n); return uWk.w>0.0?umbra(a,vec3(1.0),n,1.0-walkSh(w)):a; }
 `;

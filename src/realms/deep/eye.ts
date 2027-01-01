@@ -38,19 +38,19 @@ vec3 rose(float rho, float ph, out float pane){
 /* Threads. x = fibres around zero, y = broad lanes 0..1, z = sparse hairs. Two overlapping windows of differential rotation, each
    reborn with a new seed: they shear for ever and never repeat. Every octave is drawn out along the orbit before the shear begins,
    and fades before it gets thinner than a pixel (fp = the pixel measured across the orbits). */
-vec4 smoke(float rho, float ph, float fp){
-  const float TP=30.0; float om=EOM*pow(rho,-1.5); vec4 s=vec4(0.0); float w0=0.0, w1=0.0; vec4 v=1.0-smoothstep(vec4(0.080,0.028,0.0110,0.0045),vec4(0.200,0.072,0.0280,0.0115),vec4(fp));
+vec4 smoke(float rho, float ph, float fp, out float knot){ knot=0.0;
+  const float TP=30.0; float om=EOM*pow(rho,-1.5); vec4 s=vec4(0.0); float w0=0.0, w1=0.0; vec4 v=1.0-smoothstep(vec4(0.072,0.024,0.0092,0.0036),vec4(0.180,0.062,0.0235,0.0092),vec4(fp));
   for(int i=0;i<2;i++){ float u=uEyeT.x/TP+0.5*float(i), k=floor(u), fr=u-k; float w=1.0-abs(2.0*fr-1.0); w=w*w*(3.0-2.0*w); if(i==0) w0=w; else w1=w; if(w<0.004) continue;
     float a=(ph-om*(fr+0.70)*TP)/L_TAU; vec3 sd=fract(vec3(k)*vec3(0.618034,0.754878,0.569840)+float(i)*vec3(0.5,0.31,0.17));
-    vec4 N0=l_n3(vec3(a,rho*0.36,0.0)+sd.yxz), N1=v.x>0.0?l_n3(vec3(a,rho*1.10+N0.r*0.10,0.0)+sd):vec4(NM), N2=v.y>0.0?l_n3(vec3(a*2.0,rho*3.1+N1.r*0.14,0.0)+sd.yzx):vec4(NM); float n0=N0.r, n1=N1.r, n2=N2.r; /* threads come in bundles: where the fine ones gather the light is hair, between them lies soft gas 10 to 40 pixels wide */ float bun=smoothstep(0.30,0.72,N1.g*0.55+N0.b*0.45), fz=mix(0.10,1.75,bun), fw=mix(0.05,2.1,bun*bun), cl=(N2.g-0.5)*0.9*v.y;
-    float n3=v.z>0.0?l_n3(vec3(a*3.0,rho*8.3+n2*0.18,0.0)+sd.zxy).r:NM, n4=v.w>0.0?l_n3(vec3(a*6.0,rho*21.0+n3*0.20,0.0)+sd.yxz).r:NM;
+    vec4 N0=l_n3(vec3(a,rho*0.36,0.0)+sd.yxz), K0=l_n3(vec3(a*3.0,rho*0.62+(N0.g-0.5)*0.30,0.0)+sd.zxy); /* K0: knots a hand wide on the arch; where they sit the threads are drawn aside, bunch up on one flank and leave a gap on the other */ float rk=rho+(K0.r-NM)*0.62+(K0.g-0.5)*0.17; vec4 N1=v.x>0.0?l_n3(vec3(a,rk*1.10+N0.r*0.10,0.0)+sd):vec4(NM), N2=v.y>0.0?l_n3(vec3(a*2.0,rk*3.1+N1.r*0.14,0.0)+sd.yzx):vec4(NM); knot+=w*((K0.r-NM)*4.6+(K0.b-0.5)*1.5+(N0.a-0.5)*1.3); float n0=N0.r, n1=N1.r, n2=N2.r; /* threads come in bundles: where the fine ones gather the light is hair, between them lies soft gas 10 to 40 pixels wide */ float bun=smoothstep(0.30,0.72,N1.g*0.55+N0.b*0.45), fz=mix(0.10,1.75,bun), fw=mix(0.05,2.1,bun*bun), cl=(N2.g-0.5)*0.9*v.y;
+    float n3=v.z>0.0?l_n3(vec3(a*3.0,rk*8.3+n2*0.18,0.0)+sd.zxy).r:NM, n4=v.w>0.0?l_n3(vec3(a*6.0,rk*21.0+n3*0.20,0.0)+sd.yxz).r:NM;
     float h3=max(1.0-abs(n3-NM)*9.0,0.0); s+=w*vec4((n1-NM)*1.15*v.x+(n2-NM)*mix(0.70,1.15,bun)*v.y+(n3-NM)*0.85*fz*v.z+(n4-NM)*0.70*fw*v.w+cl*0.055,n0,h3*h3*v.z*fz*0.8*smoothstep(NM-0.02,NM+0.10,n1),(n2-NM)*0.8*v.y+(n3-NM)*1.0*v.z+(n4-NM)*0.9*v.w); }
-  float n=w0+w1; s/=n; float k=n/sqrt(w0*w0+w1*w1); s.xw*=k*3.5/max(v.x+0.95*v.y+0.85*v.z+0.70*v.w,1.25)*mix(0.80,1.0,v.w); /* what is too fine for the pixel leaves its share of the contrast to the rest */ s.y=clamp((s.y-NM)*k+NM,0.0,1.0); return s; }
+  float n=w0+w1; s/=n; float k=n/sqrt(w0*w0+w1*w1); knot=clamp(knot/n*k,-1.7,1.5); s.xw*=k*3.5/max(v.x+0.95*v.y+0.85*v.z+0.70*v.w,1.25)*mix(0.80,1.0,v.w); /* what is too fine for the pixel leaves its share of the contrast to the rest */ s.y=clamp((s.y-NM)*k+NM,0.0,1.0); return s; }
 
 /* half thickness of the disc: a blade, thickest where it is hottest, nothing at its rim */
 float blade(float rho){ return (0.0125*rho+0.016)*(1.0-0.90*smoothstep(3.0,RO-0.1,rho))+0.0035; }
 /* Kepler, Doppler, redshift, softened: the eye forgives a bright flank, not a dark one. Two to one from side to side */
-float beam(vec3 q, float rho, vec3 l){ float be=min(sqrt(0.5/max(rho-1.0,0.6)),0.62); vec3 vel=vec3(-q.z,0.0,q.x)/rho*be; return mix(1.0,sqrt(max(1.0-1.0/rho,0.0))*sqrt(1.0-be*be)/(1.0-dot(vel,l)),0.34); }
+float beam(vec3 q, float rho, vec3 l){ float be=min(sqrt(0.5/max(rho-1.0,0.6)),0.62); vec3 vel=vec3(-q.z,0.0,q.x)/rho*be; return mix(1.0,sqrt(max(1.0-1.0/rho,0.0))*sqrt(1.0-be*be)/(1.0-dot(vel,l)),0.47); }
 /* What the eye reads as the disc is a skin on the plane of the orbits, so that a thread stays a thread however low one looks.
    l = direction of the light that will reach us, fp = the pixel across the orbits, a = what it hides */
 void skin(vec3 q, vec3 l, float fp, out vec3 em, out float al){
@@ -58,13 +58,13 @@ void skin(vec3 q, vec3 l, float fp, out vec3 em, out float al){
   float ig=smoothstep(rho-0.35,rho+0.55,uEyeT.z);
   /* what has let go of the disc falls: a few long threads that wind down over the gap into the dark */
   if(rho<RI+0.05){ float k=clamp((RI-rho)/(RI-1.0),0.0,1.0), pt=ph+2.4*k*k+1.2*k-EOM*0.223*uEyeT.x; float n=l_n3(vec3(pt/L_TAU*2.0,k*0.30,0.37)).r, m=l_n3(vec3(pt/L_TAU*5.0,k*0.55+n*0.1,0.71)).r; float th=l_sq(max(1.0-abs(n-NM)*13.0,0.0))+0.6*l_sq(max(1.0-abs(m-NM)*11.0,0.0))*smoothstep(NM-0.05,NM+0.1,n); float f=th*exp(-k*2.6)*smoothstep(0.98,0.80,k)*ig; em=l_kelvin(mix(3300.0,1500.0,k))*f*1.25*heat*gs*gs; al=clamp(f*0.55,0.0,0.7); if(rho<RI-0.08) return; }
-  vec4 sm=smoke(rho,ph,fp); float lane=smoothstep(NM-0.14,NM+0.10,sm.y);
+  float knot; vec4 sm=smoke(rho,ph,fp,knot); float lane=smoothstep(NM-0.14,NM+0.10,sm.y);
   /* the outer edge frays into threads, the inner one is where matter lets go */
   float env=smoothstep(RI-0.03,RI+0.10,rho)*smoothstep(0.0,0.60,(RO-0.42-rho)+2.3*sm.w*smoothstep(3.6,RO,rho)+1.2*(sm.y-NM)); if(env<0.004) return;
   /* three bands with two dark lanes between them, each with its own speed */
   float gap=1.0-0.75*exp(-l_sq((rho-3.23-0.16*(sm.y-NM))/0.045))-0.70*exp(-l_sq((rho-3.98-0.30*(sm.y-NM))/0.060));
   /* the inner third is white-hot; outwards it cools to umber and its threads lie softer: near is near, far is far */ float ou=smoothstep(3.30,4.55,rho)*(1.0-0.7*wake), hot=1.0-smoothstep(2.80,3.42,rho); float fall=pow(RI/rho,mix(3.1,2.4,wake))*mix(1.0,0.60,ou)*(1.0+0.55*hot), T=(1.0+0.20*hot)*mix(4700.0,7000.0,wake)*pow(RI/rho,1.35)*gs, I=mix(0.62*heat,1.6,wake*wake)*fall*pow(gs,2.9);
-  float fib=exp(clamp(sm.x*mix(10.5,7.4,ou)-0.35,-3.6,2.2)); /* contrast in stops, as light has it */
+  float fib=exp(clamp(sm.x*mix(9.0,7.0,ou)*(0.72+0.28*smoothstep(-0.6,0.8,knot))+0.80*knot-0.30,-3.8,2.3)); /* contrast in stops, as light has it */
   /* the road runs on: one arm of brighter threads from the place where it arrives, once round the hole and down */
   float ch=mod(ph-1.75,L_TAU), arm=exp(-l_sq((rho-(RO-0.45-0.285*ch))/(0.07+0.030*ch)))*smoothstep(0.0,0.5,ch)*(1.0-0.75*ch/L_TAU);
   float pane; vec3 ro=rose(RI+(rho-RI)*3.15,ph-uEyeT.y,pane); /* an awakened quarter dyes the threads themselves; neighbours run into each other like wet ink */

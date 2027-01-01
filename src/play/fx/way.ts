@@ -6,6 +6,7 @@ import { fxMaterial } from '../../core/scene-kit';
 import { BESIDE, depthUniform, frameUniform, T_GLSL } from './glsl';
 import { kindOf, LAMP, MATTER, PLACE, type Kind } from './matter';
 import { Meadow } from './meadow';
+import { HIM, himUniforms } from './him';
 
 /**
  * The ground itself is the path. A path is laid on the ground of its world and cut into short boxes; every pixel of the finished
@@ -73,20 +74,20 @@ const GROUND_V = /* glsl */ `${T_GLSL}${GLSL}
       w.y=g.y-dot(o,n);
     #endif
     vW=w; vA=vec4(g1,iInf.x); vB=vec4(g2,iInf.y); vT=vec4(ta,tb); vN=vec4(f1.zw,f2.zw); vIa=s1; vIb=s2; vNt=iNote; vLv=vec4(l1,l2,w_ahead(iInf.z,iInf.x),w_ahead(iInf.z,iInf.y)); gl_Position=uViewProjJ*vec4(w,1.0);
-    if(iNote.z>0.5){ float ds=max(iInf.y-iInf.x,1e-3), sm=0.5*(iInf.x+iInf.y), k=clamp(floor((sm-iNote.x)/iNote.y+0.5),0.0,iNote.z-1.0), sk=iNote.x+k*iNote.y; if(abs(sk-sm)<6.5*uU+ds){ float fi=iSeg.y+(sk-iInf.x)/ds, i0=floor(fi+1e-3), e0,e1; vec3 c0,c1; vec4 h0,h1,j0,j1; w_get(i0,c0,e0,h0,j0); w_get(i0+1.0,c1,e1,h1,j1); vCt=vec4(mix(c0.xz,c1.xz,fi-i0),w_nz(c1.xz-c0.xz,vec2(0.0,1.0))); float st=w_note(iNote.w+k); vNk=vec4(k,1.0,st<-50.0?1e3:st<0.0?-1.0:max(uTime-st,0.0),0.0); } }
+    if(iNote.z>0.5){ float ds=max(iInf.y-iInf.x,1e-3), sm=0.5*(iInf.x+iInf.y), k=clamp(floor((sm-iNote.x)/iNote.y+0.5),0.0,iNote.z-1.0), sk=iNote.x+k*iNote.y; if(abs(sk-sm)<6.5*uU+ds){ float fi=iSeg.y+(sk-iInf.x)/ds, i0=floor(fi+1e-3), e0,e1; vec3 c0,c1; vec4 h0,h1,j0,j1; w_get(i0,c0,e0,h0,j0); w_get(i0+1.0,c1,e1,h1,j1); vCt=vec4(mix(c0.xz,c1.xz,fi-i0),w_nz(c1.xz-c0.xz,vec2(0.0,1.0))); float st=w_note(iNote.w+k); vNk=vec4(k,1.0,st<-50.0?1e3:st<0.0?-1.0:max(uTime-st,0.0),w_ahead(iInf.z,sk)); } }
     #ifdef FLAT
       /* it stays in its place and only its depth leans towards the lens */ vec3 tc=uCam-w; float ld=length(tc); vec4 q=uViewProjJ*vec4(w+tc/ld*min(0.45*uU+0.014*ld,0.5*ld),1.0); if(gl_Position.w>0.05&&q.w>0.01) gl_Position.z=q.z/q.w*gl_Position.w;
     #endif
   }`;
 
 /* the sea writes one albedo for its water and foam; nothing else in the world has it */
-const WATER = 'q.gnd=abs(q.alb.b-q.alb.r-0.015)<0.009&&q.alb.r>0.014&&q.N.y>0.3?1.0:0.0;';
-const ground = (matter: string, water: string) => /* glsl */ `${T_GLSL}${GLSL}${PLACE}
-  uniform highp sampler2D tLinC; uniform sampler2D tLit,tNrm,tAlb; uniform float uFoot; flat varying vec4 vA,vB,vT,vN,vIa,vIb,vNt,vCt,vNk; flat varying vec4 vLv; varying vec3 vW;
+const WATER = 'q.gnd=abs(q.alb.b-q.alb.r-0.015)<0.009&&q.alb.r>0.014&&q.N.y>0.3?1.0:0.0; /* it lies in the water: the swell bends it */ bend=q.N.xz*0.30+0.055*vec2(sin(q.s*0.62+uTime*1.1),cos(q.s*0.47-uTime*0.9));';
+const ground = (matter: string, water: string) => /* glsl */ `${T_GLSL}${GLSL}${PLACE}${HIM}
+  uniform highp sampler2D tLinC; uniform sampler2D tLit,tNrm,tAlb,tPrev; uniform float uFoot; flat varying vec4 vA,vB,vT,vN,vIa,vIb,vNt,vCt,vNk; flat varying vec4 vLv; varying vec3 vW;
   ${matter}
   void main(){ ivec2 ip=ivec2(gl_FragCoord.xy); 
     #ifdef FLAT
-      vec3 P=vW; float z=1.0/gl_FragCoord.w;
+      vec3 P=vW; float z=1.0/gl_FragCoord.w; { /* the strip leans towards the lens: never over his board */ float z1=texelFetch(tLinC,ip,0).r; if(z1<60.0&&z1<z+4.0){ vec3 w1=(uInvView*vec4(l_viewFromLin(gl_FragCoord.xy/uRes,z1,uProjInv),1.0)).xyz; if(w_deck(w1)||w_cloth(w1)) discard; } }
     #else
       float z=texelFetch(tLinC,ip,0).r; if(z>3e5) discard; vec3 P=uCam+(vW-uCam)*(z*gl_FragCoord.w);
     #endif
@@ -95,18 +96,22 @@ const ground = (matter: string, water: string) => /* glsl */ `${T_GLSL}${GLSL}${
     vec2 vh=V.xz/max(length(V.xz),1e-3); float nv=max(abs(dot(q.G,V)),0.03), cx=dot(q.X,vh), c2=cx*cx; q.fw=q.px*sqrt(1.0-c2+c2/(nv*nv)); q.fs=q.px*sqrt(c2+(1.0-c2)/(nv*nv));
     q.P=P;
     #ifdef FLAT
-      q.N=q.G; q.alb=vec3(0.30); q.lit3=vec3(0.35);
+      /* the sheet is not in the buffers: how bright it is here the last picture knows, beside the line */ vec2 su=gl_FragCoord.xy/uRes, se=9.0/uRes; float sl=min(min(l_luma(textureLod(tPrev,su+vec2(se.x,0.0),0.0).rgb),l_luma(textureLod(tPrev,su-vec2(se.x,0.0),0.0).rgb)),min(l_luma(textureLod(tPrev,su+vec2(0.0,se.y),0.0).rgb),l_luma(textureLod(tPrev,su-vec2(0.0,se.y),0.0).rgb))); q.N=q.G; q.alb=vec3(0.30); q.lit3=vec3(clamp(sl*1.5,0.45,2.2));
     #else
       q.N=l_octDec(texelFetch(tNrm,ip,0).xy); q.alb=texelFetch(tAlb,ip,0).rgb; q.alb*=q.alb; q.lit3=min(texelFetch(tLit,ip,0).rgb,vec3(60.0));
     #endif
-    /* he himself, his board and his cloak are not ground: the line only shines on them */ vec3 me=P-uPlayer; float sp=length(uPlayerVel.xz); vec2 bk=sp>1.0?-uPlayerVel.xz/sp:q.T; float al=clamp(dot(me.xz,bk),0.0,5.5); q.gnd=length(me.xz-bk*al)<1.7+0.10*al&&me.y>-uFoot?0.0:1.0; ${water}
+    /* he himself, his board and his cloak are not ground: the line only shines on them */ vec3 me=P-uPlayer; float sp=length(uPlayerVel.xz); vec2 bk=sp>1.0?-uPlayerVel.xz/sp:q.T; float al=clamp(dot(me.xz,bk),0.0,5.5); q.gnd=w_deck(P)||(w_cloth(P)&&q.h>0.12*uU)||(length(me.xz-bk*al)<1.7+0.10*al&&me.y>-0.45&&q.h>0.20*uU)?0.0:1.0; /* his own things take no light from it at all */ if(w_deck(P)) discard; vec2 bend=vec2(0.0); ${water}
     #ifdef FLAT
       q.gnd=1.0;
     #endif
     q.on=I.y; q.hot=I.z; q.wid=clamp(I.w,0.15,1.5); q.live=mix(vLv.x,vLv.y,t);
     float tg=abs(q.d)*1.5+3.0*uU*l_n2(vec2(q.s*0.05,q.d*0.21)/uU,0.0).r; q.run=I.x-tg; float ig=smoothstep(0.0,3.5*uU,q.run)*q.on*smoothstep(reach,reach*0.70,abs(q.d)); if(ig<0.002) discard;
-    /* the thread: eight centimetres of light that begin at the nose of his board; a slow swell runs away from him along it. What he has ridden rests */ float ah=mix(vLv.z,vLv.w,t)/uU, hw=0.032*uU, pw=max(q.fw,1e-4), h2=max(hw,mix(0.55,0.80,q.live)*pw); q.fil=smoothstep(h2+0.55*pw,max(h2-0.55*pw,0.0),abs(q.d))*mix(1.0,hw/h2,0.25)*(1.0+0.35*q.live); float sw=fract(q.s/(46.0*uU)-uTime*0.42*uDir+0.5*q.T.x*0.0); q.pulse=mix(0.20,1.0,max(q.live,smoothstep(0.0,1.5,ah))*smoothstep(0.9,2.0,ah+40.0*step(ah,-4.0)*q.live))*(0.62+0.85*exp(-l_sq((sw-0.5)*7.0)))+0.5*q.hot*(1.0-q.live)*0.4; q.bs=clamp(l_luma(q.lit3)*2.4,0.62,6.0);
-    q.C=vCt.xy; q.num=vNk.x+vNt.w; q.sd=9.0; q.m=vec2(99.0); q.age=-1.0; q.lit=q.burst=q.str=0.0; if(vNk.y>0.5){ vec2 e=P.xz-vCt.xy; q.m=vec2(dot(e,vec2(-vCt.w,vCt.z)),dot(e,vCt.zw))/uU; q.sd=abs(q.m.x)<1.5&&abs(q.m.y)<2.6?g_sign(vec2(q.m.x,q.m.y/2.15)/1.02,q.num)*1.02:9.0; q.age=vNk.z; if(q.age>=0.0){ q.lit=smoothstep(0.0,0.9,q.age+0.02); q.burst=exp(-q.age*1.5)*smoothstep(-0.02,0.08,q.age); } } float fd=clamp(fwidth(q.sd),1e-4,0.5); if(q.sd<1.0) q.str=smoothstep(0.6*fd,-0.6*fd,q.sd)*smoothstep(0.9,0.2,fd);
+    /* the thread: six centimetres of light that begin at the nose of his board and run forward; a slow swell goes ahead along it. Behind him there is none */ float ah=mix(vLv.z,vLv.w,t)/uU, hw=0.038*uU, pw=max(q.fw,1e-4), h2=max(hw,0.90*clamp(uRes.y/720.0,0.6,2.4)*pw); q.fil=smoothstep(h2+0.55*pw,max(h2-0.55*pw,0.0),abs(q.d+bend.x*q.X.x+bend.y*q.X.y))*mix(1.0,hw/h2,0.18); q.go=smoothstep(1.0,2.6,ah)*q.live; q.fil*=q.go; float sw=fract(q.s/(46.0*uU)-uTime*0.42*uDir); q.pulse=0.62+0.70*exp(-l_sq((sw-0.5)*7.0)); q.bs=clamp(l_luma(q.lit3)*2.4,0.62,6.0);
+    /* the note: still to come it waits quietly; crossed, its ground is alight, and sinks within some seconds to a quarter, and stays */ q.C=vCt.xy; q.num=vNk.x+vNt.w; { float dn=distance(uCam,vec3(vCt.x,C.y,vCt.y)), dr=max(distance(uCam,uPlayer),2.0*uU); q.near=mix(0.20,1.0,smoothstep(4.5,9.0,dn/uU)); q.size=clamp(1.05*dn/dr,0.25,1.0)/max(0.85*uU,1.0); /* a sign is as wide as he is tall, also where the metres are larger */ } q.sd=9.0; q.m=vec2(99.0); q.age=-1.0; q.lit=q.burst=q.str=q.grace=0.0; q.keep=1.0; if(vNk.y>0.5){ vec2 e=P.xz-vCt.xy+bend; q.m=vec2(dot(e,vec2(-vCt.w,vCt.z)),dot(e,vCt.zw))/uU; { vec2 m1=q.m/(1.02*q.size); q.sd=abs(m1.x)<1.5&&abs(m1.y)<2.6?g_sign(vec2(m1.x,m1.y/2.15),q.num)*1.02*q.size:9.0; } /* where notes stand closer than a sign is long, every second one is a grace note: a dot, and its ground stays as it is */ if(vNt.y<5.4*uU&&mod(vNk.x,2.0)>0.5){ q.grace=1.0; q.sd=length(vec2(q.m.x,q.m.y/1.7))-0.085*q.size; }
+      q.age=vNk.z; if(q.age>=0.0){ q.lit=smoothstep(0.0,0.9,q.age+0.02); q.burst=exp(-q.age*1.5)*smoothstep(-0.02,0.08,q.age); q.keep=0.25+0.75*exp(-max(q.age-0.8,0.0)*0.26); } else q.keep=smoothstep(-7.0,-1.0,vNk.w/uU); if(q.grace>0.5) q.lit*=0.0; } float fd=clamp(fwidth(q.sd),1e-4,0.5); if(q.sd<1.0) q.str=smoothstep(0.6*fd,-0.6*fd,q.sd)*smoothstep(0.9,0.2,fd);
+    #ifdef FLAT
+      /* nothing in the depth hides the strip behind a swell of the ring: what is seen along its skin or from behind is not seen */ ig*=smoothstep(0.03,0.12,dot(q.G,V));
+    #endif
     vec4 o=matter(q); gl_FragColor=vec4(max(o.rgb,0.0)*ig,clamp(o.a*ig,0.0,1.0)); }`;
 
 /** a leap: the line itself as a road of strands, and a veil that hangs from it like the face of a wave */
@@ -127,13 +132,7 @@ const AIR_V = /* glsl */ `${T_GLSL}${BESIDE}${GLSL}
     vec4 q=uViewProjJ*vec4(p,1.0); if(q.w<0.3) return; float dist=distance(p,uCam); if(v<=0.0){ /* never thinner than a hair */ float pw=w*t_ppm(q.w); if(pw<0.9){ vec4 q2=uViewProjJ*vec4(g+up*0.05*uU,1.0); vec4 q3=uViewProjJ*vec4(g+up*0.05*uU+T,1.0); q=t_push(q2,q3,u*0.9); } }
     float me=smoothstep(1.2,4.5,dist); vC=vec4(uTone,beside(q,10.0)); vK=vec4(u,v,s,air);
     #ifdef LAND
-      /* it begins at the nose of his board; what he has ridden rests */ float ah=w_ahead(iInf.z,s)/uU, lv=B?l2:l1; vK.w=mix(
-      #ifdef LIFT
-        0.0
-      #else
-        0.16
-      #endif
-      ,1.0,lv*smoothstep(0.8,2.0,ah+40.0*step(ah,-4.0)));
+      /* it begins at the nose of his board; behind him there is none */ float ah=w_ahead(iInf.z,s)/uU, lv=B?l2:l1; vK.w=lv*smoothstep(1.0,2.6,ah);
     #endif
     vI=vec3(I.x,I.y*smoothstep(0.05*uU,
     #ifdef LIFT
@@ -145,7 +144,7 @@ const AIR_V = /* glsl */ `${T_GLSL}${BESIDE}${GLSL}
 const AIR_F = /* glsl */ `${T_GLSL}${BESIDE}${GLSL} varying vec4 vC,vK; varying vec3 vI; flat varying vec4 vNt;
   void main(){ float u=vK.x, v=vK.y, s=vK.z/uU, ig=smoothstep(0.0,5.0,vI.x/uU-1.5*abs(u))*vI.y; if(ig<0.003) discard;
     #ifdef LAND
-      float sw=fract(s/46.0-uTime*0.42*uDir), y=exp(-u*u*2.2)*(0.62+0.85*exp(-l_sq((sw-0.5)*7.0))); if(vNt.z>0.5){ float k=clamp(floor((vK.z-vNt.x)/vNt.y+0.5),0.0,vNt.z-1.0), e=(vK.z-vNt.x-k*vNt.y)/uU, nt=w_note(vNt.w+k); y*=1.0+(nt<-0.5&&nt>-50.0?1.6:3.2)*exp(-e*e*2.5); } y*=vK.w; vec4 o1=leaf(vec3(1.0,0.76,0.39)*1.25,y*ig,vC.a); gl_FragColor=vec4(o1.rgb,o1.a*0.8); return;
+      float sw=fract(s/46.0-uTime*0.42*uDir), y=exp(-u*u*2.2)*(0.62+0.85*exp(-l_sq((sw-0.5)*7.0))); if(vNt.z>0.5){ float k=clamp(floor((vK.z-vNt.x)/vNt.y+0.5),0.0,vNt.z-1.0), e=(vK.z-vNt.x-k*vNt.y)/uU, nt=w_note(vNt.w+k); y*=1.0+1.4*exp(-e*e*2.5); } y*=vK.w; vec4 o1=leaf(vec3(1.0,0.76,0.39)*1.05,y*ig,vC.a); gl_FragColor=vec4(o1.rgb,o1.a*0.8); return;
     #endif
     float fu=max(fwidth(u),1e-3); vec3 W=mix(vC.rgb,vec3(1.0,0.93,0.82),0.55); vec4 a=l_n2(vec2(s*0.017-uTime*0.10,u*0.33+0.21),0.0), b=l_n2(vec2(s*0.055-uTime*0.24,u*0.9),0.0); float x;
     if(v<=0.0){ float lip=exp(-l_sq((abs(u)-0.93)/max(0.05,fu*0.8))), core=exp(-l_sq(u/max(0.20,fu))), st=pow(a.g,2.5)*1.6+pow(b.g,4.0)*1.4; x=(lip*0.50+core*1.25+st*(1.0-u*u)*1.0+0.012)*smoothstep(1.02,0.96,abs(u)); if(vNt.z>0.5){ float k=clamp(floor((vK.z-vNt.x)/vNt.y+0.5),0.0,vNt.z-1.0), q=(vK.z-vNt.x-k*vNt.y)/uU, nt=w_note(vNt.w+k); float r=length(vec2(q,u*uCore)), age=nt<0.0?0.0:uTime-nt; if(nt>-50.0&&age<1.0){ float R=0.42*(1.0+2.0*(1.0-exp(-age*3.0))); x+=(exp(-l_sq((r-R)/max(0.03,fwidth(r))))*2.4+exp(-r*r*22.0)*2.2)*(nt<0.0?1.0:exp(-age*3.5)*2.5); } } }
@@ -192,11 +191,11 @@ export class Way {
     if (old && old.length === I.length) { I.set(old); for (let i = 0; i < N; i++) if (I[i * 4 + 1] >= 0) I[i * 4 + 1] = -100; else if (I[i * 4 + 1] === -1) { I[i * 4] = 0; I[i * 4 + 3] = W[((i >> 9) * 2 * COLS + (i & 511)) * 4 + 1]; } }
     const tex = (d: Float32Array, h: number) => { const t = new THREE.DataTexture(d, COLS, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; this.tWay = tex(W, rows * 2); this.tInk = tex(I, rows);
     const gb = (i: number) => ({ get value() { return (ctx.pipeline as any)?.gbuf?.textures?.[i] ?? null; }, set value(_v: any) {} });
-    this.U = { ...uniforms, tWay: { value: this.tWay }, tInk: { value: this.tInk }, uHd: { value: this.hd }, uHf: { value: this.hf }, uCore: { value: k.core }, uSpill: { value: k.spill }, uU: { value: k.scale }, uDir: { value: 1 }, uBox: { value: new THREE.Vector2(...k.box) }, uTone: { value: new THREE.Vector3(...k.tone) }, tPrev: frameUniform(ctx), tLinC: depthUniform(ctx), tLit: gb(0), tNrm: gb(1), tAlb: gb(2), uFoot: { value: Math.min(0.45, (realm.physics.hover ?? 0.6) * 0.6) }, uLn: { value: this.ln }, uNl: { value: this.nl }, uSp: { value: new THREE.Vector4(k.spray[0], k.spray[1], k.spray[2], 0) } };
+    this.U = { ...uniforms, ...himUniforms(ctx), tWay: { value: this.tWay }, tInk: { value: this.tInk }, uHd: { value: this.hd }, uHf: { value: this.hf }, uCore: { value: k.core }, uSpill: { value: k.spill }, uU: { value: k.scale }, uDir: { value: 1 }, uBox: { value: new THREE.Vector2(...k.box) }, uTone: { value: new THREE.Vector3(...k.tone) }, tPrev: frameUniform(ctx), tLinC: depthUniform(ctx), tLit: gb(0), tNrm: gb(1), tAlb: gb(2), uFoot: { value: Math.min(0.45, (realm.physics.hover ?? 0.6) * 0.6) }, uLn: { value: this.ln }, uNl: { value: this.nl }, uSp: { value: new THREE.Vector4(k.spray[0], k.spray[1], k.spray[2], 0) } };
     const put = (g: THREE.InstancedBufferGeometry, A: Record<string, number[] | Float32Array>, n: number, m: THREE.ShaderMaterial, order: number, name: string) => { for (const a in A) g.setAttribute(a, new THREE.InstancedBufferAttribute(A[a] instanceof Float32Array ? (A[a] as Float32Array) : new Float32Array(A[a] as number[]), 4)); g.instanceCount = n; const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; o.name = name; this.objs.push(o); return o; };
     if (seg.length && k.matter !== 'air') { /* the sheet of the ring is drawn as a veil and is not in the depth buffer: there the groove is a strip of its own, and the boxes only light what stands beside it */ const flat = k.matter === 'ice'; if (flat) put(slab(), { iSeg: seg, iInf: inf, iNote: note }, seg.length / 4, fxMaterial(ctx.U, { name: 'wayFlat', blend: 'premul', uniforms: this.U, defines: { FLAT: '' }, vertex: GROUND_V, fragment: ground(MATTER.ice, '') }), 11, 'wayFlat');
       const m = fxMaterial(ctx.U, { name: 'wayGround', blend: 'premul', side: THREE.BackSide, uniforms: this.U, vertex: GROUND_V, fragment: ground(flat ? LAMP : MATTER[k.matter], k.matter === 'swell' ? WATER : '') }); /* the ground that lies in front of the back of the box is ours; what is hidden costs nothing */ m.depthFunc = THREE.GreaterDepth; put(box(), { iSeg: seg, iInf: inf, iNote: note }, seg.length / 4, m, 12, 'wayGround'); }
-    if (sA.length) put(wave(), { iSeg: sA, iInf: iA, iNote: nA }, sA.length / 4, fxMaterial(ctx.U, { name: 'wayAir', blend: 'premul', defines: k.matter === 'air' ? {} : k.matter === 'grass' ? { LAND: '', LIFT: '0.46' } : { LAND: '' }, uniforms: this.U, vertex: AIR_V, fragment: AIR_F }), 19, 'wayAir');
+    if (sA.length) put(wave(), { iSeg: sA, iInf: iA, iNote: nA }, sA.length / 4, fxMaterial(ctx.U, { name: 'wayAir', blend: 'premul', defines: k.matter === 'air' ? {} : k.matter === 'grass' ? { LAND: '', LIFT: '0.74' } : { LAND: '' }, uniforms: this.U, vertex: AIR_V, fragment: AIR_F }), 19, 'wayAir');
     if (k.matter === 'grass') this.meadow = new Meadow(ctx, realm, this, GLSL);
     const n = Math.round(k.spray[0] * (lv >= 2 ? 1 : lv === 1 ? 0.6 : 0.35)), R = new Float32Array(n * 4); let r = 77; for (let i = 0; i < n * 4; i++) R[i] = (r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     put(g, { iR: R }, n, fxMaterial(ctx.U, { name: 'waySpray', blend: 'add', uniforms: this.U, vertex: SPRAY_V, fragment: SPRAY_F }), 20, 'waySpray');
@@ -205,7 +204,7 @@ export class Way {
   note(l: Line, i: number, o: THREE.Vector3) { return l.at(l.first + i * l.span, o); }
   private tangent(l: Line, s: number, o: THREE.Vector3) { l.at(s + l.ds * 0.6, o); l.at(s - l.ds * 0.6, _c); return o.sub(_c).normalize(); }
   /** height of the ground beside a sample: near by its slope, further out by asking */
-  private under(l: Line, i: number, off: number) { const P = l.P, S = l.S, x = S[i * 4] * off, z = S[i * 4 + 1] * off, y = P[i * 3 + 1] - S[i * 4 + 2] * x - S[i * 4 + 3] * z; if (Math.abs(off) < 2.5 * this.kind.scale || l.A[i] > 1) return y; const g = this.realm.ground(_a.set(P[i * 3] + x, y + 1.6, P[i * 3 + 2] + z)); return g ? g.y : y; }
+  private under(l: Line, i: number, off: number) { const P = l.P, S = l.S, x = S[i * 4] * off, z = S[i * 4 + 1] * off, y = P[i * 3 + 1] - S[i * 4 + 2] * x - S[i * 4 + 3] * z; if (Math.abs(off) < 2.5 * this.kind.scale || l.A[i] > 1) return y; /* the slope is a poor guide far out: ask from his own height, or a ring that only knows what is above it says nothing and the line gets teeth */ const g = this.realm.ground(_a.set(P[i * 3] + x, Math.max(y + 1.6, this.ctx.player.pos.y), P[i * 3 + 2] + z)); return g ? g.y : y; }
   /** writes one sample for good */
   write(l: Line, i: number, off: number, time: number, press: number) { const I = this.ink, g = (l.from + i) * 4; if (I[g + 1] === -1 || I[g + 2] < 0.2) { I[g] = l.A[i] > 0.6 ? 0 : off; I[g + 3] = this.under(l, i, I[g]); I[g + 2] = press; } else I[g + 2] = Math.max(I[g + 2], press); I[g + 1] = time; this.tInk.needsUpdate = true; }
   update(dt: number) {
@@ -213,7 +212,7 @@ export class Way {
     for (const l of lines) { l.s = l.near(p.pos); const w = l.d * (l === this.mine ? 0.7 : 1); if (w < bd) { bd = w; best = l; } } if (best && best.d > k.reach) best = null; if (best !== this.mine) { this.mine = best; if (best) best.last = -1; }
     for (const l of lines) {
       const mine = l === best, near = smooth(k.reach, k.reach * 0.55, l.d), left = (l.dir > 0 ? l.len - l.s : l.s) / u; this.tangent(l, l.s, _b); if (sp > 3) { const a = _b.dot(p.vel) / sp; if (a > 0.35) l.want = 1; else if (a < -0.35) l.want = -1; } if (this.cold) l.dir = l.want; const flip = l.want !== l.dir && left > 4;
-      const on = (mine ? 1 : 0.45 * smooth(60 * u, 30 * u, l.d)) * near; l.on = this.cold ? on : l.on + clamp(on - l.on, -dt * 1.5, dt * 1.5); const goal = flip ? 0 : (k.lead[0] + k.lead[1] * sp + Math.min(Math.max(0, p.pos.y - l.P[Math.round(l.s / l.ds) * 3 + 1]), 90 * u) * 5) * (mine ? 1 : 0.6); if (this.cold) l.F = 14 * u; else l.F += clamp((goal - l.F) * Math.min(1, dt * 2.4), -dt * 150 * u, dt * (52 * u + sp * 0.8 + goal * 0.5)); if (flip && l.F < 3 * u) { l.dir = l.want; l.last = -1; }
+      const on = (mine ? 1 : 0.45 * smooth(60 * u, 30 * u, l.d)) * near; l.on = this.cold ? on : l.on + clamp(on - l.on, -dt * 1.5, dt * 1.5); const high = Math.min(Math.max(0, p.pos.y - l.P[Math.round(l.s / l.ds) * 3 + 1] - 6 * u), 90 * u); /* from high up he sees only what lies far ahead: the light reaches there */ const goal = flip ? 0 : (k.lead[0] + k.lead[1] * sp + high * 11) * (mine ? 1 : 0.6); if (this.cold) l.F = 14 * u + high * 8; else l.F += clamp((goal - l.F) * Math.min(1, dt * 2.4), -dt * 150 * u, dt * (52 * u + sp * 0.8 + goal * 0.5)); if (flip && l.F < 3 * u) { l.dir = l.want; l.last = -1; }
     }
     const O = this.row; for (let i = 1; i < O.length; i++) { const l = O[i]; let j = i - 1; while (j >= 0 && O[j].on < l.on) { O[j + 1] = O[j]; j--; } O[j + 1] = l; } for (let j = 0; j < HEADS; j++) { const l = O[j]; if (l && l.on > 0.004) { this.hd[j].set(l.index, l.s, l.dir, l.on); this.hf[j] = l.F; } else this.hd[j].set(-1, 0, 1, 0); }
     if (O[0]) { const l = O[0]; this.U.uDir.value = l.dir; this.ln.set(l.from, l.ds, l.M, l.len); this.nl.set(l.first, l.span, Math.max(1, l.path.count), l.base); }
@@ -225,8 +224,8 @@ export class Way {
     const q = smooth(k.wide, k.wide * 0.6, Math.abs(off)) * smooth(7 * u, 3.2 * u, Math.abs(up)) * smooth(5 * u, 1.5 * u, lost) * (p.speed > 1.5 ? 1 : 0);
     if (dt > 0 && q > 0.03 && !p.frozen) { const a = l.last, far = Math.abs(i - a) * l.ds > Math.max(12 * u, p.speed * dt * 3); if (a < 0 || far) { l.run = 0; l.last = i; } else if (i !== a) { const st = i > a ? 1 : -1, o0 = this.lastOff; for (let j = a + st; ; j += st) { l.run += l.ds; const f = (j - a) / (i - a), pen = q * smooth(0, 9 * u, l.run) * (0.80 + 0.45 * Math.min(1, Math.abs(p.carve))); this.write(l, j, o0 + (off - o0) * f, now, pen); if (q > 0.5 && l.path.count) { const n = Math.round((j * l.ds - l.first) / l.span); if (n >= 0 && n < l.path.count && Math.abs(j * l.ds - l.first - n * l.span) <= l.ds * 0.51) this.cross?.(l.base + n); } if (j === i) break; } l.last = i; } } else if (q <= 0.03) l.last = -1; this.lastOff = off;
     // the light in front of him starts at his board and finds back to the path
-    const bend = clamp(Math.abs(off) * 3.2, 26 * u, 130 * u), n = Math.ceil(bend / l.ds), a = l.dir > 0 ? i : Math.max(0, i - n), b = l.dir > 0 ? Math.min(l.M, i + n) : i, reachable = Math.abs(off) < 90 * u; if (this.aim && (this.aim !== l || a > this.aimA || b < this.aimB)) this.rest(this.aim === l ? (l.dir > 0 ? 0 : a) : 1, this.aim === l ? (l.dir > 0 ? b : l.M) : 0); const step = Math.max(1, Math.round(n / 14)); let y0 = 0, y1 = 0, from = a - 1; let any = false;
-    for (let j = a; j <= b; j++) { const g = (l.from + j) * 4; if (I[g + 1] !== -1) continue; const x = Math.abs(j - i) * l.ds, o = reachable && l.A[j] < 0.6 ? off * (1 - smooth(0, bend, x)) : 0; I[g] = o; if (Math.abs(o) < 2.5 * u) I[g + 3] = this.under(l, j, o); else { /* asked only now and then */ if (j > from || from < a) { const e = Math.min(b, j + step), oe = off * (1 - smooth(0, bend, Math.abs(e - i) * l.ds)); y0 = from < a ? this.under(l, j, o) : y1; y1 = this.under(l, e, oe); this.y0 = j; from = e; } const f = from > this.y0 ? (j - this.y0) / (from - this.y0) : 0; I[g + 3] = y0 + (y1 - y0) * f; } any = true; }
+    const bend = clamp(Math.abs(off) * 3.2, 26 * u, 130 * u), n = Math.ceil(bend / l.ds), a = l.dir > 0 ? i : Math.max(0, i - n), b = l.dir > 0 ? Math.min(l.M, i + n) : i, reachable = Math.abs(off) < 90 * u, lean = smooth(10 * u, 4 * u, Math.abs(up)); /* high in the air he has no line under him: it lies where it was laid, and leans to him as he comes down */ if (this.aim && (this.aim !== l || a > this.aimA || b < this.aimB)) { const pen = q > 0.03; /* only while he writes does the line keep the place where he passed it */ this.rest(this.aim === l ? (pen && l.dir > 0 ? 0 : a) : 1, this.aim === l ? (pen && l.dir < 0 ? l.M : b) : 0); } const step = Math.max(1, Math.round(n / 14)); let y0 = 0, y1 = 0, from = a - 1; let any = false;
+    for (let j = a; j <= b; j++) { const g = (l.from + j) * 4; if (I[g + 1] !== -1) continue; const x = Math.abs(j - i) * l.ds, o = reachable && l.A[j] < 0.6 ? off * lean * (1 - smooth(0, bend, x)) : 0; I[g] = o; if (Math.abs(o) < 2.5 * u) I[g + 3] = this.under(l, j, o); else { /* asked only now and then */ if (j > from || from < a) { const e = Math.min(b, j + step), oe = off * lean * (1 - smooth(0, bend, Math.abs(e - i) * l.ds)); y0 = from < a ? this.under(l, j, o) : y1; y1 = this.under(l, e, oe); this.y0 = j; from = e; } const f = from > this.y0 ? (j - this.y0) / (from - this.y0) : 0; I[g + 3] = y0 + (y1 - y0) * f; } any = true; }
     if (any) this.tInk.needsUpdate = true; this.aim = l; this.aimA = a; this.aimB = b;
   }
   private lastOff = 0; private y0 = 0; /** he has crossed note i (number in the whole world) */ cross: ((i: number) => void) | null = null;
