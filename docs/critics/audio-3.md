@@ -1,0 +1,14 @@
+# Score and sound, independent critic (a feared composer and mixer), round 3, judged from drawings and measurements only
+Blind, the film of round 2 against round 3: **round 3 preferred.** "The flute theme at 14-22 s stands as clean separate lines and the heartbeat section has real air, while the other smears sustained material under almost everything before 47 s." (Round 2 has the deeper hushes, -32 LUFS at 16 s and -40 at 37 s: "2 should steal them".)
+Scores: arc and silence 7, voice 8, low end 6, spectrum 6, awakenings 7, melody and harmony 8, rhythm 6, variety between the worlds 7, loudness and hygiene 8, originality 8; average 7.1 (round 2: 6.4), WOWED: no.
+1. **The climax:** the tune drowns when everybody plays (note 2 stands 0 dB over competing pitches, notes 6, 1, 3, 4 only 2-4 dB). At least +8 dB for every note: horns and choir in octaves on the tune, everything else 4 dB down, no pads doubling neighbouring scale tones.
+2. **Epilogue:** the eighth note arrives together with "It was you" and shares the moment. Speak first, the B 0.8 s after "you", alone, unbroken for 4 s. (But see the bold move.)
+3. **Awakenings:** one miracle in five costumes: breath at the same second, hit at -10, plateau at -16, drums at bar 5. The sea has NO impact at all, only a swell of 8 s; the garden blooms upwards from one kora note; the slam for two worlds at most.
+4. **Bar 5:** the arrival sags in the garden (-16.7 to -17.8) and barely moves in the desert. Garden bar 5 at -15 with shimmer at 6-10 kHz.
+5. **Film, 14.4 and 21.4 s:** the narrator overlaps the flute's entry and steps on its held seventh note. Flute at 15.0 s, held in full, intro_4 at 23.2 s; the tear at 38.3 s gets under a second before speech: intro_7 at 40.5 s.
+6. **Speech over event, song and drums** (Deep 9-15 s, Nave 21.5-24 s, Garden 27.5-31 s): every line out of the event and its first two bars.
+7. **Rhythm is a sequencer, not worshippers:** kick jitter 0.2 ms, hands 1.5 ms. Hands +-8 ms and 3 dB of scatter; the cathedral's four-on-the-floor becomes a great drum on 1 and 3.
+8. **Spectrum after the event:** a slab at 40-100 Hz. Pads high-passed at 120 Hz, the sub ducks 4 dB between pulses, beds -3 dB at 2-4 kHz. "Near the heart" at -24 LUFS, so that the hush before the miracle exists. Five unexplained bursts above 9 kHz.
+**Protect:** the B never written before `eye.drop`, and the bar in the Deep where it should be. The lone flute when the stars light. The total stop at 47.7-49.8 s.
+**The one bold move:** MAKE THE PLAYER SING THE EIGHTH NOTE. After the seventh, everything waits, and a close, dry, human B sounds only while their hand is held there. "Then *It was you* is something they did, not something they are told."
+Nobody can know before a human has listened whether the flute, choir and voice sound alive or like a good sample library, "and therefore whether that B raises the hair on anyone's neck".
