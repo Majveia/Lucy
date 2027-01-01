@@ -22,7 +22,7 @@ uniform samplerCube tSkyC; uniform vec4 uEyeT; /* flow time, rose angle, ignitio
 #define DH 1.6
 #define DA 1.2
 #define DR 2.60
-#define DZ 0.10
+#define DZ 0.042
 /* lead lines (x), glass (y) and pane index (z) of the rose, in polar coordinates */
 float rLine(float d, float w){ return 1.0-smoothstep(w*0.45,w*1.55,abs(d)); }
 vec3 rose(float rho, float ph, out float pane){
@@ -80,7 +80,7 @@ void skin(vec3 q, vec3 l, float fp, out vec3 em, out float al){
   em*=mix(1.0,0.42,smoothstep(4.1,4.85,rho)); float cov=env*clamp(0.30+0.36*lane*gap+0.26*min(fib,2.0)*gap,0.0,0.985); em*=env; al=max(al,cov); }
 /* above and below the skin hangs what the heat lifts off: wisps, never a ruler's edge */
 void haze(vec3 q, vec3 l, out vec3 em, out float dn){ em=vec3(0.0); dn=0.0; float rho=length(q.xz); float env=smoothstep(RI-0.02,RI+0.30,rho)*(1.0-smoothstep(3.1,4.15,rho)); if(env<0.004) return; float a=atan(q.z,q.x)/L_TAU, om=EOM*pow(rho,-1.5)/L_TAU; vec3 c=vec3(a*3.0-0.09*uEyeT.x*om*3.0,rho*0.9,0.3); float n=l_n3(c).r, m=l_n3(vec3(a*13.0-uEyeT.x*0.012,rho*2.6+n*0.2,0.7)).r; float hh=blade(rho)*(0.25+2.6*l_sq(max(n-NM+0.18,0.0)/0.36)*(0.35+1.3*m)); float y=q.y/hh, v=exp(-y*y); if(v<0.01) return;
-  float gs=beam(q,rho,l), ig=smoothstep(rho-0.35,rho+0.55,uEyeT.z), fall=pow(RI/rho,2.4); em=l_kelvin(3300.0*pow(RI/rho,1.2)*gs)*mix(0.62*mix(0.80,1.0,uEyeS.z),1.6,uEyeS.y*uEyeS.y)*fall*pow(gs,2.9)*ig*env*v*DZ*(0.3+1.4*m); dn=env*v*(0.20+0.6*m); }
+  float gs=beam(q,rho,l), ig=smoothstep(rho-0.35,rho+0.55,uEyeT.z), fall=pow(RI/rho,2.4); em=l_kelvin(3300.0*pow(RI/rho,1.2)*gs)*mix(0.62*mix(0.80,1.0,uEyeS.z),1.6,uEyeS.y*uEyeS.y)*fall*pow(gs,2.9)*ig*env*v*DZ*(0.3+1.4*m); dn=env*v*(0.09+0.28*m); }
 
 /* resolved stars for paths that wind around the mass: a point seen through this lens is a hair along the circle. J1, J2 = change of the direction per pixel, across and along the circle */
 vec3 farStars(vec3 d, vec3 J1, vec3 J2, float dens){ vec2 e=l_octEnc(d)*120.0; vec2 c=floor(e); vec3 h=l_hash32(c+300.0); if(h.z<dens) return vec3(0.0); vec2 sp=c+0.15+0.7*h.xy; vec3 s=l_octDec(sp/120.0)-d; float a=dot(J1,J1), b=dot(J1,J2), g=dot(J2,J2), D=max(a*g-b*b,1e-14), x=dot(J1,s), y=dot(J2,s); vec2 o=vec2(g*x-b*y,a*y-b*x)/D; float len=clamp(0.0016/sqrt(max(g,1e-12)),0.6,7.0); float F=0.05+1.5*pow((h.z-dens)/(1.0-dens),7.0); return mix(vec3(1.0,0.78,0.52),vec3(0.62,0.76,1.0),fract(h.z*37.0))*F*exp(-o.x*o.x*2.6-l_sq(o.y/len)); }
