@@ -6,7 +6,7 @@ import { SKIN_GLSL, type Ocean } from './ocean';
 
 /**
  * The one line his board draws on the glass: a hair of foam, warm where he stands, cold light where he was. It follows his true path
- * (rest space of the waves, so swells and rings carry it), runs together to nothing, and never wider than a hand.
+ * (rest space of the waves, so swells and rings carry it), runs together to nothing, opening into two faint edges like the wake of a swan, and gone within a second and a half.
  */
 const N = 150, STEP = 0.85, LIFE = 6.5;
 export class Line {
@@ -14,12 +14,12 @@ export class Line {
   constructor(private ctx: Ctx, ocean: Ocean) {
     const g = new THREE.BufferGeometry(), I: number[] = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } this.A = new THREE.BufferAttribute(this.p, 4); this.B = new THREE.BufferAttribute(this.q, 4); this.A.setUsage(THREE.DynamicDrawUsage); this.B.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute('aA', this.A); g.setAttribute('aB', this.B); g.setIndex(I);
     this.mesh = new THREE.Mesh(g, fxMaterial(ctx.U, { name: 'sea.line', blend: 'premul', side: THREE.DoubleSide, uniforms: ocean.uniforms, vertex: SKIN_GLSL + /* glsl */ `attribute vec4 aA,aB; /* rest xz, side vector | born, metres along, strength, side */ varying vec4 vC; varying float vW1; varying vec3 vP;
-void main(){ float W=0.62; vec2 p=aA.xy+aA.zw*W; Sea S; vec3 d=seaSkin(p,0.3,S); vec3 w=vec3(p.x,0.0,p.y)+d; vec3 v=uCam-w; float D=length(v); w+=v/D*min(0.10+0.012*D,D*0.4); vC=vec4(aB.w*W,aB.y,uTime-aB.x,aB.z); vW1=D*2.0*uCamNF.z/uRes.y; vP=w; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); }`,
+void main(){ float W=1.50; vec2 p=aA.xy+aA.zw*W; Sea S; vec3 d=seaSkin(p,0.3,S); vec3 w=vec3(p.x,0.0,p.y)+d; vec3 v=uCam-w; float D=length(v); w+=v/D*min(0.10+0.012*D,D*0.4); vC=vec4(aB.w*W,aB.y,uTime-aB.x,aB.z); vW1=D*2.0*uCamNF.z/uRes.y; vP=w; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.0); }`,
       fragment: /* glsl */ `uniform sampler2D tWater; uniform vec3 uMoonE; uniform vec4 uAx; varying vec4 vC; varying float vW1; varying vec3 vP;
 void main(){ float x=vC.x, s=vC.y, t=vC.z, k=vC.w*smoothstep(${LIFE.toFixed(1)},${(LIFE * 0.45).toFixed(1)},t); if(k<=0.003) discard; vec4 n=textureLod(tNoise2,vec2(s*0.031,0.37),0.0), m=textureLod(tNoise2,vec2(s*0.21,x*0.9+0.1),0.0); vec4 w=texture(tWater,vec2(x*0.42+0.5,s*0.16));
-  x+=(n.r-0.5)*0.10*min(t,1.5); float px=vW1*0.75; /* the seam */ float D=distance(uCam,vP), w0=(0.0058+0.0026*t)*mix(0.42,1.0,smoothstep(2.0,9.0,D)), wd=sqrt(w0*w0+px*px), c=exp(-l_sq(x/wd))*min(w0/wd*2.2,1.0); float bead=mix(1.0,0.10+1.55*smoothstep(0.36,0.66,m.r*0.62+w.r*0.38),smoothstep(0.03,0.7,t)); float foam=c*bead*exp(-t*0.34)*1.2;
-  /* foam that still boils under his heel */ float hl=exp(-t*5.0)*smoothstep(0.17,0.02,abs(x)+0.12*(m.g-0.5))*(0.35+0.9*w.r); /* two edges of the cut, opening like a slow pair of compasses */ float e0=0.030+0.060*t, w1=0.006+0.004*t, wf=sqrt(w1*w1+px*px), ed=exp(-l_sq((abs(x)-e0)/wf))*w1/wf*exp(-t*0.75)*smoothstep(0.05,0.4,t);
-  float fr=clamp(foam+hl*0.9+ed*0.35,0.0,1.0); vec3 V=normalize(uCam-vP); float to=max(dot(-V,vec3(uAx.x,0.0,uAx.y)),0.0); vec3 lit=vec3(0.86,0.93,1.0)*uMoonE*(0.10+0.16*to*to*to); vec3 cold=mix(vec3(0.05,0.55,1.0),vec3(0.35,0.95,1.0),c), warm=vec3(1.0,0.78,0.46); float ember=exp(-t*2.2); vec3 gl=mix(cold,warm,ember)*(c*(0.55*exp(-t*0.30)+0.75*ember)*(0.45+0.8*bead)+0.030*exp(-abs(x)/0.09)*exp(-t*0.55)+ed*0.16);
+  x+=(n.r-0.5)*0.10*min(t,1.5); float px=vW1*0.75; /* the seam */ float D=distance(uCam,vP), w0=(0.0058+0.0026*t)*mix(0.42,1.0,smoothstep(2.0,9.0,D)), wd=sqrt(w0*w0+px*px), c=exp(-l_sq(x/wd))*min(w0/wd*2.2,1.0); float bead=mix(1.0,0.06+1.55*smoothstep(0.38,0.66,m.r*0.62+w.r*0.38),smoothstep(0.0,0.10,t)); float foam=c*bead*exp(-t*1.1)*0.75; /* towards the lens it goes out: a line that runs out of the picture is a ruler */ k*=mix(0.05,1.0,smoothstep(3.0,8.5,D));
+  /* foam that still boils under his heel */ float hl=exp(-t*5.0)*smoothstep(0.17,0.02,abs(x)+0.12*(m.g-0.5))*(0.35+0.9*w.r); /* two edges of the cut, opening like a slow pair of compasses */ float e0=0.035+0.95*t, w1=0.007+0.010*t, wf=sqrt(w1*w1+px*px), ed=exp(-l_sq((abs(x)-e0)/wf))*w1/wf*exp(-t*1.5)*smoothstep(0.02,0.16,t)*(0.35+0.9*m.r);
+  float fr=clamp(foam+hl*0.9+ed*0.35,0.0,1.0); vec3 V=normalize(uCam-vP); float to=max(dot(-V,vec3(uAx.x,0.0,uAx.y)),0.0); vec3 lit=vec3(0.86,0.93,1.0)*uMoonE*(0.10+0.16*to*to*to); vec3 cold=mix(vec3(0.05,0.55,1.0),vec3(0.35,0.95,1.0),c), warm=vec3(1.0,0.78,0.46); float ember=exp(-t*2.2); vec3 gl=mix(cold,warm,ember)*(c*(0.20*exp(-t*0.9)+0.34*ember)*bead+0.018*exp(-abs(x)/0.09)*exp(-t*1.2)+ed*0.10);
   vec3 L=lit*fr+gl*0.62; gl_FragColor=vec4(L*k,fr*0.75*k); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.mesh.name = 'line';
   }
   /** x, z: where his board touches (rest space); k: how firmly it touches */
