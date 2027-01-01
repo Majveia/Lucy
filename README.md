@@ -23,14 +23,14 @@ A recent desktop or mobile browser with hardware acceleration. Put on headphones
 | Fly, carve | mouse steers, `W A S D` | left thumb anywhere | left stick |
 | Look | mouse | right thumb | right stick |
 | Surge | hold `Shift` or right button | push the thumb past the ring | RT |
-| Leap, rise | `Space`, hold to rise | double tap, hold to rise | A |
+| Leap, rise | `Space`, hold to rise | leap button, hold to rise | A |
 | Dive | `C` | look down and go | LT |
-| Sing | click or `F` | tap | X or B |
+| Sing | click or `F` | sing button or tap | X or B |
 | Tricks | `Q` `E` roll, `R` flip, `X` spin | flick | bumpers, Y |
 | Photo mode | `P` | two resting fingers | Back |
 | Menu | `Esc` | top corner | Start |
 
-One hand is enough: hold the left mouse button to go, the right one to surge, or use the arrow keys alone. Captions, volume, quality, sensitivity, inverted look and left-handed touch are in the menu.
+The whole interface is one ring: it stands over the name of a place, rests in the corner, lies under your thumb, opens into the menu and flattens into the scale of the lens. One hand is enough: hold the left mouse button to go, the right one to surge, or use the arrow keys alone. Captions, volume, quality, sensitivity, inverted look and left-handed touch are in the menu.
 
 ## The worlds
 
@@ -50,10 +50,16 @@ One hand is enough: hold the left mouse button to go, the right one to surge, or
 - **Ray and path tracing, honestly.** Browsers offer no hardware ray tracing. What is path traced here is baked offline by small path tracers in `tools/` (the cathedral's light, for example). What is ray traced at run time is marched in shaders: the bending of light around the black hole, clouds, water, glass.
 - **Worlds.** Physically based atmosphere, FFT ocean, wind-driven grass and trees, sculpted statues, all generated or baked by the programs in `tools/`.
 - **Rider.** A procedural character: inverse kinematics on a moving board, cloth for cape and ribbons, one continuous motion model from surfing to gliding, flying and diving.
-- **Music.** A score in the Ethiopian tizita mode, synthesised in `tools/audio`, arranged live: every world adds its song to the others. Spatial sound with HRTF and a reverb per world.
+- **Music.** A score in the Ethiopian tizita mode, synthesised in `tools/audio`, arranged live: every world adds its song to the others. Spatial sound with HRTF, and a room per world computed by an audio processor of its own.
 - **Other travellers.** Where the host supports it, everyone who has the same page open appears as a light in the sky. No names, no chat.
 
-`docs/BIBLE.md` is the vision and the contracts between modules, `docs/STATUS.md` the state of every part, `docs/CRITIC.md` the brief for the reviewer who is never pleased.
+- **Judging.** Every part goes through rounds: a fresh builder, then a separate critic who sees old and new side by side without knowing which is which and scores the better one against the best games and films. Verdicts, blind results and marks are in `docs/critics/`, unedited.
+
+`docs/BIBLE.md` is the vision and the contracts between modules, `docs/STATUS.md` the state of every part, `docs/CRITIC.md` the brief for the critic who is never pleased.
+
+## What has not been tested
+
+Everything was built and checked in a software renderer, without a graphics card, a loudspeaker or a real phone. The frame rate on real hardware and the sound as heard by a human are open questions; the menu shows frame rate, resolution and graphics card of the last seconds of play.
 
 ## Credits and licences
 
