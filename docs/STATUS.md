@@ -14,21 +14,23 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 - The user's plan also has a weekly limit (reached on 23 and 25 December; it starts again on Thursdays, 06:00 UTC, next on 7 January). At full speed a week holds about eight five-hour windows. A scheduled check-in that fires into a limit is lost: arm the next one early in the turn, a few minutes after the window ends.
 - The lead's own scripts: `tools/lead/page.sh [<commit>:<file> …]` builds from what is committed (older files in place of parts that lost) and serves port 5190, `tools/lead/full.sh` tests the whole journey (13 minutes), `tools/lead/diff.py <old dist> <new dist>` lists what goes to the page.
 
+- The user has a build guide of their own (skill `legendary-build`): one unforgettable thing first; a build that runs at every step; look, compare, play, fix; harsh blind critics; stop a part when two rounds in a row change little; **target machine: a laptop with an RTX 3060**, and phones; reports in a few short lines (what is new and how to open it, what is still weak, what could not be checked, the one change that would lift it most next).
+
 ## Parts
 | part | brief | state |
 |---|---|---|
 | engine, travel, other visitors | – | done |
 | narration (33 lines) | – | done |
-| The Deep | deep | round 6 on the page (critics/deep-6.md, 6.7); round 7 landing since 1 January 23:03: the whale as the only cold light in the universe, a ceiling of stars over the first flight |
+| The Deep | deep | round 6 on the page (critics/deep-6.md, 6.7); round 7 landing (snapshot d17f772): the whale as the only cold light in the universe, a ceiling of stars over the first flight |
 | First Night, intro, story, epilogue | night-story | round 7 (ONE CIRCLE) on the page; as a whole film preferred blind 7.3 to 6.3 (critics/film-7.md); round 8 running since 2 January 00:06 (docs/orders/film-8.md): THE PLAYER SINGS THE EIGHTH NOTE in the epilogue, her fingertips reach the rim once |
-| rider | rider | round 7 (hand axe of obsidian, torn mantle) on the page; 2 of 5, 5.2 (critics/rider-7.md); round 8 running since 1 January 23:00: one calligraphic S, deep folds, one gold border |
+| rider | rider | round 7 on the page; 2 of 5, 5.2 (critics/rider-7.md); round 8 landing (snapshot d17f772): one calligraphic S, deep folds, one gold border, stars leaving the hem |
 | score and sound | audio | round 2 on the page; round 3 landed (6ba6691): ONE THEME OF EIGHT NOTES, the last one missing until the Eye; preferred blind from drawings, 7.1 (critics/audio-3.md). Next: the player sings the eighth note in the epilogue (docs/orders/film-8.md, running), then climax 8 dB clearer on the tune, awakenings more different, human timing |
 | controls, camera, interface | flow-ui | round 5 (one living astrolabe) on the page; 7 of 8, 7.0 (critics/ui-5.md); round 6 to start: one instrument that unfolds, sunlight-proof lines, names |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
 | The Nave | nave | round 6 on the page; 2 of 3, 7.1 (critics/nave-6.md); round 7 running since 1 January 23:52: ash, and the light changes what it touches |
 | The Mirror Sea | sea | round 6 (a true mirror) on the page; 4 of 4, 7.0 (critics/sea-6.md); round 7 to start: a surface that remembers, the reflection whose eye stays open |
 | The Garden | garden | round 5 (the tree lights the world) on the page; 3 of 4, 7.1 (critics/garden-5.md); round 6 to start: the doorway as the single sacred light in every view |
-| The Dust | dunes | round 4 on the page (critics/dunes-4.md, 6.9); round 5 landing since 1 January 23:03: the walker eclipses the sun |
+| The Dust | dunes | round 4 on the page (critics/dunes-4.md, 6.9); round 5 landing (snapshot d17f772): the walker eclipses the sun |
 | Inside the Eye | eye | round 6 (the people are the light) on the page; 6 of 8, 7.0 (critics/eye-6.md); round 7 to start: the people as the ONLY light, a wave of recognition |
 | paths of light, song | threads | round 5 landed 2 January 00:05 (e0ffe49): standing waves of his song in every world, a gold thread with one-stroke notes; to judge with the finished rider 8 (docs/orders and critics/threads-2.md) |
 | doors, tunnel | threads | round 4 on the page; 6 of 6, doors 7.6, tunnel 6.8 (critics/threads-2.md); notes file docs/notes/doors.md missing; to do: the dark side bars near the exit, wood-grain moire of the sand, fringes on open doors |
@@ -49,6 +51,6 @@ Fresh agent (`model: sonnet`), the prompt of `CRITIC.md` verbatim, neutral file 
 - `tools/check/memory.mjs <base url> start,deep,nave,… --q high`: graphics memory per world (25 December: 150 to 470 MB at 1280x720, high). `tools/check/heap.mjs <base url> 150 1280 720`: main memory while the film runs.
 
 ## Preview page
-- Private artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`: the whole journey, updated 1 January, 23:17 UTC (07748cb with src/play/fx and src/play/sparks.ts from fbc33af). Build, test and compare with the scripts in `tools/lead/`, send only what changed to the same slug and remove stale files.
+- Artifact "LUCY", slug `718f2911-7196-418b-9000-029cfa5539e8`. **The user made it PUBLIC on 2 January 2027**: every update is seen by everyone with the link at once. Only builds that have passed `tools/lead/full.sh` go there; every saving call needs `shared_live: "public"` and `artifact_title: "LUCY"`. The credits in the menu (sound) and `credits.txt` must stay: the ElevenLabs free plan asks for attribution and allows no commercial use. State of the page: 07748cb with src/play/fx and src/play/sparks.ts from fbc33af, plus the credits (9382f6c).
 - `src/core/stats.ts`: frame rate, resolution and GPU stand in the open menu only (values of the last seconds of play; the key left of 1 pins the line), because this container has no GPU.
 - Preview from HEAD with older parts: build, then `git show <commit>:<file> > <out>/<file>` for parts whose next round is half done, and `npx vite build` again in the out dir. Everything binary must go through `loadBytes()`: a direct `fetch('….bin')` works in dev and is a 404 on the page (check the server log for 404s in every test).
