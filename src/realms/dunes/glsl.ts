@@ -74,5 +74,5 @@ vec3 lampL(vec3 w, vec3 n, float y0){ float s=0.0; for(int i=0;i<7;i++){ vec2 d=
 vec3 skyAmb(vec3 n){ vec3 uSkyUp=texelFetch(tAmb,ivec2(0,0),0).rgb, uSkyHz=texelFetch(tAmb,ivec2(1,0),0).rgb, uSkyBk=texelFetch(tAmb,ivec2(2,0),0).rgb; float up=0.5+0.5*n.y; float s=0.5-0.5*n.z; vec3 h=mix(uSkyBk,uSkyHz,s*s*(3.0-2.0*s)); return mix(h*0.5,mix(h,uSkyUp,0.62),up); }
 /* the lit dunes answer from below, on the sunward right */
 vec3 bounce(vec3 n){ float b=max(0.36+0.64*dot(n,vec3(0.50,-0.46,0.733)),0.0); return uSunC*vec3(0.60,0.43,0.31)*0.034*b*b*uGs.z; }
-vec3 shade(vec3 n, vec3 w, vec4 tt){ vec3 a=skyAmb(n)*0.75+glowC()*glowV(tt,w.y)*glowN(n,0.02)*0.8+bounce(n); return uWk.w>0.0?umbra(a,vec3(1.0),n,1.0-walkSh(w)):a; }
+vec3 shade(vec3 n, vec3 w, vec4 tt){ vec3 a=skyAmb(n)*0.75+glowC()*glowV(tt,w.y)*glowN(n,0.02)*0.8+bounce(n); return uWk.w>0.0?umbra(a,vec3(1.0),n,1.0-walkSh(w),w,1.0):a; }
 `;

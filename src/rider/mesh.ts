@@ -27,14 +27,20 @@ export async function loadRider(url: string): Promise<RiderMesh> {
     for (let k = 0; k < 3; k++) pos[i * 3 + k] = lo[k] + (qp[i * 4 + k] / 65535) * ex[k];
     let x = qn[i * 2] / 32767, y = qn[i * 2 + 1] / 32767; const z = 1 - Math.abs(x) - Math.abs(y); const t = Math.max(-z, 0); x += x >= 0 ? -t : t; y += y >= 0 ? -t : t; const l = 32767 / (Math.hypot(x, y, z) || 1); nrm[i * 4] = x * l; nrm[i * 4 + 1] = y * l; nrm[i * 4 + 2] = z * l;
   }
-  mendFingers(n, pos, bi, bw, mi, bind); thicken(n, pos, bi, bw, bind);
+  mendFingers(n, pos, bi, bw, mi, bind); thicken(n, pos, bi, bw, bind); face(n, pos, nrm, mi);
   /* what lies below the living part of the mantle is never seen: those triangles stay at home */
   const under = (i: number) => { const m = mi[i * 4 + 3], s = fd[i * 4 + 1] / 1e5; if ((m !== MAT.MANTLE && m !== MAT.LINING) || s < 0.055) return false; const th = (fd[i * 4 + 2] / 1e5) * 20; return th > 5.24 || th < 1.98 + 0.34 * (1 - Math.min(1, s / 0.36)); };
   let kept = 0; for (let t = 0; t < nt * 3; t += 3) { const a = index[t], b = index[t + 1], c = index[t + 2]; if (under(a) && under(b) && under(c)) continue; index[kept++] = a; index[kept++] = b; index[kept++] = c; }
-  const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(index.slice(0, kept) as Uint16Array, 1));
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true));
-  geo.setAttribute('aFd', new THREE.BufferAttribute(fd, 4, true)); geo.setAttribute('aUvm', new THREE.BufferAttribute(uv, 2, true));
-  geo.setAttribute('aBi', new THREE.BufferAttribute(bi, 4)); geo.setAttribute('aBw', new THREE.BufferAttribute(bw, 4, true)); geo.setAttribute('aMi', new THREE.BufferAttribute(mi, 4, true));
+  /* the bake left his chest open where the old mantle covered it, and the sky shone through at the collar: a plain dark shirt, a finger under the cuirass, closes it */
+  const SU = 24, SV = 8, m0 = SU * (SV + 1), grow = <T extends Float32Array | Int16Array | Uint8Array>(a: T, k: number) => { const b = new (a.constructor as any)((n + m0) * k) as T; b.set(a as any); return b; };
+  const gPos = grow(pos, 3), gNrm = grow(nrm, 4), gFd = grow(fd, 4), gUv = grow(uv, 2), gBi = grow(bi, 4), gBw = grow(bw, 4), gMi = grow(mi, 4), ix = new (index.constructor as any)(kept + SU * SV * 6) as Uint16Array; ix.set(index.subarray(0, kept) as Uint16Array);
+  { const Y = [1.18, 1.225, 1.27, 1.315, 1.36, 1.405, 1.45, 1.49, 1.525], A = [0.108, 0.122, 0.148, 0.160, 0.166, 0.168, 0.168, 0.150, 0.095], F = [0.078, 0.088, 0.116, 0.132, 0.138, 0.138, 0.130, 0.108, 0.070], K = [-0.105, -0.115, -0.118, -0.119, -0.120, -0.124, -0.126, -0.118, -0.095], e = 2 / 2.7, sp = (x: number) => Math.sign(x) * Math.abs(x) ** e; let q = kept;
+    for (let j = 0; j <= SV; j++) for (let i = 0; i < SU; i++) { const o = n + j * SU + i, a = (i / SU) * Math.PI * 2, sx = Math.sin(a), cz = Math.cos(a), c = (F[j] + K[j]) / 2, d = (F[j] - K[j]) / 2; gPos.set([sp(sx) * A[j], Y[j], c + sp(cz) * d], o * 3); const l = 32767 / Math.hypot(sx, cz); gNrm.set([sx * l, 0, cz * l, 0], o * 4); gFd.set([30000, 30000, 0, 30000], o * 4); const w = Math.round(255 * Math.min(1, Math.max(0, (Y[j] - 1.17) / 0.11))); gBi.set([3, 2, 0, 0], o * 4); gBw.set([w, 255 - w, 0, 0], o * 4); gMi.set([120, 128, 0, MAT.SUIT], o * 4);
+      if (j < SV) { const b = n + j * SU + ((i + 1) % SU), u = o + SU, v = b + SU; ix[q++] = o; ix[q++] = b; ix[q++] = u; ix[q++] = b; ix[q++] = v; ix[q++] = u; } } }
+  const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(ix, 1));
+  geo.setAttribute('position', new THREE.BufferAttribute(gPos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(gNrm, 4, true));
+  geo.setAttribute('aFd', new THREE.BufferAttribute(gFd, 4, true)); geo.setAttribute('aUvm', new THREE.BufferAttribute(gUv, 2, true));
+  geo.setAttribute('aBi', new THREE.BufferAttribute(gBi, 4)); geo.setAttribute('aBw', new THREE.BufferAttribute(gBw, 4, true)); geo.setAttribute('aMi', new THREE.BufferAttribute(gMi, 4, true));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); geo.boundingBox = new THREE.Box3(new THREE.Vector3(-2, -1, -2), new THREE.Vector3(2, 3, 2));
 
   const pins = (count: number, rows: number): Pin[] => {
@@ -50,7 +56,7 @@ export async function loadRider(url: string): Promise<RiderMesh> {
     for (let it = 0; it < 5; it++) { const c = out.map(q => q.p.clone()), m = out.map(q => q.n.clone()); for (let j = 0; j < rows; j++) for (let k = 1; k < count - 1; k++) { const o = j * count + k; for (const [v, w] of [[out[o].p, c], [out[o].n, m]] as const) v.copy(w[o]).multiplyScalar(0.5).addScaledVector(w[o - 1], 0.25).addScaledVector(w[o + 1], 0.25); out[o].n.normalize(); } }
     return out;
   };
-  return { geo, bind, parent, tris: kept / 3, pins };
+  return { geo, bind, parent, tris: ix.length / 3, pins };
 }
 
 /** how far the blanket reaches from the neckline, by angle: MLEN in tools/rider/kit.h */
@@ -60,6 +66,19 @@ const reach = (th: number) => { const T = Math.PI * 2, n = MLEN.length; th = ((t
 export const SEAM = { front: [2.42, 2.02], back: [-1.20, -0.02] };
 function sewn(u: number, t: number): [number, number] { const f = SEAM.front[0] + (SEAM.front[1] - SEAM.front[0]) * t, b = SEAM.back[0] + (SEAM.back[1] - SEAM.back[0]) * t, th = f + (b - f) * u, x = Math.max(0, (u - 0.72) / 0.28), top = 0.030 + (reach(SEAM.back[0]) - 0.004 - 0.030) * x * x * (3 - 2 * x), T = SEAM.front[1] + (SEAM.back[1] - SEAM.front[1]) * u, low = reach(T) * (0.90 + 0.09 * x * x * (3 - 2 * x)); const s = top + (low - top) * t; return [th, Math.min(s, reach(th) - 0.003)]; }
 
+/** The hood comes forward over his face, most above the brow, so that it lies in shadow; the smooth mask gets brow, nose, lids, mouth and chin (FACE_GLSL has the same numbers for the light); the rings on the knees are ground off. */
+function face(n: number, pos: Float32Array, nrm: Int16Array, mi: Uint8Array) {
+  const st = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, g = (x: number, s: number) => Math.exp(-(x / s) * (x / s));
+  for (let i = 0; i < n; i++) { const m = mi[i * 4 + 3], k = i * 3, X = Math.abs(pos[k]), y = pos[k + 1], z = pos[k + 2];
+    if ((m === MAT.MANTLE || m === MAT.LINING) && y > 1.60) { const top = st(1.865, 1.955, y); if (top > 0) { const q = (z - 0.005) / 0.125; pos[k + 1] += top * (0.034 * (1 - q * q) - 0.012) * (1 - 0.6 * Math.min(1, (X / 0.075) ** 2)); } const f = st(0.005, 0.105, z); if (f > 0) { pos[k + 2] += f * (0.016 + 0.034 * st(1.66, 1.88, y)); pos[k + 1] -= f * 0.010 * st(1.84, 1.95, y); } }
+    else if (m === MAT.MASK) { const t = Math.min(1, Math.max(0, (1.806 - y) / 0.06)); let h = 0.0062 * g(y - 1.8085 + 1.9 * X * X, 0.0085) * st(0.066, 0.030, X) - 0.0098 * g(X - 0.0305, 0.0165) * g(y - 1.788, 0.0125); const q = 1 - ((X - 0.03) / 0.0165) ** 2 - ((y - 1.7855) / 0.0098) ** 2; if (q > 0) h += 0.0078 * Math.sqrt(q);
+      h += 0.0185 * t * st(1.7365, 1.7435, y) * g(X, 0.0058 + 0.0052 * t) * st(1.826, 1.80, y) + 0.0058 * g(X - 0.0105, 0.005) * g(y - 1.7455, 0.0052) + 0.0045 * g(X - 0.045, 0.018) * g(y - 1.762, 0.015) + 0.0052 * g(y - 1.7195 + 45 * X * X, 0.004) * g(X, 0.019) + 0.0064 * g(y - 1.7075, 0.0046) * g(X, 0.0165) + 0.006 * g(y - 1.683, 0.01) * g(X, 0.017); pos[k + 2] += h - 0.004; }
+    /* bound in cloth he has a chest, not a relief of muscles */
+    else if (m === MAT.OBSIDIAN && y > 1.08 && y < 1.52 && X < 0.175) { const w = 0.78 * st(1.08, 1.14, y) * st(1.52, 1.44, y) * st(0.175, 0.145, X), ex = pos[k] / 0.030, ez = (z - 0.01) / 0.017, l = Math.hypot(ex, ez) || 1, x1 = (nrm[i * 4] / 32767) * (1 - w) + (ex / l) * w, y1 = (nrm[i * 4 + 1] / 32767) * (1 - w) + 0.05 * w, z1 = (nrm[i * 4 + 2] / 32767) * (1 - w) + (ez / l) * w, L = 32767 / (Math.hypot(x1, y1, z1) || 1); nrm[i * 4] = x1 * L; nrm[i * 4 + 1] = y1 * L; nrm[i * 4 + 2] = z1 * L; mi[i * 4] += (215 - mi[i * 4]) * w * 0.8; }
+    /* his trousers are cloth, not a second skin: wide at the thigh, full above the wraps, drawn in long soft folds */
+    else if (m === MAT.TROUSER) { const a = Math.atan2(z + 0.01, X - 0.10), b = 0.010 * st(0.98, 0.86, y) + 0.016 * Math.exp(-(((y - 0.70) / 0.13) ** 2)) + 0.026 * Math.exp(-(((y - 0.385) / 0.055) ** 2)), f = (0.5 + 0.5 * Math.sin(a * 5 + y * 13 + 1.1 * Math.sin(y * 9 + a * 2))) * 0.011 * st(0.97, 0.80, y) * st(0.29, 0.37, y), o = (b + f) * st(0.285, 0.345, y); pos[k] += (nrm[i * 4] / 32767) * o; pos[k + 2] += (nrm[i * 4 + 2] / 32767) * o; pos[k + 1] -= 0.25 * b * st(0.30, 0.36, y) * st(0.50, 0.42, y); }
+    else if (m === MAT.CERAMIC && y > 0.44 && y < 0.62 && X < 0.22) { const dx = X - 0.112, dy = y - 0.53, dz = z + 0.015, l = Math.hypot(dx, dy, dz) || 1, s = pos[k] < 0 ? -1 : 1; if (z > 0) { const x1 = nrm[i * 4] / 32767 * 0.25 + 0.75 * s * dx / l, y1 = nrm[i * 4 + 1] / 32767 * 0.25 + 0.75 * dy / l, z1 = nrm[i * 4 + 2] / 32767 * 0.25 + 0.75 * dz / l, L = 32767 / (Math.hypot(x1, y1, z1) || 1); nrm[i * 4] = x1 * L; nrm[i * 4 + 1] = y1 * L; nrm[i * 4 + 2] = z1 * L; } } }
+}
 /** At a hundred and fifty pixels an arm of true measure is a wire. Forearms and wrists a fifth thicker, fingers a third, each round its own bone; joints keep their place, so nothing in the pose changes. */
 function thicken(n: number, pos: Float32Array, bi: Uint8Array, bw: Uint8Array, bind: THREE.Vector3[]) {
   /* bone: from where, to where, how much thicker */ const seg = new Map<number, [THREE.Vector3, THREE.Vector3, number]>(); for (const o of [0, 16]) { const b = (i: number) => bind[i + o]; seg.set(9 + o, [b(9), b(11), 0.22]); seg.set(10 + o, [b(9), b(11), 0.22]); seg.set(11 + o, [b(9), b(11), 0.10]); for (const f of [12, 14, 16, 18, 20]) { const a = b(f), c = b(f + 1), e = c.clone().multiplyScalar(2).sub(a); seg.set(f + o, [a, c, 0.24]); seg.set(f + 1 + o, [c, e, 0.33]); } }

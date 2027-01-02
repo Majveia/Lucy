@@ -65,3 +65,7 @@ vec4 r_rim(vec3 prevW, vec3 nV, float soft, out vec3 wrap){
 /* the same light as it flashes on metal and satin where they are turned towards it */
 vec3 r_glint(vec3 nV, vec2 uv, float sharp){ if(uRim.x<=0.0) return vec3(0.0); vec4 K=texelFetch(tKey,ivec2(0),0); vec3 kc=mix(texelFetch(tKey,ivec2(1,0),0).rgb,vec3(1.04,0.99,0.93),0.28); vec2 go=(uAhead2-uv)/vec2(uRes.y/uRes.x,1.0), ld=K.xy*1.3+go/max(length(go),1e-3)*0.42; ld/=max(length(ld),1e-3); float q=saturate(dot(nV,vec3(ld*0.80,0.60))); return kc*min(1.30*pow(K.z+1.0e-5,0.31),1.30)*pow(q,sharp)*mix(0.45,1.0,uRim.w)*(1.0-0.45*K.w); }
 `;
+export const SOFT_GLSL = /* glsl */ `
+/* 0..1: how much a surface is turned to the light of the picture, seen from the lens; kc its colour and strength. For large soft forms: folds of cloth */
+float r_soft(vec3 nV, vec2 uv, out vec3 kc){ kc=vec3(0.0); if(uRim.x<=0.0) return 0.0; vec4 K=texelFetch(tKey,ivec2(0),0); kc=mix(texelFetch(tKey,ivec2(1,0),0).rgb,vec3(1.06,0.98,0.88),0.25)*min(1.30*pow(K.z+1.0e-5,0.31),1.30); vec2 go=(uAhead2-uv)/vec2(uRes.y/uRes.x,1.0), ld=K.xy*1.3+go/max(length(go),1e-3)*0.30+vec2(0.0,0.35); ld/=max(length(ld),1e-3); return saturate(dot(nV,normalize(vec3(ld*0.88,0.48)))); }
+`;

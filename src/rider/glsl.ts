@@ -40,19 +40,22 @@ float r_seam(float fl){ float b=uBeat.w*2.7; float w1=exp(-l_sq((fl-b)/0.14)); f
 float r_weave(vec2 p, float w){ vec2 f=fract(p)-0.5; bool c=mod(floor(p.x)+floor(p.y),2.0)>0.5; float a=c?f.x:f.y, b=c?f.y:f.x; float h=sqrt(max(0.0,1.0-3.4*a*a))*(0.7+0.3*cos(b*L_PI)); return (h-0.7)*(1.0-smoothstep(0.35,0.9,w)); }
 /* 2/2 twill */
 float r_twill(vec2 p, float w){ float d=fract((p.x+p.y)*0.5); float r=sqrt(max(0.0,1.0-l_sq(d*2.0-1.0))); float y=0.75+0.25*cos((p.x-p.y)*L_PI); return (r*y-0.6)*(1.0-smoothstep(0.35,0.9,w)); }
-/* harag: a three strand interlace between cords. p=(along, distance from the hem) in metres. returns coverage, relief */
-vec2 r_harag(vec2 p, float w, float k){
-  p/=k; w/=k; float c=max(r_ln(p.y-0.0062,0.0012,w),max(r_ln(p.y-0.0350,0.0012,w),0.8*r_ln(p.y-0.0392,0.0005,w))); vec2 r=vec2(c,c*0.9);
-  float y=p.y-0.0206, P=0.036, A=0.0086, best=0.0; vec2 s=vec2(0.0);
-  for(int i=0;i<3;i++){ float ph=L_TAU*p.x/P+float(i)*L_TAU/3.0; float dy=A*L_TAU/P*cos(ph); float d=(y-A*sin(ph))/sqrt(1.0+dy*dy); float z=0.55+0.45*sin(2.0*ph+0.6); float g=r_ln(d,0.0030,w)*z; if(g>best){ best=g; s=vec2(r_ln(d,0.0020,w),(0.4+0.6*z)*sqrt(max(0.0,1.0-l_sq(d/0.0021)))); } }
-  float q=abs(fract(p.x/P*3.0+0.25)-0.5)*P/3.0; float dot1=r_ln(length(vec2(q,abs(y)-0.0118)),0.0011,w); s=max(s,vec2(dot1,dot1*0.8)); return max(r,s); }
-/* THE BORDER of the mantle, 7 cm: two bevelled rails of gold, between them a chain of lozenges woven in gold thread, as on a festive shawl. p = (along, distance from the edge) in metres, w footprint.
-   returns coverage, relief (m), and 1 where it is polished metal .. 0 where it is old thread. From far away it is one band */
-vec3 r_border(vec2 p, float w){
-  float e=p.y, far=smoothstep(0.0045,0.0130,w); if(e>0.076||e<0.0) return vec3(0.0); float t1=(e-0.0085)/0.0062, t2=(e-0.0615)/0.0046, r1=r_ln(e-0.0085,0.0062,w), r2=r_ln(e-0.0615,0.0046,w), r3=0.9*r_ln(e-0.0705,0.0008,w); float rail=max(max(r1,r2),r3), h=r1*0.0030*sqrt(max(0.0,1.0-t1*t1))+r2*0.0024*sqrt(max(0.0,1.0-t2*t2));
-  const float Q=0.046; float x=(fract(p.x/Q)-0.5)*Q, y=e-0.0358, a=abs(x)+abs(y)*1.15, b=(Q*0.5-abs(x))+abs(y)*1.15, in1=smoothstep(0.0150,0.0165,e)*smoothstep(0.0565,0.0550,e); float loz=max(r_ln((a-0.0205)*0.72,0.0021,w),r_ln((a-0.0125)*0.72,0.0011,w)); loz=max(loz,r_ln(max(a-0.0050,0.0)*0.72,0.0006,w)); loz=max(loz,r_ln((abs(y)-0.0165),0.0009,w)*0.9);
-  loz=max(loz,r_ln(max(b-0.0060,0.0)*0.72,0.0006,w)); float th=(0.72+0.28*cos((x+y)*L_TAU/0.0013))*(1.0-smoothstep(0.0003,0.0009,w))+smoothstep(0.0003,0.0009,w)*0.86; float field=in1*mix(loz*th,0.50,far); h+=field*0.0007; return vec3(max(rail,field),h,mix(rail,0.75*rail+0.10,far)); }
+/* THE BAND: 2.6 cm of woven gold between two cords, on both faces. p = (along, distance from the edge) in metres, w footprint. Returns coverage, relief (m), 1 polished .. 0 old thread. From afar it is one line that never gets thinner than a pixel and a half */
+vec3 r_band(vec2 p, float w){ float hw=max(0.0125,0.80*w), e=p.y-hw-0.0008, all=r_edge(hw-abs(e),w), near=1.0-smoothstep(0.0011,0.0034,w); if(all<=0.0) return vec3(0.0); float r1=r_ln(p.y-0.0032,0.0024,w), r2=r_ln(p.y-0.0232,0.0020,w), t1=(p.y-0.0032)/0.0024, t2=(p.y-0.0232)/0.0020, h=r1*0.0016*sqrt(max(0.0,1.0-t1*t1))+r2*0.0013*sqrt(max(0.0,1.0-t2*t2));
+  /* a chain of lozenges in twisted thread */ float y=p.y-0.0132, x=(fract(p.x/0.0210)-0.5)*0.0210, a=abs(x)+abs(y)*1.25, in1=step(0.0066,p.y)*step(p.y,0.0202), lz=max(r_ln((a-0.0094)*0.78,0.0013,w),r_ln(max(a-0.0032,0.0)*0.78,0.0007,w)), th=0.70+0.30*cos((x*sign(y)+y)*L_TAU/0.0011)*(1.0-smoothstep(0.0003,0.0008,w)); h+=in1*(0.0009*lz*th+0.0002);
+  return vec3(all,h*near,mix(0.62,max(max(r1,r2),in1*lz*th),near)); }
 vec2 r_vel(vec3 c, vec3 p){ vec4 a=uPrevViewProj*vec4(c,1.0), b=uPrevViewProj*vec4(p,1.0); return clamp((b.xy/b.w-a.xy/a.w)*0.5,-1.0,1.0); }
+`;
+/** THE FACE, in the space he was sculpted in: metres that a point of the smooth mask stands out. Brow, nose, closed lids, mouth, chin: an old bronze head of a saint asleep. The same numbers in the mesh (mesh.ts, `face`) and per pixel */
+export const FACE_GLSL = /* glsl */ `
+float r_face(vec2 p){ float x=abs(p.x), y=p.y, h=0.0; float t=clamp((1.806-y)/0.060,0.0,1.0);
+  h+=0.0062*exp(-l_sq((y-1.8085+1.9*x*x)/0.0085))*smoothstep(0.066,0.030,x); /* brow */
+  h-=0.0098*exp(-l_sq((x-0.0305)/0.0165)-l_sq((y-1.7880)/0.0125)); /* socket */
+  { float q=1.0-l_sq((x-0.0300)/0.0165)-l_sq((y-1.7855)/0.0098); h+=0.0078*sqrt(max(q,0.0)+1e-5)*step(0.0,q); h-=0.0016*exp(-l_sq((y-1.7790+4.5*l_sq(x-0.0300))/0.0011))*smoothstep(0.0175,0.0140,abs(x-0.0300)); } /* closed lid and its line */
+  h+=0.0185*t*smoothstep(1.7365,1.7435,y)*exp(-l_sq(x/(0.0058+0.0052*t)))*smoothstep(1.826,1.800,y); h+=0.0058*exp(-l_sq((x-0.0105)/0.0050)-l_sq((y-1.7455)/0.0052)); /* nose */
+  h+=0.0045*exp(-l_sq((x-0.0450)/0.0180)-l_sq((y-1.7620)/0.0150)); /* cheek */
+  h+=0.0052*exp(-l_sq((y-1.7195+0.9*x*x/0.02)/0.0040)-l_sq(x/0.0190)); h+=0.0064*exp(-l_sq((y-1.7075)/0.0046)-l_sq(x/0.0165)); h-=0.0030*exp(-l_sq((y-1.7137+0.10*x)/0.0012)-l_sq(x/0.0205)); /* mouth */
+  h+=0.0060*exp(-l_sq((y-1.6830)/0.0100)-l_sq(x/0.0170)); return h; }
 `;
 /** view space bump from a height in metres; call at top level only (derivatives) */
 export const BUMP_GLSL = /* glsl */ `

@@ -72,7 +72,7 @@ void main(){ vec3 V=uCam-vW; float dist=length(V); V/=dist; vec3 N=normalize(vN)
     float fr=pow(1.0-max(dot(normalize(mix(N,n,0.5)),V),0.0),3.2)*cs*smoothstep(-0.80,-0.02,dot(N,L)); if(fr>0.006&&el>0.01){ float s=el*giantSh(vW+N*2.4+vec3(0.0,1.6,0.0),rnd.x,1.2); col+=uSunC*vec3(1.0,0.80,0.56)*fr*s*0.105*(0.35+0.65*ao)*(0.6+0.8*t1.y); } }
 #ifdef DUNES_WALK
   /* the sun stands behind him: every edge near it burns */
-  { float bz=pow(cs,220.0), ed=pow(1.0-max(dot(normalize(vN),V),0.0),4.0)*smoothstep(-0.85,0.0,dot(N,L)); float ol=smoothstep(0.985,0.62,wkAt(wkXV(vW),3.2)); col*=0.30+0.20*ol; col+=uSunC*vec3(1.0,0.60,0.27)*(ol*(0.25+0.75*ed))*(bz*1.25+0.060*pow(cs,14.0))*(0.15+1.5*smoothstep(0.35,0.70,t1.y)); }
+  { float bz=pow(cs,220.0), ed=pow(1.0-max(dot(normalize(vN),V),0.0),4.0)*smoothstep(-0.85,0.0,dot(N,L)); vec2 wa=wkXV(vW); float o1=smoothstep(0.96,0.50,wkAt(wa,2.0)), o2=smoothstep(0.99,0.55,wkAt(wa,3.8)); col*=0.30; col+=uSunC*mix(vec3(1.0,0.50,0.19),vec3(1.0,0.74,0.44),bz)*(o1*0.75+o2*o2*0.16)*(bz*1.15+0.055*pow(cs,14.0)); }
 #endif
   /* three lamps in the shade: the glow of the horizon on crowns and shoulders, the lit dunes answering from below, a cool sky at our backs */
   vec3 gc=glowC()*glowV(tt,vW.y); vec3 bn=normalize(mix(n,Bn,0.5)); float ao2=ao*sqrt(ao);
@@ -101,7 +101,7 @@ void main(){ vec3 V=uCam-vW; float dist=length(V); V/=dist; vec3 N=normalize(vN)
 #ifdef DUNES_WALK
   amb*=mix(vec3(1.0),vec3(0.20,0.19,0.30),uWkE.y*(1.0-uWkE.x));
 #else
-  if(uWk.w>0.0) amb=umbra(amb,alb,n,1.0-walkSh(vW));
+  if(uWk.w>0.0) amb=umbra(amb,alb,n,1.0-walkSh(vW),vW,ao2);
 #endif
   float la=dot(amb,vec3(0.2126,0.7152,0.0722)), lt=la+dot(col,vec3(0.2126,0.7152,0.0722)); lucyOut(col+amb,la/max(lt,1e-5),n,alb,rough,0.0); }`;
 const FACE_G = /* glsl */ `uniform vec4 uFace[2]; uniform vec3 uFaceD[2]; /* where a face is, and where it looks: nothing may run across it */ float faceM(vec3 p){ float m=0.0; for(int i=0;i<2;i++){ vec3 d=p-uFace[i].xyz; float l=length(d)+1e-3; m=max(m,smoothstep(0.02,0.42,dot(d/l,uFaceD[i]))*smoothstep(1.75,1.35,l/uFace[i].w)); } return m; }\n`;
