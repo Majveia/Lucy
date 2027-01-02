@@ -12,12 +12,14 @@ import { camera, track } from './timeline';
  * opens; a light that moves; a drop that stands on her lid and swells until it is the circle itself, the whole world
  * upside down in it, and falls; the rings where it fell; the sky that turns; the dark in the middle.
  */
-export const TAKE = { /** from the vault of the galaxy to her iris: a match cut */ from: 20.45, /** from her pupil to the black sun over the lake: a match cut */ out: 47.6, /** the light has come to her: her face, her hand */ back: 54.46 } as const;
+export const TAKE = { /** from the vault of the galaxy to her iris: a match cut */ from: 20.45, /** from her pupil to the black sun over the lake: a match cut */ out: 47.6, /** the light has come to her: her face, her hand */ back: 54.46, /** from the side, close by, to the front again: the galaxy is in it */ front: 27.62 } as const;
 const D2R = Math.PI / 180, V = THREE.Vector3; /** the plane of the eye the lens measures in (mm) */ const Z0 = 8.3;
 /** the drop: it leaves her lid, it is gone (s) */ const FALL = 38.06, GONE = 38.44;
 const E = {
   /** x, y, z of the lens in the frame of the eye (mm); what it looks at (mm); height of the picture there (mm): 18.9 puts the iris into the circle, 17.2 a pupil of 4.6 */
-  lens: camera(([[0, -11, 3, 74, 0, 0, 19.3], [20.4, -11, 3, 74, 0, 0, 19.3], [23.6, -9.5, 2.2, 73, 0, 0, 18.9], [28.0, -7.5, 1.5, 72, 0, 0, 18.6], [33.2, -5.5, 1, 71, 0, 0, 17.9], [36.2, -4, 0.5, 70, 0, 0, 17.3], [43.4, -3.5, 0, 70, 0, 0, 17.2], [47.6, -2, 0, 70, 0, 0, 17.2]] as number[][]).map(([at, x, y, z, a, b, h]) => ({ at, pos: [x, y, z] as [number, number, number], target: [a, b, h] as [number, number, number], fov: 1 }))),
+  lens: camera(([[0, -11, 3, 74, 0, 0, 19.3], [27, -8.5, 1.8, 72, 0, 0, 18.9], [28.0, -7.5, 1.5, 72, 0, 0, 18.6], [33.2, -5.5, 1, 71, 0, 0, 17.9], [36.2, -4, 0.5, 70, 0, 0, 17.3], [43.4, -3.5, 0, 70, 0, 0, 17.2], [47.6, -2, 0, 70, 0, 0, 17.2]] as number[][]).map(([at, x, y, z, a, b, h]) => ({ at, pos: [x, y, z] as [number, number, number], target: [a, b, h] as [number, number, number], fov: 1 }))),
+  /** before that: from the circle of her iris the lens goes round to her temple and close, where the wet dome of the eye can be seen from the side */
+  round: camera(([[0, -11, 3, 74, 0, 0, 19.3], [20.4, -11, 3, 74, 0, 0, 19.3], [21.2, -13, 3.2, 73.5, 0, 0, 18.8], [23.7, -52, 7.2, 50, -1.2, 0.25, 12.0], [27.7, -56, 7.8, 45, -1.4, 0.2, 10.9]] as number[][]).map(([at, x, y, z, a, b, h]) => ({ at, pos: [x, y, z] as [number, number, number], target: [a, b, h] as [number, number, number], fov: 1 }))),
   /** where the image of the star stands on the eye (mm): over her head, as it stood over the lake; it goes, it comes back; at the end it is the middle */ sx: track([20, 0], [29.6, 0], [32.0, -2.0, 'io'], [33.0, -1.9], [36.0, 0], [44, 0], [44.05, 0, 'line']), sy: track([20.5, 1.45], [22.8, 0, 'io'], [27.2, 0], [28.4, 1.45, 'io'], [29.6, 1.45], [32.0, 2.1, 'io'], [33.0, 2.1], [36.0, 1.45], [44, 1.45], [44.05, 0.02, 'line']), si: track([20.4, 1.3], [22.8, 1.9], [26.5, 1.9], [26.86, 6.6, 'out'], [27.7, 2.0, 'out'], [28.4, 1.4], [30.2, 1.5], [33.0, 1.3], [36.4, 0.8], [44.0, 0.55], [44.1, 2.4, 'line'], [45.2, 1.2, 'out'], [46.7, 0.9], [47.4, 1.7]),
   /** 1 = there is nothing in the eye but that star: no shore, no lake, nobody */ lone: track([21.0, 0], [23.0, 1, 'io'], [27.15, 1], [27.8, 0, 'io']),
   pupil: track([20.4, 2.3], [22.4, 1.45, 'io'], [24.0, 1.26, 'io'], [26.62, 1.32], [26.98, 0.98, 'out'], [27.2, 1.0], [28.05, 2.80, 'io'], [28.7, 3.05, 'out'], [30.0, 2.95], [33.9, 4.5, 'io'], [36.2, 4.6, 'io'], [43.4, 4.6], [43.9, 4.75], [44.5, 3.9, 'out'], [46.0, 4.15], [47.4, 4.6, 'io']),
@@ -31,17 +33,17 @@ const E = {
 function restless(t: number, k: number, o: { x: number; y: number }) { const h = (n: number) => { const q = Math.sin(n * 127.1 + 311.7) * 43758.5453; return q - Math.floor(q); }; const step = 0.47, i = Math.floor(t / step), at = (n: number) => (n + 0.15 + 0.6 * h(n)) * step; const j = t < at(i) ? i - 1 : i, go = clamp((t - at(j)) / 0.026); const P = (n: number, s: number) => (h(n + s) - 0.5) * (h(n + s + 40) > 0.72 ? 1.5 : 0.62), dr = (t - at(j)) * 0.22; for (const [a, s] of [['x', 3], ['y', 9]] as const) o[a] += k * (P(j - 1, s) + (P(j, s) - P(j - 1, s)) * go + (h(j + s * 5) - 0.5) * dr); }
 
 export class Take {
-  private B: CineState = cine(); private e = new V(); private ro = new V(); private ray = new V(); private from = new V();
+  private calm = false; private B: CineState = cine(); private e = new V(); private ro = new V(); private ray = new V(); private from = new V();
   /** the lens of the eye: a place in the frame of the eye, what it looks at, how high the picture is there */
   private eyeLens(t: number, c: CineState, her: Her, calm: boolean) {
-    E.lens(t, this.B); const p = this.B.pos, a = this.B.target, n = her.near; if (!calm) { p.x += 0.8 * Math.sin(t * 0.53 + 1) + 0.3 * Math.sin(t * 1.31); p.y += 0.6 * Math.sin(t * 0.61) + 0.25 * Math.sin(t * 1.47 + 2); a.x += 0.030 * Math.sin(t * 0.91); a.y += 0.030 * Math.sin(t * 1.15); }
+    /* whoever asked for less motion stays in front of it */ (t < TAKE.front && !calm ? E.round : E.lens)(t, this.B); const p = this.B.pos, a = this.B.target, n = her.near; if (!calm) { p.x += 0.8 * Math.sin(t * 0.53 + 1) + 0.3 * Math.sin(t * 1.31); p.y += 0.6 * Math.sin(t * 0.61) + 0.25 * Math.sin(t * 1.47 + 2); a.x += 0.030 * Math.sin(t * 0.91); a.y += 0.030 * Math.sin(t * 1.15); }
     const H = a.z * (1 + (calm ? 0 : 0.006 * Math.sin(t * 1.15 + 1))); n.at(p.x, p.y, p.z, c.pos); n.at(a.x, a.y, Z0, c.target); const d = c.pos.distanceTo(c.target); c.fov = 2 * Math.atan(H * 0.0005 / d) / D2R; const f = _f.subVectors(c.target, c.pos).normalize(), r = _r.crossVectors(f, _y).normalize(), u = _u.crossVectors(r, f), up = n.at(0, 1, 0, _b).sub(n.at(0, 0, 0, _a)).normalize(); c.roll = -Math.atan2(up.dot(r), up.dot(u)); c.focus = d;
   }
   /** her body, turned to the side so that the eye (and later her profile) is ours */
   pose(t: number, s: NightState) { s.turned = 70; s.look = 64; s.head = 0.10; s.hand = 0; s.hold = 0; s.offer = 0; s.reach = 0; s.palm = 56; s.wet = 1; s.shine = 0.75; s.bow = 0; void t; }
   /** all of it: lens, lids, pupil, drop */
   apply(t: number, s: NightState, c: CineState, her: Her, calm: boolean) {
-    const n = her.near, y = s.eye; her.pose(s); n.at(0, 0, 9, this.e); this.eyeLens(t, c, her, calm); this.eye(t, y, n, c); y.on = 1; y.alone = true; y.out = 0;
+    this.calm = calm; const n = her.near, y = s.eye; her.pose(s); n.at(0, 0, 9, this.e); this.eyeLens(t, c, her, calm); this.eye(t, y, n, c); y.on = 1; y.alone = true; y.out = 0;
     // focus: a lens this close has a depth of millimetres
     const d = c.pos.distanceTo(this.e); /* it follows the drop as it grows */ const near = y.tear.r > 0 ? smooth(1.0, 3.6, y.tear.r) * (0.0035 + 0.0012 * y.tear.r) : 0; s.lens.focus = d - 0.0012 - near; s.lens.amount = 2.0 - 0.9 * smooth(0, 0.006, near); s.lens.range = 0.05; /* a wide range: the blur has no taps closer than 0.15 of its radius, and a star a little out of focus becomes an asterisk */ c.dof = 0;
   }
@@ -55,7 +57,7 @@ export class Take {
     // the pole of the sky stands behind the pupil
     const po = n.image(y, ro, cx, cy); this.pole.az = po.az; this.pole.alt = po.alt;
     // the drop: its foot stays on the lid where the circle touches it, and it grows until its middle is the middle
-    const r = E.tr(t), T = y.tear, go = Math.max(0, t - FALL), big = smooth(0.9, 4.6, r); T.r = t < GONE ? r : 0; T.s = E.ts(t); T.x = 0.04 * Math.sin(t * 2.1) * (1 - big); T.y = -5.86 + r * (0.42 + 0.834 * big) - 110 * go * go + 0.02 * Math.sin(t * 6.3) * big; T.z = 9.30 + 0.66 * r; T.i = smooth(32.8, 34.2, t) * 1.05;
+    const r = E.tr(t), T = y.tear, go = Math.max(0, t - FALL), big = smooth(0.9, 4.6, r); T.r = t < GONE ? r : 0; T.s = E.ts(t); T.x = 0.04 * Math.sin(t * 2.1) * (1 - big); T.y = -5.86 + r * (0.42 + 0.834 * big) - 110 * go * go + 0.02 * Math.sin(t * 6.3) * big; T.z = 9.30 + 0.66 * r; T.i = smooth(32.8, 34.2, t) * 1.05; /* the lens goes through it: what hung head down in it turns and stands, in less than a second */ T.way = this.calm ? 1 : smooth(36.62, 37.50, t);
     y.shiver = t > FALL + 0.2 && t < 41.2 ? t - FALL - 0.2 : -1; y.run.t = t - GONE + 0.09; y.run.i = t > GONE - 0.09 ? 1 - smooth(43.6, 46.4, t) : 0;
   }
   /** where the one star stands, and the point the sky turns about, in the night she looks at */

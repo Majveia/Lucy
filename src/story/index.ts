@@ -71,7 +71,7 @@ class Story implements StoryAPI {
   /** any touch: begins, asks to skip, skips */
   private press() {
     const { ctx } = this; if (this.inviting) { this.inviting = false; ctx.audio.unlock().catch(() => {}); ctx.ui.hint('', 0.01); ctx.audio.play('ui'); const f = this.film as Intro; f.begin(this.save.intro); return; }
-    if (!this.film || !this.film.playing || ctx.shot) return; this.holdT = 0; const again = this.clock - this.skipT < 3; if (again) this.skip(); else { this.skipT = this.clock; if (!(this.film as any).steering) ctx.ui.hint(ctx.input.device === 'touch' ? 'tap again to skip' : 'once more to skip', 2.6); }
+    if (!this.film || !this.film.playing || ctx.shot) return; /* the touch belongs to the star: he sings, and nothing of that may skip anything */ if ((this.film as any).steering) { this.skipT = -9; this.holdT = -1; return; } this.holdT = 0; const again = this.clock - this.skipT < 3; if (again) this.skip(); else { this.skipT = this.clock; ctx.ui.hint(ctx.input.device === 'touch' ? 'tap again to skip' : 'once more to skip', 2.6); }
   }
   private skip() { const f = this.film as any; this.skipT = -9; this.holdT = -1; if (!f?.skip) return; this.hush(); this.ctx.ui.hint('', 0.01); f.skip(); }
   private play(f: Film, t: number, playing: boolean) { this.film = f; f.t = t; f.playing = playing; this.epoch++; }

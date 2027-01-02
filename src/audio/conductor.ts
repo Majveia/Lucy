@@ -23,7 +23,7 @@ interface Group { in: GainNode; dry: GainNode; pan: PannerNode | null; pos: Gain
 type Beat = { t: number; k: 0 | 1; v: number };
 const DOORS: Record<SongId, string> = { nave: 'h_nave', sea: 'h_sea', garden: 'h_garden', dunes: 'h_dunes' }, FOUR = Object.values(DOORS);
 const STEMS_FOR: Record<string, string[]> = { nave: ['organ_min', 'choir_min', 'nave', 'organ_maj'], sea: ['sea_min', 'sea'], garden: ['garden_min', 'garden'], dunes: ['dunes_min', 'dunes'], eye: ['organ_min', 'choir_min', ...FOUR, 'sea_min', 'garden_min', 'r_gather', 'hit_deep', 'tutti'], night: ['choir_min', 'organ_min'], deep: [] };
-const FINALE = ['tutti', 'r_small', 'r_you', 'r_last', 'hit_deep'];
+const FINALE = ['r_small', 'r_him', 'r_you', 'tutti', 'r_last', 'hit_deep'];
 /** the second voice of every root; F sharp, E and A do not take their fifth, it is not in the mode */ const FIFTH: Record<number, number> = { 38: 33, 29: 36, 33: 38, 31: 38, 36: 31, 30: 33, 28: 33, 35: 30 };
 /** how long the world is without any air before the strike */ const VACUUM = 0.32;
 /** s after `intro.tear`: the light leaves her hand and the ground lets go (tools/audio/film.py, r_burst) */ const GO = 1.33;
@@ -73,7 +73,7 @@ export class Conductor {
   }
   setRealm(id: RealmId, fade = 1.6) {
     const now = this.now(), was = this.realm, r = this.ctx.realm; this.realm = id; this.sparks = 0; for (const q of this.ctx.story?.awakened ?? []) this.awakened.add(q); this.sparkTotal = Math.max(1, r?.paths?.reduce((a, q) => a + q.count, 0) ?? 1); this.spawnD = r?.heart ? r.spawn.position.distanceTo(r.heart.position) : 1; this.near = 0; this.I = 0; this.aw = r?.id === id ? clamp(r?.awaken ?? 0) : 0; const song = songOf(id); if (song && this.awakened.has(song)) this.aw = 1;
-    if (this.scene.startsWith('awaken') || (this.scene.startsWith('eye') && id !== 'eye' && !this.muted) || (this.scene.startsWith('end') && id !== 'night') || (this.scene.startsWith('intro') && id !== 'night' && id !== 'deep') || (this.scene === 'deep.open' && id !== 'deep')) this.go(''); if (id === 'deep' && this.scene === 'intro.drop' && !this.torn && this.sceneT > 0.4) this.cue('intro.tear'); /* he skipped the last seconds of the film: the floor begins all the same */ if (id === 'deep' && this.petal) { this.bloom = 0; this.hold = 9; } else this.petal = null;
+    if (id !== 'night' && this.him) { this.him.stop(now, 0.1); this.him = null; } if (this.scene.startsWith('awaken') || (this.scene.startsWith('eye') && id !== 'eye' && !this.muted) || (this.scene.startsWith('end') && id !== 'night') || (this.scene.startsWith('intro') && id !== 'night' && id !== 'deep') || (this.scene === 'deep.open' && id !== 'deep')) this.go(''); if (id === 'deep' && this.scene === 'intro.drop' && !this.torn && this.sceneT > 0.4) this.cue('intro.tear'); /* he skipped the last seconds of the film: the floor begins all the same */ if (id === 'deep' && this.petal) { this.bloom = 0; this.hold = 9; } else this.petal = null;
     this.setMode(song ? this.aw > 0.5 : id === 'deep' ? this.whole : false); place(id === 'deep' && this.whole ? 'full' : id, this.whole); this.m?.space(id, now, fade); if (this.ac) this.bank.load(this.ac, 'amb_' + id); this.want(); if (this.travel) this.travel = null; else if (was !== id && !this.scene) this.phase(0, now + 0.12);
   }
   setMode(v: boolean) { this.major = v; }
@@ -161,8 +161,10 @@ export class Conductor {
       case 'end.silence': { const u = this.glow ? this.now() - this.glow : 0; all(0); L('one', 0.30 * smooth(0, 2.6, u)); L('one^', 0.05 * smooth(1, 4, u)); break; }
       // one voice has the melody, quite small (r_small); the string that held the seventh note for so long makes room for it
       case 'end.lake': { const sings = smooth(11.2, 12.4, t); all(0); L('amb_night', 0.34 * smooth(0, 4, t)); L('drone', 0.07 * smooth(4, 12, t) * (1 - 0.6 * sings)); L('one', (0.26 - 0.10 * smooth(0, 6, t)) * (1 - 0.8 * sings) * say); L('one_', 0.07 * smooth(4, 10, t) * (1 - sings)); L('one^', 0.03 * (1 - sings)); break; }
-      // the eighth note, and the words that go with it (r_you)
-      case 'end.you': all(0); L('amb_night', 0.30); L('drone', 0.10 * smooth(4, 9, t)); L('one', 0.16 * smooth(4, 8, t) * say); L('one_', 0.10 * smooth(4, 8, t)); L('one^', 0.03); T.piano = 0.5; T.glass = 0.14 * smooth(4, 8, t); L('cloud1', 0.10 * smooth(3, 8, t)); break;
+      // everything waits. The seventh note thins out over the lake; while he sings the eighth there is nothing else at all
+      case 'end.sing': { const on = this.sceneO.on, first = !this.sceneO.n; all(0); L('amb_night', 0.34 * (on ? 0.5 : 1)); const a = on ? 0 : (0.045 + 0.17 * Math.exp(-t / 11)) * (first ? smooth(1.2, 4.2, t) : smooth(0.12, 1.0, t)); L('one', a); L('one^', a * 0.14); break; }
+      // strings and choir have taken the eighth note out of his hand, and the words go with it (r_you)
+      case 'end.you': all(0); L('amb_night', 0.17 + 0.13 * smooth(2, 6, t)); L('drone', 0.10 * smooth(4, 9, t)); L('one', 0.16 * smooth(4, 8, t) * say); L('one_', 0.10 * smooth(4, 8, t)); L('one^', 0.03); T.piano = 0.5; T.glass = 0.14 * smooth(4, 8, t); L('cloud1', 0.10 * smooth(3, 8, t)); break;
       case 'end.dawn': { const N = 20 * BEAT, k = smooth(0, N, t), e = this.torn > 0 ? smooth(0.4, 5.2, t - this.torn) : smooth(N + 3, N + 9, t); all(0); const v = 1 - e; T.tutti = (0.42 + 0.56 * k) * v; F.tutti = 2400 + 15000 * k * k * v; T.kora = 0.30 * k * v; F.kora = 2000 + 9000 * k; T.frame = 0.2 * k * v; T.kick = 0.42 * smooth(0.4, 1, k) * v; F.kick = 700; this.kickPat = KICKS; L('amb_night', (0.30 - 0.15 * k) * (1 - 0.55 * e)); { const u = this.torn > 0 ? t - this.torn : 0, left = 1 - smooth(4.0, 4.8, u); L('one', (0.16 + 0.10 * k) * left * say); L('one_', (0.10 + 0.10 * k) * (1 - smooth(1, 4, u))); L('one^', 0.04 * left); L('drone', 0.26 * v + 0.12 * e * (1 - smooth(2, 4.6, u))); if (u > 22) this.go('end.after'); } this.bassPat = 'four'; this.bassLv = 0.36 * k * v; break; }
       case 'end.after': all(0); L('amb_night', 0.07 + 0.25 * smooth(0, 9, t)); break; }
     void a; void open;
@@ -178,7 +180,7 @@ export class Conductor {
     for (const k in this.L) { const l = this.L[k]; glide(l.g.gain, this.T[k], now, k === 'kick' || k === 'clap' ? Math.min(slow, 0.05) : slow); if (l.f) glide(l.f.frequency, Math.max(60, Math.min(20000, this.F[k])), now, 0.12); }
     if (this.gone !== this.shutNow) { this.shutNow = this.gone; if (!this.muted) { m.gate.gain.cancelScheduledValues(now); m.gate.gain.setTargetAtTime(this.gone ? 0 : 1, now, this.gone ? 0.016 : 0.004); } } // not even the room is left
     const pos = this.pos(now), sn = this.snap && now < this.snap.t + 0.12 ? this.snap.b : null; for (const s of this.stems) { s.target = this.T[s.name]; s.run(now, pos, this.at, this.major, sn, this.rest); }
-    const back = this.hole > 0 || now - this.holeAt < 1.5; if (this.hole > 0) this.holeAt = now; for (const k in this.loops) this.loops[k].run(now, this.muted || this.gone ? 0.02 : back && !k.startsWith('amb') ? (this.hole > 0 ? 0.30 : 0.05) : k.startsWith('cloud') || this.scene ? 0.35 : 1.0); /* even the room leans back while the eighth note is missing */ /* but whoever sings into that silence gets the whole room to himself */ const his = now - this.sungAt < 3.4; glide(m.hush.gain, his ? 1 : 1 - 0.94 * this.hole, now, his ? 0.03 : this.hole > 0 ? 0.5 : 0.03); this.shep?.run(now, dt); if (this.bass) { glide(this.bass.out.gain, this.bassLv, now, 0.05); glide(this.bass.lp.frequency, 130 + 420 * Math.max(this.flow, this.boost) + (this.scene === 'eye.drop' ? 500 : 0), now, 0.15); }
+    const back = this.hole > 0 || now - this.holeAt < 1.5; if (this.hole > 0) this.holeAt = now; for (const k in this.loops) this.loops[k].run(now, this.muted || this.gone ? 0.02 : this.scene === 'end.sing' && !k.startsWith('amb') ? (this.sceneO.on ? 0.07 : 0.25) : back && !k.startsWith('amb') ? (this.hole > 0 ? 0.30 : 0.05) : k.startsWith('cloud') || this.scene ? 0.35 : 1.0); /* even the room leans back while the eighth note is missing */ /* but whoever sings into that silence gets the whole room to himself */ const his = now - this.sungAt < 3.4; glide(m.hush.gain, his ? 1 : 1 - 0.94 * this.hole, now, his ? 0.03 : this.hole > 0 ? 0.5 : 0.03); this.shep?.run(now, dt); if (this.bass) { glide(this.bass.out.gain, this.bassLv, now, 0.05); glide(this.bass.lp.frequency, 130 + 420 * Math.max(this.flow, this.boost) + (this.scene === 'eye.drop' ? 500 : 0), now, 0.15); }
     for (const s of SONGS) { const g = this.groups[s]!; const gate = hub ? this.ctx.realm?.gates?.find(q => q.to === s) : null; if (gate && !g.pan) { g.pan = this.p!.panner(gate.position, 160); g.pan.rolloffFactor = 0.55; g.pos = this.ac.createGain(); g.pos.gain.value = 0; g.in.connect(g.pan).connect(g.pos).connect(m.pump); } if (gate && g.pan) Player2.place(g.pan, gate.position, now); glide(g.dry.gain, gate ? 0.26 : 1, now, 0.6); if (g.pos) glide(g.pos.gain, gate ? 1.5 : 0, now, 0.6); }
     glide(m.house.gain, dB(this.house()), now, 1.2); const sub = this.ctx.player?.submerged; glide(m.dive.frequency, sub ? 620 : 20000, now, sub ? 0.12 : 0.3); glide(m.air.frequency, 18 + 170 * this.air, now, 0.12);
   }
@@ -229,7 +231,7 @@ export class Conductor {
     if (bld > 0 && T.keb > 0.01) { const div = bld < 0.35 ? 12 : bld < 0.6 ? 6 : bld < 0.78 ? 4 : bld < 0.9 ? 3 : 2; if (c % div === 0) { this.hit('drums', 'mid' + (n % 3), 'keb', t, 0.3 + 0.6 * bld, { rate: 0.8 + 0.7 * bld, pan: (n & 1 ? 1 : -1) * 0.4 * bld }); if (bld > 0.55) this.hit('drums', 'slap' + (n % 4), 'keb', t, 0.55 * bld, { rate: 0.9 + 0.4 * bld }); } }
     // ---- the Deep while everybody sleeps: only the look, far apart, and now and then somebody who wonders
     if (T.piano > 0.01) { const k = cy * 64 + beat, P = (p: number, g: number, bell = false) => { this.n('piano', 'piano', p, t, g); if (bell) this.n('glass', 'piano', p, t, g * 0.4); };
-      if (sc === 'end.you') { for (const [b, p] of [[0, 55], [3.5, 62], [6.5, 66]] as const) if (k === b) P(p, 0.5); }
+      if (sc === 'end.you') { for (const [b, p] of [[4.5, 62], [7.5, 66]] as const) if (k === b) P(p, 0.5); }
       else if (c % 6 === 0 && (!sc || sc === 'intro.drop')) { const b = beat % 32, from = cy % 2 && beat >= 32 ? 2 : 0; THEME.slice(from, from ? 5 : 2).forEach(([tb, , p], i) => { if (b === 4 + tb - THEME[from][0]) { P(p, i === (from ? 2 : 1) ? 0.55 : 0.44, !from && i === 1); } }); } }
     if (T.whales > 0.01 && c % 192 === 96 && this.rnd() < 0.75) this.whale(t + BEAT * (this.rnd() < 0.5 ? 0 : 2)); 
     // ---- the rising line of the tunnel, the plunge and the gathering
@@ -301,7 +303,7 @@ export class Conductor {
   private cut(now: number, tau = 0.05, keep: string[] = []) { for (const [k, q] of this.R) if (!keep.includes(k)) { q.h.stop(now, tau); this.R.delete(k); } this.pend = this.pend.filter(e => keep.includes(e.name)); this.held = []; }
   /** the menu: music behind a door. The groove goes on; a phrase that belongs to a picture waits with the picture */
   pause(on: boolean) {
-    if (on === this.paused) return; this.paused = on; const now = this.now(); this.m?.door(on, now); if (on) { for (const [k, q] of this.R) if (now < q.t0 + q.dur - 0.25) { this.held.push({ name: k, at: now - q.t0, gain: q.gain }); q.h.stop(now + 0.01, 0.14); this.R.delete(k); } }
+    if (on === this.paused) return; this.paused = on; const now = this.now(); this.m?.door(on, now); if (on && this.him) { this.him.stop(now, 0.06); this.him = null; } if (on) { for (const [k, q] of this.R) if (now < q.t0 + q.dur - 0.25) { this.held.push({ name: k, at: now - q.t0, gain: q.gain }); q.h.stop(now + 0.01, 0.14); this.R.delete(k); } }
     else { const w = this.held; this.held = []; for (const q of w) this.reel(q.name, now + 0.04 + Math.max(0, -q.at - 0.04), q.gain, { skip: Math.max(0, q.at + 0.04), attack: 0.3 }); }
   }
 
@@ -312,7 +314,7 @@ export class Conductor {
   private shut(name: string, now: number, tau: number) { this.go(name); this.muted = true; this.shutNow = false; this.glow = 0; this.cut(now + 0.06, 0.02); if (this.m) { for (const g of [this.m.gate.gain, this.m.filmGate.gain]) { g.cancelScheduledValues(now); g.setTargetAtTime(0, now, tau); } this.m.flush(now + 0.12); } this.queue = []; this.bass?.hush(now); for (const s of this.stems) s.stop(now + 0.1); }
   private static ALIAS: Record<string, string> = { 'intro.silence': 'intro.eye', drop: 'intro.drop', 'epilogue.silence': 'end.silence', 'epilogue.lake': 'end.lake', 'epilogue.you': 'end.you', 'epilogue.dawn': 'end.dawn' };
   cue(name: string, o: any = {}) {
-    const now = this.now(), p = this.p, ov = this.over!; name = Conductor.ALIAS[name] ?? name; if (name === 'awaken') name = +o?.drop > 0 ? 'awaken.pre' : 'awaken.hit';
+    const now = this.now(), p = this.p, ov = this.over!; name = Conductor.ALIAS[name] ?? name; if (this.him && name !== 'pause' && name !== 'end.sing' && name !== 'end.you') { this.him.stop(now, 0.1); this.him = null; } if (name === 'awaken') name = +o?.drop > 0 ? 'awaken.pre' : 'awaken.hit';
     const S = (n: string, t: number, gain: number, x: Shot = {}) => p?.shot('sfx', n, t, ov, { gain, send: 0.25, ...x }); const own = (...n: string[]) => n.forEach(k => this.claims.set(k, now + 0.35)); /** a sound that must END at t: enter late rather than arrive late */ const into = (n: string, t: number, gain: number, x: Shot = {}) => { const c = p?.bank.clip('sfx', n); if (!c) return; const skip = Math.max(0, c.dur - (t - now) + 0.01); if (skip < c.dur - 0.1) p!.clip({ buf: c.buf, at: c.at + skip, dur: c.dur - skip }, t - c.dur + skip, ov, { gain, send: 0.25, attack: skip > 0 ? 0.25 : 0, ...x }); };
     switch (name) {
       case 'pause': this.pause(!!o?.on); break;
@@ -345,7 +347,9 @@ export class Conductor {
       case 'eye.silence': this.shut(name, now, 0.022); this.lone = now + 3.1; break;
       case 'end.silence': { const l = this.lone; if (this.scene !== 'eye.silence') { this.shut(name, now, 0.05); this.lone = now + 1.5; } else if (l) this.lone = Math.min(l, now + 1.5); else this.lone = 0; this.setMode(true); break; }
       case 'end.lake': if (this.lone) { this.lone = Math.min(this.lone, now + 0.02); this.afterglow(); } this.open_(now); this.whole = true; place('full', true); this.setMode(true); this.phase(0, now + 0.3); this.go(name); this.reel('r_small', now + 12.05, 1); break;
-      case 'end.you': this.open_(now); this.whole = true; place('full', true); this.setMode(true); this.phase(0, now + 0.03); this.go(name); this.R.get('r_small')?.h.stop(now + 0.05, 0.16); this.reel('r_you', now, 1); break;
+      // the player sings (story/epilogue.ts): { on, hum, n } his hand is there or not; `hum`: nobody was there, she does it herself; n = how often he has tried
+      case 'end.sing': { const on = !!o?.on; this.open_(now); this.him?.stop(now, on ? 0.04 : 0.13); this.him = null; if (on && this.p && this.m) { this.R.get('r_small')?.h.stop(now + 0.01, 0.09); this.pend = this.pend.filter(e => e.name !== 'r_small'); this.him = this.p.hold('r_him', now + 0.01, this.m.film, { gain: o?.hum ? 0.60 : 1.12, send: o?.hum ? 0.10 : 0.05, hum: !!o?.hum }); /* the file is still on its way: the throat he has had all along */ if (!this.him) this.p.note('v_deep', 71, now + 0.01, ov, { gain: 0.55, send: 0.3 }); } this.go(name, { on, n: +o?.n || 0 }); break; }
+      case 'end.you': this.open_(now); this.whole = true; place('full', true); this.setMode(true); this.phase(0, now + 0.03); this.go(name); this.R.get('r_small')?.h.stop(now + 0.05, 0.16); this.him?.stop(now + 0.35, 0.42); this.him = null; this.reel('r_you', now, 1); break;
       case 'end.dawn': this.open_(now); this.whole = true; place('full', true); this.setMode(true); this.phase(44, now + 0.02); this.go(name); this.torn = 0; this.boost = 0; break;
       case 'end.title': { const t = Math.abs(this.at(64) - now) < 0.25 ? Math.max(now, this.at(64)) : now; if (t === now) this.phase(64, now); this.torn = Math.max(0.01, this.sceneT); own('title'); this.or('hit_deep', t, 0.78, () => S('title', t, 0.5, { send: 0.5 })); this.queue.push({ t, k: 0, v: 1 }); /* the last sound: the seventh note, a breath, the eighth */ this.reel('r_last', t + 4.5, 1.25); break; }
       case 'travel.in': this.open_(now); if (this.scene) this.go(''); this.travel = { from: o?.from ?? this.realm, to: o?.to ?? null, at: now, out: 0 }; if (this.ac) for (const f of ['cloud1', 'cloud2', ...(o?.to ? ['amb_' + o.to, ...(STEMS_FOR[o.to] ?? []).slice(0, 2)] : [])]) this.bank.load(this.ac, f); S('whoosh', now, 0.3, { rate: 0.55, send: 0.6 }); break;
@@ -355,6 +359,7 @@ export class Conductor {
       default: return false; }
     return true;
   }
+  /** his own voice, as long as his hand is there */ private him: { stop: (at: number, tau?: number) => void } | null = null;
   private lone = 0; private last_: SongId | null = null;
   /** after the silence: one touch, and the one note is there again */
   afterglow() {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Cost of a frame as CPU seconds of the software renderer, which the neighbours on the machine cannot disturb.
- *    node tools/deep/cost.mjs [--port 5173] [--view rings | --t 10] [--parts] [--n 5] [--size 960x540]
+ *    node tools/deep/cost.mjs [--port 5173] [--view rings | --t 10] [--parts] [--swap 'a=>b'] [--n 5] [--size 960x540]
  *  Without --view it is the first ride (w:0-20), --t 3 seconds after the spawn. --parts switches the parts off one after the other. */
 import { chromium } from 'playwright'; import fs from 'node:fs'; import path from 'node:path'; import { execSync } from 'node:child_process';
 const A = process.argv.slice(2), o = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 1] && !A[i + 1].startsWith('--') ? A[i + 1] : true; }; const [W, H] = String(o('size', '960x540')).split('x').map(Number), n = +o('n', 5), view = o('view', ''), mark = '--lucy-cost=' + process.pid;
@@ -17,6 +17,8 @@ try {
   const kids = ps.filter(l => l.some(x => x === '--type=gpu-process')).map(l => +l[0]).filter(p => { for (let q = p, i = 0; q > 1 && i < 12; i++, q = up.get(q) ?? 0) if (roots.has(q)) return true; return false; }); if (!kids.length) throw new Error('no gpu process found');
   const cpu = () => kids.reduce((s, p) => { const f = fs.readFileSync(`/proc/${p}/stat`, 'utf8').split(') ')[1].split(' '); return s + (+f[11] + +f[12]) * 10; }, 0);
   let wall = 0; const T = async k => { const a = cpu(), t = Date.now(); await pg.evaluate(k => window.__go(k), k); wall = (Date.now() - t) / k; return (cpu() - a) / k; }; await T(3); const all = await T(n); let out = `port ${o('port', 5173)} ${view || 'play'}: ${all.toFixed(0)} CPU ms/frame, ${wall.toFixed(0)} ms on the clock at load ${fs.readFileSync('/proc/loadavg', 'utf8').split(' ')[0]}`;
+  /* what one piece of the road's shader costs, both versions in turn so that warming up and neighbours cancel out: --swap 'this text=>that text' */
+  if (o('swap', false)) { const [a, b] = String(o('swap')).split('=>'), R = [[], []]; for (let k = 0; k < 6; k++) { const hit = await pg.evaluate(([a, b, on]) => { let n = 0; for (const m of [...window.__P.sheet, ...window.__P.stream]) { const M = m.material; M.userData.src ??= M.fragmentShader; if (!M.userData.src.includes(a)) continue; M.fragmentShader = on ? M.userData.src.replace(a, b) : M.userData.src; M.needsUpdate = true; n++; } return n; }, [a, b, k % 2 === 1]); if (!hit) { out += '\n  text not found'; break; } await T(2); R[k % 2].push(await T(3)); } const m = x => x.reduce((p, q) => p + q, 0) / x.length; if (R[1].length) out += `\n  as it is ${m(R[0]).toFixed(0)} (${R[0].map(x => x.toFixed(0))}), swapped ${m(R[1]).toFixed(0)} (${R[1].map(x => x.toFixed(0))})`; }
   if (o('parts', false)) { for (const k of await pg.evaluate(() => Object.keys(window.__P))) { await pg.evaluate(k => { window.__V = window.__P[k].map(m => m.visible); window.__P[k].forEach(m => (m.visible = false)); }, k); await T(1); const t = await T(3); await pg.evaluate(k => window.__P[k].forEach((m, i) => (m.visible = window.__V[i])), k); out += `\n  ${k.padEnd(8)} ${(all - t).toFixed(0)}`; } }
   console.log(out);
 } finally { await br.close().catch(() => {}); free(); }

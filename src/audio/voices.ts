@@ -25,6 +25,11 @@ export class Player2 {
     s.start(t, c.at, c.dur); const end = t + dur + (o.dur ? (o.release ?? 0.05) * 6 : 0); s.stop(end + 0.02); this.live++; s.onended = () => { this.live--; s.disconnect(); for (const e of extra) e.disconnect(); };
     return { end, stop: (at, tau = 0.03) => { try { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, tau); s.stop(at + tau * 8); } catch { /* already over */ } } };
   }
+  /** a note that stands as long as it is asked for: it begins softly, turns in a loop nobody hears, and closes like a mouth. `hum`: with the lips shut */
+  hold(name: string, t: number, out: AudioNode, o: { gain: number; send?: number; hum?: boolean }): { stop: (at: number, tau?: number) => void } | null {
+    const c = this.bank.reel(name), h = MAN.holds?.[name]; if (!c || !h) return null; const { ac } = this.m, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), open = o.hum ? 820 : 11000; s.buffer = c.buf; s.loop = true; s.loopStart = c.at + h[0]; s.loopEnd = c.at + h[1]; f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = open; g.gain.value = o.gain; t = Math.max(t, ac.currentTime); s.connect(f).connect(g).connect(out); let e: GainNode | null = null; if (o.send) { e = ac.createGain(); e.gain.value = o.send; g.connect(e).connect(this.m.send); }
+    s.start(t, c.at); this.live++; s.onended = () => { this.live--; for (const n of [s, f, g, e]) n?.disconnect(); }; let over = false; return { stop: (at, tau = 0.13) => { if (over) return; over = true; at = Math.max(at, ac.currentTime); try { g.gain.cancelScheduledValues(at); g.gain.setTargetAtTime(0, at, tau); f.frequency.setTargetAtTime(520, at, tau * 1.3); s.playbackRate.setTargetAtTime(0.986, at + 0.02, 0.16); s.stop(at + tau * 9); } catch { /* already over */ } } };
+  }
   shot(sprite: string, name: string, t: number, out: AudioNode, o?: Shot) { return this.clip(this.bank.clip(sprite, name), t, out, o); }
   /** a tuned note from the nearest sample, `alt` prefers the neighbour so that repeated notes differ */
   note(inst: string, midi: number, t: number, out: AudioNode, o: Shot = {}, alt = 0) {

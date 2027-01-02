@@ -60,6 +60,24 @@ export function starFor(x: number, z: number): [number, number, number] { const 
 /** where light that passes the window at radius r (1 = rim) and angle a (clockwise from the top, seen from the nave) meets the floor */
 export function onFloor(r: number, a: number, S = starFor(0, WHEEL.z)): [number, number] { const wx = ROSE.r * r * Math.sin(a), wy = ROSE.y + ROSE.r * r * Math.cos(a), k = S[1] / (S[1] - wy); return [S[0] + (wx - S[0]) * k, S[2] + (ROSE.z - S[2]) * k]; }
 export const STAR_B: [number, number, number] = starFor(-WHEEL.sx, WHEEL.z);
+/**
+ * The edge of life. At the strike the star comes down behind the rose: the picture of the window slides out from under it and grows down the whole nave, its rim runs from the altar (z0) to the west door (z1).
+ * k0, k1: between which values of the awakening. Afterwards the wheel swings back to where the people dance.
+ */
+export const RUN = { k0: 0.404, k1: 0.86, z0: -198, z1: 14 };
+/** where the pupil has to lie so that the upper rim of the rose lands at zf */
+function pupilFor(zf: number): number { let z = ROSE.z + (zf - ROSE.z) * 0.76; for (let i = 0; i < 12; i++) { const S = starFor(0, z), y = ROSE.y + ROSE.r, e = S[2] + ((ROSE.z - S[2]) * S[1]) / (S[1] - y) - zf; z -= e * 0.72; } return z; }
+const RUNZ = Array.from({ length: 65 }, (_, i) => pupilFor(RUN.z0 + ((RUN.z1 - RUN.z0) * i) / 48));
+/** pupil of the running wheel. u 0..1 from the altar to the door, up to 1.33 beyond it (so that the edge also leaves the aisles) */
+export function runZ(u: number): number { const x = Math.min(63.999, Math.max(0, u * 48)), i = Math.floor(x); return RUNZ[i] + (RUNZ[i + 1] - RUNZ[i]) * (x - i); }
+/** and it does not come straight down the middle: it swings to the left wall and back, so that the right side of the hall wakes last */
+export const runX = (u: number) => -5 * Math.sin(Math.PI * Math.min(1, Math.max(0, u)));
+/** where the one stands who raises her hand into the light (x, z) */
+export const HERO_AT: [number, number] = [7.5, -87];
+/** metres by which the edge has passed a place, measured across the light: the same as n_wave in light.ts */
+export function waveAt(x: number, y: number, z: number, S: [number, number, number]): number { const Y = Math.min(y, 3) * 0.35 + Math.max(y - 3, 0) * 0.22, D = ROSE.z - S[2], f = D / (D + Math.max(z - ROSE.z, 0)), qx = Math.abs(S[0] + (x - S[0]) * f), qy = S[1] + (Y - S[1]) * f, a = Math.min(qx, 11.8), b = qx - a; return ROSE.y + Math.sqrt(ROSE.r * ROSE.r - a * a) - qy - Math.min(b, 1) * 5.4 - Math.max(b - 1, 0); }
+/** the value of the awakening at which the edge runs through a place */
+export function reachedAt(x: number, y: number, z: number): number { let a = 0, b = 1.33; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (waveAt(x, y, z, starFor(runX(m), runZ(m))) > 0) b = m; else a = m; } return RUN.k0 + (RUN.k1 - RUN.k0) * b; }
 
 /** two-centred arch: radius for half span a and rise h */
 export const archR = (a: number, h: number) => (h * h + a * a) / (2 * a);

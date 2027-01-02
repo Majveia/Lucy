@@ -80,7 +80,7 @@ void main(){
   else { alb=vec3(0.004); ro=0.6; }
   if(pier&&(m==0||m==1||m==2)){ float an=atan(vW.z-N_ZW+pk*N_BAY,abs(vW.x)-13.0);
     if(m==2){ /* the hoops: whole on one pier, on the next taken off down to the stone, on others only a crescent is left */ float bare=smoothstep(0.44,0.56,fate.x+0.42*(n1.r-0.5)+0.30*sin(an+fate.z*6.2832)+0.10*(n3.r-0.5)); alb=mix(alb,vec3(0.120,0.108,0.100)*(0.5+0.8*n3.r),bare); me*=1.0-bare; ro=mix(ro,0.82,bare); h-=0.012*bare; alb*=0.55+0.45*fate.w; }
-    else { alb*=mix(0.62,1.30,fate.z); /* where it was struck the skin has come off in shells, raw and pale, with a dark lip */ float sp=texture(tNoise2,vec2(u.x*0.19,u.y*0.13)+fate.zw*7.0).b*0.8+0.2*n2.b+0.05*(n3.r-0.5), lvl=mix(0.90,0.60,smoothstep(0.50,1.0,fate.y))+0.012*max(vW.y-7.0,0.0); float sh=smoothstep(lvl,lvl+0.035,sp), lip=smoothstep(lvl-0.05,lvl,sp)*(1.0-sh); alb=mix(alb,(m==1?vec3(0.050,0.047,0.050):vec3(0.215,0.195,0.175))*(0.55+0.8*n3.g),sh*0.85); alb*=1.0-0.6*lip; ro=mix(ro,m==1?0.42:0.88,sh); me*=1.0-sh; h-=0.045*sh+0.02*sh*n3.r; float cr=abs(texture(tNoise2,vec2(u.x*0.11+fate.w,u.y*0.045)).r-0.5); float ck=(1.0-smoothstep(0.0012,0.0045+px*0.05,cr))*step(0.62,fate.x)*det; alb*=1.0-0.85*ck; h-=0.02*ck; }
+    else { alb*=mix(0.62,1.30,fate.z); /* where it was struck the skin has come off in shells, raw and pale, with a dark lip */ float sp=texture(tNoise2,vec2(u.x*0.19,u.y*0.13)+fate.zw*7.0).b*0.8+0.2*n2.b+0.05*(n3.r-0.5), lvl=mix(0.90,0.60,smoothstep(0.50,1.0,fate.y))+0.012*max(vW.y-7.0,0.0); float wr=texture(tNoise2,vec2(u.x*0.62+fate.w*3.0,u.y*0.019+fate.z)).r*0.62+texture(tNoise2,vec2(u.x*1.9+fate.x,u.y*0.06)).g*0.38; alb*=mix(0.50,1.28,smoothstep(0.34,0.66,wr+0.10*(n3.r-0.5))); alb*=1.0-0.62*smoothstep(0.10,0.75,cav); sp=sp*0.25+0.04*fate.y; float sh=smoothstep(lvl,lvl+0.035,sp), lip=smoothstep(lvl-0.05,lvl,sp)*(1.0-sh); alb=mix(alb,(m==1?vec3(0.050,0.047,0.050):vec3(0.215,0.195,0.175))*(0.55+0.8*n3.g),sh*0.85); alb*=1.0-0.6*lip; ro=mix(ro,m==1?0.42:0.88,sh); me*=1.0-sh; h-=0.045*sh+0.02*sh*n3.r; float cr=abs(texture(tNoise2,vec2(u.x*0.11+fate.w,u.y*0.045)).r-0.5); float ck=(1.0-smoothstep(0.0012,0.0045+px*0.05,cr))*step(0.62,fate.x)*det; alb*=1.0-0.85*ck; h-=0.02*ck; }
     float soot=smoothstep(0.0,1.0,(2.0+11.0*fate.y-vW.y)*0.22+1.6*(n1.r-0.5)+0.7*(n2.r-0.5))*smoothstep(0.30,0.60,fate.w)*0.85; alb*=1.0-0.82*soot; ro=mix(ro,0.88,soot*0.7); me*=1.0-0.55*soot; }
 #ifdef VAULT
   if(m==2&&aux>0.3&&uKb.x>0.002){ float ln=smoothstep(0.3,0.8,aux); emi+=mix(vec3(1.0,0.62,0.24),vec3(1.0,0.16,0.20),smoothstep(45.0,60.0,vW.y))*n_rib(vW.y,vW.z)*ln*3.4; }
@@ -95,24 +95,29 @@ void main(){
   if(aux>0.9&&m==2){ emi+=uColC*uKb.w*uClock.z*0.25; }
 #endif
 #ifdef FIG
-  if(uFig.x>0.001&&vW.y>1.75&&vW.y<3.81){ /* when the hall wakes the builders leave their places: first they glow, then the stone lets them go, from the feet up */ float e_=uFig.y*1.62-(vW.y-1.74)*0.26-n2.r*0.55-n3.r*0.2; if(e_>0.0) discard; float g_=pow(1.0-abs(dot(N,V)),1.6); emi+=vec3(1.0,0.60,0.22)*(uFig.x*(0.10+1.5*g_)+step(0.001,uFig.y)*exp(e_*26.0)*7.0); }
+  if(uFig.x>0.001&&vW.y>1.75&&vW.y<3.81){ /* when the hall wakes the builders leave their places: first they glow, then the stone lets them go, from the feet up */ float g_=pow(1.0-abs(dot(N,V)),2.2); vec3 rb=sd<4.6?vec3(0.34,0.040,0.030):(sd<9.2?vec3(0.045,0.075,0.235):vec3(0.50,0.30,0.075)); float hem=smoothstep(0.06,0.0,abs(fract(vW.y*1.7+0.12*sin(u.x*7.0))-0.5)-0.03); alb=mix(alb,mix(rb*(0.55+0.9*n3.r),vec3(0.95,0.62,0.24),hem*0.7)*(1.0-0.7*smoothstep(0.1,0.8,cav)),uFig.x*0.80*smoothstep(3.55,3.35,vW.y)); me=hem*0.6*uFig.x; emi+=vec3(1.0,0.60,0.26)*uFig.x*g_*0.10; }
 #endif
   vec3 Ng=N; if(!low&&det>0.01) N=n_bump(N,vW,h,det); if(dot(N,V)<0.02) N=normalize(N+V*(0.04-dot(N,V)));
   vec3 E,D; float vis; n_lm(vL,vW,E,D,vis); 
 #ifdef PETAL
   E*=1.0-0.8*vS.y; vis*=1.0-vS.y;
 #endif
+  /* the star, seen through the window from here. Where it arrives the stone is alive; everywhere else dust lies on it: thick on what looks up, in streaks on what stands, hardly at all under the vault */
+  if(uKey.w>0.5&&abs(vW.x)>14.9&&vW.y<23.0&&vW.z>N_ZX0) vis=n_arcade(vW); vec3 sT=vec3(0.0); if(vis>0.004&&uKey.x>0.001){ sT=n_star(vW,0.02+0.02*uKb.w); if(uKb.w>0.01) sT=mix(sT,sT*1.9+n_wash(vW)*0.16,uKb.w); sT*=vis; if(sT.r+sT.g+sT.b>0.0005&&!low){ float cs=n_cast(vW+Ng*0.02); sT*=cs; vis*=cs; } }
+  float eL, lf=n_life(vW,vis,px,eL), dead=(1.0-lf)*(1.0-max(m==7?0.82:0.0,0.80*smoothstep(27.0,45.0,vW.y)));
+  if(dead>0.003&&m!=6){ float run=texture(tNoise2,vec2(u.x*0.43+sd,u.y*0.021+sd)).r, lay=smoothstep(0.20,0.75,up+0.35*cav+(n2.r-0.5)*0.5), v=mix(0.085+0.190*smoothstep(0.30,0.72,run*0.75+n1.g*0.25),0.40,lay)*(0.72+0.56*n3.r); v*=(m==0||m==8)?clamp(l_luma(alb)*7.5,0.40,1.25):1.0; v*=1.0-0.55*cav*(1.0-lay); float cv=dead*mix(0.86,0.98,lay); alb=mix(alb,n_ash(v),cv); me*=1.0-cv; ro=mix(ro,0.94,cv); { float gp=1.0+dead*(n_pale()-1.0); gp/=1.0+dead*l_luma(E)*gp*0.42; E*=gp; D*=gp; } }
   float lE=l_luma(E)+1e-6; vec3 dv=D/lE; float conc=length(dv); vec3 dn=dv/max(conc,1e-3); conc=min(conc,0.97); E*=mix(1.0,(max(dot(N,dn),0.0)+0.22)/(max(dot(Ng,dn),0.0)+0.22),conc);
-  E=n_gild(E,me);
+  E=n_gild(E,me); if(m==7) E=mix(E,l_luma(E)*vec3(0.50,0.72,1.75),0.72*uKa.x); /* the painted sky stays blue */
   float nv=max(dot(N,V),0.02); vec3 F0=mix(vec3(0.045),alb,me); vec3 R=reflect(-V,N); vec3 Fe=l_envBRDF(F0,ro,nv); float occ=1.0-0.75*cav; float a=max(ro*ro,0.003);
   vec3 base=E/L_PI*((1.0-conc)*(0.55+0.45*R.y)+conc*pow(max(dot(R,dn),0.0),mix(16.0,2.0,ro))*mix(6.0,1.8,ro));
   if(me>0.3||m==1) base*=mix(1.0,n_studio(R,ro,vW.z*0.11),m==1?0.85:me)*(m==1?0.62:1.0);
   vec3 rf=n_refl(vW+Ng*0.05,R,ro)*occ; vec3 dif=alb*(1.0-me)*E/L_PI; vec3 amb=dif+Fe*(base+rf); vec3 col=amb;
-  { /* the star, seen through the window from here */ if(uKey.w>0.5&&abs(vW.x)>14.9&&vW.y<23.0&&vW.z>N_ZX0) vis=n_arcade(vW); if(vis>0.004&&uKey.x>0.001){ vec3 s=n_star(vW,0.02+0.02*uKb.w); if(uKb.w>0.01) s=mix(s,s*1.9+n_wash(vW)*0.16,uKb.w); s*=vis; if(s.r+s.g+s.b>0.0005){ if(!low) s*=n_cast(vW+Ng*0.02); vec3 L=normalize(uStar.xyz-vW); float nl=max(dot(N,L),0.0)*smoothstep(-0.02,mix(0.06,0.012,uKb.w),dot(Ng,L)); /* the shaft fills the nave from pier to pier and runs along them: the rim of the window climbs every column as a band of glass */ vec3 a_=alb*(1.0-me)/L_PI*mix(n_rake(nl),1.25*nl/(nl+0.030),uKb.w)*s+l_brdf(N,V,L,alb*me,max(ro,0.20+0.08*uKb.w),me)*s*mix(1.0,mix(0.16,0.8,me),uKb.w); col+=a_/(1.0+l_max3(a_)*mix(0.95,1.0,uKb.w)); /* a soft shoulder: stone never burns, in no colour */ } } }
+  { vec3 s=sT; { if(s.r+s.g+s.b>0.0005){ vec3 L=normalize(uStar.xyz-vW); float nl=max(dot(N,L),0.0)*smoothstep(-0.02,mix(0.06,0.012,uKb.w),dot(Ng,L)); /* the shaft fills the nave from pier to pier and runs along them: the rim of the window climbs every column as a band of glass */ vec3 a_=alb*(1.0-me)/L_PI*mix(n_rake(nl),1.25*nl/(nl+0.030),uKb.w)*s+l_brdf(N,V,L,alb*me,max(ro,0.20+0.08*uKb.w),me)*s*mix(1.0,mix(0.16,0.8,me),uKb.w); col+=a_/(1.0+l_max3(a_)*mix(0.95,1.0,uKb.w)); /* a soft shoulder: stone never burns, in no colour */ } } }
   { vec3 l=uPlayer+vec3(0.0,1.1,0.0)-vW; float r2=dot(l,l); float w=clamp(1.0-r2/(uRiderLight.w*uRiderLight.w),0.0,1.0); if(w>0.0) col+=l_brdf(N,V,l/sqrt(r2+1e-4),alb,max(ro,0.14),me)*uRiderLight.rgb*(w*w/(r2+0.6))*3.0; }
+  if(uKb.w>0.01&&!low&&m!=7) col+=(alb*(1.0-me)*1.9+Fe*0.5)*n_side(vW,N)*uKb.w*occ*lf;
   if(uPool.w>0.01){ /* the lit floor shines up under the fallen slabs: that is what sets them on the ground */ float rub=step(vW.y,4.6)*step(abs(vW.x),10.7); col+=(alb*(1.0-me)/L_PI+Fe*0.10)*n_glow(vW,N)*mix(2.6*occ,1.0-0.35*cav,rub)*(1.0+(1.6-1.2*clamp(N.y,0.0,1.0))*rub); }
   float pl=l_pulse(vW,34.0,1.3); if(pl>0.002) col+=(alb+Fe*0.6)*vec3(1.0,0.62,0.26)*pl*1.4;
-  col+=emi; lucyOut(col,clamp(l_luma(amb)/max(l_luma(col),1e-5),0.0,1.0),N,alb,ro,me);
+  col=mix(col,n_grey(col),dead); col+=emi+n_burn(vW,eL)*step(0.3,abs(dead-0.5)+0.5); lucyOut(col,clamp(l_luma(amb)/max(l_luma(col),1e-5),0.0,1.0),N,alb,ro,me);
 }`;
 
 interface Batch { mesh: THREE.Mesh; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; n: number }
