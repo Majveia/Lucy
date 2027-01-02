@@ -20,17 +20,17 @@ Read this first when picking the work up on a fresh machine. Vision and rules: `
 | engine, travel, other visitors | – | done |
 | narration (33 lines) | – | done |
 | The Deep | deep | round 6 on the page (critics/deep-6.md, 6.7); round 7 landing since 1 January 23:03: the whale as the only cold light in the universe, a ceiling of stars over the first flight |
-| First Night, intro, story, epilogue | night-story | round 7 (ONE CIRCLE) on the page; as a whole film preferred blind 7.3 to 6.3, single frames 4 of 8, 6.8 (critics/film-7.md); round 8 to start: her fingertips reach the rim only once, at 58 s; 24 s off-axis; 38 s she turns upright; the night wide at 7 s |
+| First Night, intro, story, epilogue | night-story | round 7 (ONE CIRCLE) on the page; as a whole film preferred blind 7.3 to 6.3 (critics/film-7.md); round 8 running since 2 January 00:06 (docs/orders/film-8.md): THE PLAYER SINGS THE EIGHTH NOTE in the epilogue, her fingertips reach the rim once |
 | rider | rider | round 7 (hand axe of obsidian, torn mantle) on the page; 2 of 5, 5.2 (critics/rider-7.md); round 8 running since 1 January 23:00: one calligraphic S, deep folds, one gold border |
-| score and sound | audio | round 2 (everything out of one held note) on the page; preferred blind from drawings, 6.4 (critics/audio-2.md); round 3 running since 1 January 23:00: one theme of eight notes whose last note is missing until the Eye |
+| score and sound | audio | round 2 on the page; round 3 landed (6ba6691): ONE THEME OF EIGHT NOTES, the last one missing until the Eye; preferred blind from drawings, 7.1 (critics/audio-3.md). Next: the player sings the eighth note in the epilogue (docs/orders/film-8.md, running), then climax 8 dB clearer on the tune, awakenings more different, human timing |
 | controls, camera, interface | flow-ui | round 5 (one living astrolabe) on the page; 7 of 8, 7.0 (critics/ui-5.md); round 6 to start: one instrument that unfolds, sunlight-proof lines, names |
 | render pipeline | pipeline | steadier ambient light, better reflections and contact shadows merged; to raise: invalid-number guards in composite and history, sharpness, lens, critic |
-| The Nave | nave | round 6 on the page; 2 of 3, 7.1 (critics/nave-6.md; `dance` lost against round 5); notes file is still round 4; round 7 to start: the light changes what it touches, one near figure half lit, half ash |
+| The Nave | nave | round 6 on the page; 2 of 3, 7.1 (critics/nave-6.md); round 7 running since 1 January 23:52: ash, and the light changes what it touches |
 | The Mirror Sea | sea | round 6 (a true mirror) on the page; 4 of 4, 7.0 (critics/sea-6.md); round 7 to start: a surface that remembers, the reflection whose eye stays open |
 | The Garden | garden | round 5 (the tree lights the world) on the page; 3 of 4, 7.1 (critics/garden-5.md); round 6 to start: the doorway as the single sacred light in every view |
 | The Dust | dunes | round 4 on the page (critics/dunes-4.md, 6.9); round 5 landing since 1 January 23:03: the walker eclipses the sun |
 | Inside the Eye | eye | round 6 (the people are the light) on the page; 6 of 8, 7.0 (critics/eye-6.md); round 7 to start: the people as the ONLY light, a wave of recognition |
-| paths of light, song | threads | round 4 on the page; round 5 landing since 1 January 23:03: cymatics, the path as his song written ahead of him |
+| paths of light, song | threads | round 5 landed 2 January 00:05 (e0ffe49): standing waves of his song in every world, a gold thread with one-stroke notes; to judge with the finished rider 8 (docs/orders and critics/threads-2.md) |
 | doors, tunnel | threads | round 4 on the page; 6 of 6, doors 7.6, tunnel 6.8 (critics/threads-2.md); notes file docs/notes/doors.md missing; to do: the dark side bars near the exit, wood-grain moire of the sand, fringes on open doors |
 
 ## After the waves
