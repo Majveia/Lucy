@@ -76,7 +76,7 @@ const GROUND_V = /* glsl */ `${T_GLSL}${GLSL}
     vW=w; vA=vec4(g1,iInf.x); vB=vec4(g2,iInf.y); vT=vec4(ta,tb); vN=vec4(f1.zw,f2.zw); vIa=s1; vIb=s2; vNt=iNote; vLv=vec4(l1,l2,w_ahead(iInf.z,iInf.x),w_ahead(iInf.z,iInf.y)); gl_Position=uViewProjJ*vec4(w,1.0);
     if(iNote.z>0.5){ float ds=max(iInf.y-iInf.x,1e-3), sm=0.5*(iInf.x+iInf.y), k=clamp(floor((sm-iNote.x)/iNote.y+0.5),0.0,iNote.z-1.0), sk=iNote.x+k*iNote.y; if(abs(sk-sm)<6.5*uU+ds){ float fi=iSeg.y+(sk-iInf.x)/ds, i0=floor(fi+1e-3), e0,e1; vec3 c0,c1; vec4 h0,h1,j0,j1; w_get(i0,c0,e0,h0,j0); w_get(i0+1.0,c1,e1,h1,j1); vCt=vec4(mix(c0.xz,c1.xz,fi-i0),w_nz(c1.xz-c0.xz,vec2(0.0,1.0))); float st=w_note(iNote.w+k); vNk=vec4(k,1.0,st<-50.0?1e3:st<0.0?-1.0:max(uTime-st,0.0),w_ahead(iInf.z,sk)); } }
     #ifdef FLAT
-      /* it stays in its place and only its depth leans towards the lens */ vec3 tc=uCam-w; float ld=length(tc); vec4 q=uViewProjJ*vec4(w+tc/ld*min(0.45*uU+0.014*ld,0.5*ld),1.0); if(gl_Position.w>0.05&&q.w>0.01) gl_Position.z=q.z/q.w*gl_Position.w;
+      /* it stays in its place and only its depth leans towards the lens */ vec3 tc=uCam-w; float ld=length(tc); vec4 q=uViewProjJ*vec4(w+tc/ld*min(0.45*uU+0.014*ld+0.030*max(ld-90.0,0.0),0.5*ld),1.0); if(gl_Position.w>0.05&&q.w>0.01) gl_Position.z=q.z/q.w*gl_Position.w;
     #endif
   }`;
 
@@ -96,7 +96,7 @@ const ground = (matter: string, water: string) => /* glsl */ `${T_GLSL}${GLSL}${
     vec2 vh=V.xz/max(length(V.xz),1e-3); float nv=max(abs(dot(q.G,V)),0.03), cx=dot(q.X,vh), c2=cx*cx; q.fw=q.px*sqrt(1.0-c2+c2/(nv*nv)); q.fs=q.px*sqrt(c2+(1.0-c2)/(nv*nv));
     q.P=P;
     #ifdef FLAT
-      /* the sheet is not in the buffers: how bright it is here the last picture knows, beside the line */ vec2 su=gl_FragCoord.xy/uRes, se=9.0/uRes; float sl=min(min(l_luma(textureLod(tPrev,su+vec2(se.x,0.0),0.0).rgb),l_luma(textureLod(tPrev,su-vec2(se.x,0.0),0.0).rgb)),min(l_luma(textureLod(tPrev,su+vec2(0.0,se.y),0.0).rgb),l_luma(textureLod(tPrev,su-vec2(0.0,se.y),0.0).rgb))); q.N=q.G; q.alb=vec3(0.30); q.lit3=vec3(clamp(sl*1.5,0.45,2.2));
+      q.N=q.G; q.alb=vec3(0.30); q.lit3=vec3(0.35);
     #else
       q.N=l_octDec(texelFetch(tNrm,ip,0).xy); q.alb=texelFetch(tAlb,ip,0).rgb; q.alb*=q.alb; q.lit3=min(texelFetch(tLit,ip,0).rgb,vec3(60.0));
     #endif
@@ -106,11 +106,17 @@ const ground = (matter: string, water: string) => /* glsl */ `${T_GLSL}${GLSL}${
     #endif
     q.on=I.y; q.hot=I.z; q.wid=clamp(I.w,0.15,1.5); q.live=mix(vLv.x,vLv.y,t);
     float tg=abs(q.d)*1.5+3.0*uU*l_n2(vec2(q.s*0.05,q.d*0.21)/uU,0.0).r; q.run=I.x-tg; float ig=smoothstep(0.0,3.5*uU,q.run)*q.on*smoothstep(reach,reach*0.70,abs(q.d)); if(ig<0.002) discard;
-    /* the thread: six centimetres of light that begin at the nose of his board and run forward; a slow swell goes ahead along it. Behind him there is none */ float ah=mix(vLv.z,vLv.w,t)/uU, hw=0.038*uU, pw=max(q.fw,1e-4), h2=max(hw,0.90*clamp(uRes.y/720.0,0.6,2.4)*pw); q.fil=smoothstep(h2+0.55*pw,max(h2-0.55*pw,0.0),abs(q.d+bend.x*q.X.x+bend.y*q.X.y))*mix(1.0,hw/h2,0.18); q.go=smoothstep(1.0,2.6,ah)*q.live; q.fil*=q.go; float sw=fract(q.s/(46.0*uU)-uTime*0.42*uDir); q.pulse=0.62+0.70*exp(-l_sq((sw-0.5)*7.0)); q.bs=clamp(l_luma(q.lit3)*2.4,0.62,6.0);
-    /* the note: still to come it waits quietly; crossed, its ground is alight, and sinks within some seconds to a quarter, and stays */ q.C=vCt.xy; q.num=vNk.x+vNt.w; { float dn=distance(uCam,vec3(vCt.x,C.y,vCt.y)), dr=max(distance(uCam,uPlayer),2.0*uU); q.near=mix(0.20,1.0,smoothstep(4.5,9.0,dn/uU)); q.size=clamp(1.05*dn/dr,0.25,1.0)/max(0.85*uU,1.0); /* a sign is as wide as he is tall, also where the metres are larger */ } q.sd=9.0; q.m=vec2(99.0); q.age=-1.0; q.lit=q.burst=q.str=q.grace=0.0; q.keep=1.0; if(vNk.y>0.5){ vec2 e=P.xz-vCt.xy+bend; q.m=vec2(dot(e,vec2(-vCt.w,vCt.z)),dot(e,vCt.zw))/uU; { vec2 m1=q.m/(1.02*q.size); q.sd=abs(m1.x)<1.5&&abs(m1.y)<2.6?g_sign(vec2(m1.x,m1.y/2.15),q.num)*1.02*q.size:9.0; } /* where notes stand closer than a sign is long, every second one is a grace note: a dot, and its ground stays as it is */ if(vNt.y<5.4*uU&&mod(vNk.x,2.0)>0.5){ q.grace=1.0; q.sd=length(vec2(q.m.x,q.m.y/1.7))-0.085*q.size; }
-      q.age=vNk.z; if(q.age>=0.0){ q.lit=smoothstep(0.0,0.9,q.age+0.02); q.burst=exp(-q.age*1.5)*smoothstep(-0.02,0.08,q.age); q.keep=0.25+0.75*exp(-max(q.age-0.8,0.0)*0.26); } else q.keep=smoothstep(-7.0,-1.0,vNk.w/uU); if(q.grace>0.5) q.lit*=0.0; } float fd=clamp(fwidth(q.sd),1e-4,0.5); if(q.sd<1.0) q.str=smoothstep(0.6*fd,-0.6*fd,q.sd)*smoothstep(0.9,0.2,fd);
+    /* the thread: six centimetres of light that begin at the nose of his board and run forward; a slow swell goes ahead along it. Behind him there is none */ float ah=mix(vLv.z,vLv.w,t)/uU, hw=0.038*max(1.0,0.5*uU), pw=max(q.fw,1e-4), h2=max(hw,max(0.80,0.90*uRes.y/720.0)*pw); q.fil=smoothstep(h2+0.55*pw,max(h2-0.55*pw,0.0),abs(q.d+bend.x*q.X.x+bend.y*q.X.y)); q.go=smoothstep(1.0,2.6,ah*uU)*q.live; q.fil*=q.go; float sw=fract(q.s/(46.0*uU)-uTime*0.42*uDir); q.pulse=0.62+0.70*exp(-l_sq((sw-0.5)*7.0)); { /* how bright the finished picture is beside the line: light here is always so many stops above it, in every world and at every hour */ vec2 su=gl_FragCoord.xy/uRes, se=max(9.0,uRes.y/80.0)/uRes; float l1=l_luma(textureLod(tPrev,su+vec2(se.x,0.0),0.0).rgb), l2=l_luma(textureLod(tPrev,su-vec2(se.x,0.0),0.0).rgb), l3=l_luma(textureLod(tPrev,su+vec2(0.0,se.y),0.0).rgb), l4=l_luma(textureLod(tPrev,su-vec2(0.0,se.y),0.0).rgb); q.bs=clamp(0.25*(l1+l2+l3+l4)*2.4,
+      #ifdef FLAT
+        0.48
+      #else
+        0.26
+      #endif
+      ,5.0); }
+    /* the note: still to come it waits quietly; crossed, its ground is alight, and sinks within some seconds to a quarter, and stays */ q.C=vCt.xy; q.num=vNk.x+vNt.w; { float dn=distance(uCam,vec3(vCt.x,C.y,vCt.y)), dr=max(distance(uCam,uPlayer),2.0*uU); q.near=mix(0.20,1.0,smoothstep(4.5,9.0,dn/uU)); q.size=clamp(1.05*dn/dr,0.25,1.0)/max(0.85*uU,1.0); /* a sign is as wide as he is tall, also where the metres are larger */ } q.sd=9.0; q.m=vec2(99.0); q.age=-1.0; q.lit=q.lit0=q.burst=q.str=q.grace=0.0; q.keep=1.0; if(vNk.y>0.5){ vec2 e=P.xz-vCt.xy+bend; q.m=vec2(dot(e,vec2(-vCt.w,vCt.z)),dot(e,vCt.zw))/uU; { vec2 m1=q.m/(1.02*q.size); q.sd=abs(m1.x)<1.5&&abs(m1.y)<2.6?g_sign(vec2(m1.x,m1.y/2.15),q.num)*1.02*q.size:9.0; } /* where notes stand closer than a sign is long, every second one is a grace note: a dot, and its ground stays as it is */ if(vNt.y<5.4*uU&&mod(vNk.x,2.0)>0.5){ q.grace=1.0; q.sd=length(vec2(q.m.x,q.m.y/1.7))-0.085*q.size; }
+      q.age=vNk.z; if(q.age>=0.0){ /* at thirty metres a second what he has crossed is behind the lens a fifth of a second later: it ignites at once */ q.lit=smoothstep(0.0,0.42,q.age+0.04); q.burst=exp(-q.age*1.5)*smoothstep(-0.02,0.08,q.age); q.keep=0.25+0.75*exp(-max(q.age-0.8,0.0)*0.26); } else { float an=vNk.w/uU; q.keep=smoothstep(-7.0,-1.0,an)*(0.75+0.75*smoothstep(46.0,20.0,an)); } q.lit0=q.age<0.0?0.0:smoothstep(0.0,0.26,q.age+0.05); if(q.grace>0.5) q.lit*=0.0; } float fd=clamp(fwidth(q.sd),1e-4,0.5); if(q.sd<1.0) q.str=smoothstep(0.6*fd,-0.6*fd,q.sd)*smoothstep(0.9,0.2,fd);
     #ifdef FLAT
-      /* nothing in the depth hides the strip behind a swell of the ring: what is seen along its skin or from behind is not seen */ ig*=smoothstep(0.03,0.12,dot(q.G,V));
+      /* nothing in the depth hides the strip behind a swell of the ring: what is seen along its skin or from behind is not seen */ ig*=smoothstep(0.03,0.10,dot(q.G,V));
     #endif
     vec4 o=matter(q); gl_FragColor=vec4(max(o.rgb,0.0)*ig,clamp(o.a*ig,0.0,1.0)); }`;
 
@@ -132,7 +138,7 @@ const AIR_V = /* glsl */ `${T_GLSL}${BESIDE}${GLSL}
     vec4 q=uViewProjJ*vec4(p,1.0); if(q.w<0.3) return; float dist=distance(p,uCam); if(v<=0.0){ /* never thinner than a hair */ float pw=w*t_ppm(q.w); if(pw<0.9){ vec4 q2=uViewProjJ*vec4(g+up*0.05*uU,1.0); vec4 q3=uViewProjJ*vec4(g+up*0.05*uU+T,1.0); q=t_push(q2,q3,u*0.9); } }
     float me=smoothstep(1.2,4.5,dist); vC=vec4(uTone,beside(q,10.0)); vK=vec4(u,v,s,air);
     #ifdef LAND
-      /* it begins at the nose of his board; behind him there is none */ float ah=w_ahead(iInf.z,s)/uU, lv=B?l2:l1; vK.w=lv*smoothstep(1.0,2.6,ah);
+      /* it begins at the nose of his board; behind him there is none */ float ah=w_ahead(iInf.z,s)/uU, lv=B?l2:l1; vK.w=lv*smoothstep(1.0,2.6,ah*uU)*mix(1.0,0.22,smoothstep(90.0,300.0,dist/uU)); /* far across the meadow it is a hair */
     #endif
     vI=vec3(I.x,I.y*smoothstep(0.05*uU,
     #ifdef LIFT
@@ -144,7 +150,7 @@ const AIR_V = /* glsl */ `${T_GLSL}${BESIDE}${GLSL}
 const AIR_F = /* glsl */ `${T_GLSL}${BESIDE}${GLSL} varying vec4 vC,vK; varying vec3 vI; flat varying vec4 vNt;
   void main(){ float u=vK.x, v=vK.y, s=vK.z/uU, ig=smoothstep(0.0,5.0,vI.x/uU-1.5*abs(u))*vI.y; if(ig<0.003) discard;
     #ifdef LAND
-      float sw=fract(s/46.0-uTime*0.42*uDir), y=exp(-u*u*2.2)*(0.62+0.85*exp(-l_sq((sw-0.5)*7.0))); if(vNt.z>0.5){ float k=clamp(floor((vK.z-vNt.x)/vNt.y+0.5),0.0,vNt.z-1.0), e=(vK.z-vNt.x-k*vNt.y)/uU, nt=w_note(vNt.w+k); y*=1.0+1.4*exp(-e*e*2.5); } y*=vK.w; vec4 o1=leaf(vec3(1.0,0.76,0.39)*1.05,y*ig,vC.a); gl_FragColor=vec4(o1.rgb,o1.a*0.8); return;
+      float sw=fract(s/46.0-uTime*0.42*uDir), y=exp(-u*u*2.2)*(0.62+0.85*exp(-l_sq((sw-0.5)*7.0))); if(vNt.z>0.5){ float k=clamp(floor((vK.z-vNt.x)/vNt.y+0.5),0.0,vNt.z-1.0), e=(vK.z-vNt.x-k*vNt.y)/uU, nt=w_note(vNt.w+k); y*=1.0+1.4*exp(-e*e*2.5); } y*=vK.w; vec4 o1=leaf(vec3(1.0,0.74,0.36)*1.5,y*ig,vC.a); gl_FragColor=vec4(o1.rgb,o1.a*0.8); return;
     #endif
     float fu=max(fwidth(u),1e-3); vec3 W=mix(vC.rgb,vec3(1.0,0.93,0.82),0.55); vec4 a=l_n2(vec2(s*0.017-uTime*0.10,u*0.33+0.21),0.0), b=l_n2(vec2(s*0.055-uTime*0.24,u*0.9),0.0); float x;
     if(v<=0.0){ float lip=exp(-l_sq((abs(u)-0.93)/max(0.05,fu*0.8))), core=exp(-l_sq(u/max(0.20,fu))), st=pow(a.g,2.5)*1.6+pow(b.g,4.0)*1.4; x=(lip*0.50+core*1.25+st*(1.0-u*u)*1.0+0.012)*smoothstep(1.02,0.96,abs(u)); if(vNt.z>0.5){ float k=clamp(floor((vK.z-vNt.x)/vNt.y+0.5),0.0,vNt.z-1.0), q=(vK.z-vNt.x-k*vNt.y)/uU, nt=w_note(vNt.w+k); float r=length(vec2(q,u*uCore)), age=nt<0.0?0.0:uTime-nt; if(nt>-50.0&&age<1.0){ float R=0.42*(1.0+2.0*(1.0-exp(-age*3.0))); x+=(exp(-l_sq((r-R)/max(0.03,fwidth(r))))*2.4+exp(-r*r*22.0)*2.2)*(nt<0.0?1.0:exp(-age*3.5)*2.5); } } }

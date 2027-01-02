@@ -12,14 +12,18 @@ const V = (a: number[][]) => a.map(p => new THREE.Vector3(p[0], p[1], p[2]));
 export function course(r: Realm): Course[] {
   const P = r.paths as Course[]; if (!P.length) return P;
   if (r.id === 'nave') {
-    /* down the nave in one long swing, so that it lies beside him and not behind him, between the fallen vaults, up the steps to the heart. It never leaves the floor */
-    const main: Course = { ...P[0], points: V([[0, 0.6, -3], [-1.3, 0.6, -14], [-1.5, 0.6, -28], [1.2, 0.6, -42], [3.7, 0.6, -55], [2.2, 0.6, -66], [-2.0, 0.6, -77], [-3.0, 0.6, -92], [-0.2, 0.6, -110], [2.8, 0.6, -128], [3.0, 0.6, -144], [1.0, 0.6, -162], [0, 0.6, -176], [0, 0.9, -184], [0, 2.1, -193], [0, 3.0, -197]]), tail: 6 };
+    /* in the joint of the floor that lies in the axis (the slabs of nave/floor.ts are 1.5 m wide, x = 0 is a joint): straight towards the rose, between the fallen vaults, up the steps to the heart. It never leaves the floor */
+    const z: number[][] = []; for (let k = -3; k >= -178; k -= 5) z.push([0, 0.6, k]); const main: Course = { ...P[0], points: V([...z, [0, 0.9, -184], [0, 2.1, -193], [0, 3.0, -197]]), tail: 6 };
     return [main, ...P.slice(1)];
   }
   if (r.id === 'deep') {
     /* the road to the Eye begins under his feet: one groove from the place where he wakes to where the world has laid its own */
     const road = P[P.length - 1], a = r.spawn.position, b = road.points[0], d = b.clone().sub(a), L = Math.hypot(d.x, d.z), f = new THREE.Vector3(d.x / L, 0, d.z / L), n = Math.round(L / 110), pts: THREE.Vector3[] = []; let y = a.y; for (let i = 0; i < n; i++) { const t = 18 + (i / n) * (L - 18), w = 9 * Math.sin(t * 0.0125) * Math.min(1, t / 160) + 14 * Math.sin(t * 0.0047 + 1) * Math.min(1, t / 700), p = new THREE.Vector3(a.x + f.x * t - f.z * w, y + 40, a.z + f.z * t + f.x * w), g = r.ground(p); y = g ? g.y : y; p.y = y + 1; pts.push(p); }
     return [...P.slice(0, -1), { ...road, points: [...pts, ...road.points], count: road.count + Math.round(L / 60) }];
+  }
+  if (r.id === 'dunes') {
+    /* along the crest nobody in the saddle sees where it leads: the sand falls away in front of him. So the way leaves the crest to the right, where the slope faces him, runs down into the valley of the caravans and comes back to the way of the world behind it */
+    const way = [[80, 346], [88, 318], [93, 301], [99, 290], [107, 283], [116, 277], [126, 269], [136, 258], [141, 243], [136, 226], [118, 211], [86, 203]].map(([x, z]) => { const p = new THREE.Vector3(x, 400, z), g = r.ground(p); return new THREE.Vector3(x, (g ? g.y : 30) + 0.8, z); }), k = P[0].points.findIndex(p => p.x < 58 && p.z < 216); if (k > 0) return [{ ...P[0], points: [...way, ...P[0].points.slice(k)] }, ...P.slice(1)];
   }
   /* elsewhere the first path begins a little way off: the light comes to meet him where he wakes */
   const a = r.spawn.position, b = P[0].points[0], c = P[0].points[1] ?? b, L = Math.hypot(b.x - a.x, b.z - a.z); if (L < 9 || L > 170 || r.id === 'between' || !r.ground(a)) return P;

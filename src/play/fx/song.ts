@@ -22,8 +22,8 @@ export const FIGURES: Partial<Record<RealmId, Figure>> = {
   dunes: { fold: 16, K: 1.95, r0: 3.0, A: 0.97, H: 0.36, w: 0.34, u: 1, def: 'SAND', tone: [1, 0.66, 0.30], grains: [2600, 0.009, 0.45] },
   deep: { fold: 7, K: 1.15, r0: 1.5, A: 1.0, H: 0.30, w: 0.34, u: 1.3, def: 'ICE', tone: [1, 0.80, 0.55], grains: [0, 0.014, 0.9] },
 };
-/** how far the petals of the meadow reach (m) */
-export const PETALS = ['24.0', '10.0', '4.2'];
+/** the rose in the meadow: how far a whorl reaches (m), half its number of petals, turned by half a petal or not */
+export const WHORLS = [[4.4, 2.5, 0], [9.5, 2.5, 1], [17, 5, 0], [27, 5, 1]]; const vec3 = (a: number[]) => `vec3(${a.map(x => x.toFixed(3)).join(',')})`;
 const OTHER: Figure = { fold: 12, K: 2.0, r0: 2.6, A: 0.95, H: 0.1, w: 0.4, u: 1, def: 'NONE', tone: [1, 0.72, 0.38], grains: [0, 0.01, 0.5] };
 const POW: Record<number, string> = { 5: 'vec2 b=c_m(e,e); return c_m(c_m(b,b),e);', 7: 'vec2 b=c_m(c_m(e,e),e); return c_m(c_m(b,b),e);', 8: 'vec2 b=c_m(e,e); b=c_m(b,b); return c_m(b,b);', 12: 'vec2 b=c_m(c_m(e,e),e); b=c_m(b,b); return c_m(b,b);', 16: 'vec2 b=c_m(e,e); b=c_m(b,b); b=c_m(b,b); return c_m(b,b);' };
 const f = (x: number) => x.toFixed(4);
@@ -46,8 +46,8 @@ float s_fig(vec2 p, float r, out vec2 g){ vec2 e=p/r, z=c_pow(vec2(dot(e,RO),e.y
 float s_since(int i, float r){ return (1.0-r/max(uAt[i].w,0.05))*uSt[i].w; }
 /* it leaps up, stands, sinks back */
 float s_env(float tau, float stand){ float a=smoothstep(0.0,0.14,tau), o=1.0+0.55*exp(-tau*4.0)*sin(min(tau,1.2)*15.0); return a*o*(1.0-smoothstep(stand,stand+3.0,tau)); }
-${F.def === 'GRASS' ? /* glsl */ `/* five petals in three generations, each turned by half a petal against the last. x = metres to the nearest rim, y = 1 inside a petal */
-vec2 s_petal(vec2 p, float r){ vec2 e=p/r; float a=atan(e.y*RO.x-e.x*RO.y,dot(e,RO)), rim=9.0, in1=0.0; for(int j=0;j<3;j++){ float R1=(j==0?${PETALS[0]}:j==1?${PETALS[1]}:${PETALS[2]})*UU, t=a*2.5+(j==1?1.5707963:0.0); t=abs(t-3.1415927*floor(t/3.1415927+0.5)); float x=min(r/R1,0.9995), c=pow(x,1.613), F=acos(c)-t, fr=1.613*c/(x*R1*sqrt(max(1.0-c*c,1e-4))), d=F/sqrt(fr*fr+l_sq(2.5/r)); if(r>R1) d=min(d,0.0)-(r-R1); rim=min(rim,abs(d)); in1=max(in1,smoothstep(0.0,0.55*UU,d)); } return vec2(rim,in1); }` : ''}
+${F.def === 'GRASS' ? /* glsl */ `/* a rose lying in the grass: whorls of 5, 5, 10 and 10 petals, each turned by half a petal, the inner ones on top of the outer ones. x = metres to the rim of the petal that lies on top, y = 1 inside it, z = 0 at its foot .. 1 at its tip */
+vec3 s_petal(vec2 p, float r){ vec2 e=p/r; float a=atan(e.y*RO.x-e.x*RO.y,dot(e,RO)), R0=0.0; for(int j=0;j<4;j++){ vec3 W=j==0?${vec3(WHORLS[0])}:j==1?${vec3(WHORLS[1])}:j==2?${vec3(WHORLS[2])}:${vec3(WHORLS[3])}; float R1=W.x*UU, t=a*W.y+W.z*1.5707963; t=abs(t-3.1415927*floor(t/3.1415927+0.5)); float x=min(r/R1,0.9995), c=pow(x,1.613), F=acos(c)-t, fr=1.613*c/(x*R1*sqrt(max(1.0-c*c,1e-4))), d=F>0.0?F/sqrt(fr*fr+l_sq(W.y/r)):F*r/W.y; if(r>R1) d=-length(vec2(r-R1,r*t/W.y)); if(d>-0.5*UU) return vec3(abs(d),smoothstep(0.0,0.5*UU,d),clamp((r-R0*0.75)/(R1-R0*0.75),0.0,1.0)); R0=R1; } return vec3(9.0,0.0,0.0); }` : ''}
 `;
 
 export class Song {
@@ -119,8 +119,8 @@ export class Song {
             float lum=l_luma(here)+l_luma(textureLod(tPic,uv+vec2(3.0,0.0)/uRes,0.0).rgb)+l_luma(textureLod(tPic,uv-vec2(3.0,0.0)/uRes,0.0).rgb)+l_luma(textureLod(tPic,uv+vec2(0.0,3.0)/uRes,0.0).rgb)+l_luma(textureLod(tPic,uv-vec2(0.0,3.0)/uRes,0.0).rgb), ring=max(smoothstep(0.02,0.16,lum),sheet?uRing:1.0); /* only where there is ring: from high above its picture tells, riding on it everything is ring, black ice too */
             k=min(k,1.15)*ring; float amt=0.07+1.18*D*mix(1.0,pile,smoothstep(0.2,0.9,D)), lit=clamp(1.0+1.1*(D-D2),0.35,1.9); float kk=min(k,1.0); vec3 c=here*mix(1.0,min(amt,1.25)*lit,kk); /* frost in heaps: it covers the black ice, warm where the disc strikes it */ float heap=clamp(D*(0.55+0.55*pile)-0.42,0.0,1.0); vec3 fro=vec3(1.0,0.53,0.18)*clamp(l_max3(uSunCol)*0.100,0.24,0.85)*lit*(0.25+0.50*pile*pile); c=mix(c,max(fro,c),heap*0.85*kk); c*=1.0+fr*ring*0.7; o=c; cover=1.0;
           #elif defined(GRASS)
-            vec2 pt=s_petal(p,r+1e-3); float tau=s_since(gI,r), k=min(s_env(tau,gS),1.15)*gFar*smoothstep(0.5,1.5,r), rim=exp(-l_sq(pt.x/(0.34+0.35*min(fs,1.2)))), in1=pt.y*(1.0-rim), fr=exp(-l_sq((r-R+0.9)/0.9))*gFar; float L=l_luma(here), E=clamp(l_max3(uSunCol)*0.045,0.045,0.26), bl=clamp(0.45+5.5*l_max3(alb),0.5,1.6)*(0.75+0.5*l_hash12(floor(P.xz*23.0)));
-            /* the blades lie down in the petals and mirror the evening; along the rim they show their pale undersides; between the petals the meadow stays as it is, a little darker */ vec3 al=alb/max(l_max3(alb),0.02); vec3 c=here*(1.0-0.22*k*(1.0-in1)*(1.0-rim)); c+=(al*0.55+0.45)*vec3(0.86,0.82,0.46)*(E*0.55+L*1.1)*bl*in1*k; float fl=smoothstep(0.26,0.40,l_max3(alb)); c=mix(c,here,fl); c=mix(c,mix(vec3(0.84,0.86,0.44),al,0.25)*(E*1.15+L*1.2)*bl,min(rim*k*0.80,0.85)*(1.0-fl)); c*=1.0+fr*1.3; c+=(al*0.6+0.4)*uTn*fr*E*0.5; o=c; cover=1.0;
+            vec3 pt=s_petal(p,r+1e-3); float tau=s_since(gI,r), k=min(s_env(tau,gS),1.15)*gFar*smoothstep(0.5,1.5,r), rim=exp(-l_sq(pt.x/(0.28+0.35*min(fs,1.2)))), in1=pt.y*(1.0-rim), fr=exp(-l_sq((r-R+0.9)/0.9))*gFar; float L=l_luma(here), E=clamp(l_max3(uSunCol)*0.045,0.045,0.26), bl=clamp(0.45+5.5*l_max3(alb),0.5,1.6)*(0.75+0.5*l_hash12(floor(P.xz*23.0)));
+            /* the blades lie down in the petals and mirror the evening, more towards the tip, and the foot of every petal lies in the shade of the one on top of it; along the rim they show their pale undersides; between the petals the meadow is dark */ float gr=mix(0.10,1.45,pt.z*pt.z*(3.0-2.0*pt.z)); vec3 al=alb/max(l_max3(alb),0.02); vec3 c=here*(1.0-k*(0.45*(1.0-in1)*(1.0-rim)+0.35*in1*(1.0-pt.z))); c+=(al*0.55+0.45)*vec3(0.88,0.82,0.42)*(E*0.62+L*1.1)*bl*gr*in1*k; float fl=smoothstep(0.26,0.40,l_max3(alb)); c=mix(c,here,fl); c=mix(c,mix(vec3(0.86,0.90,0.46),al,0.30)*(E*1.45+L*1.5)*bl,min(rim*k*0.88,0.90)*(1.0-fl)); c*=1.0+fr*1.3; c+=(al*0.6+0.4)*uTn*fr*E*0.5; o=c; cover=1.0;
           #else
             vec2 g; float top=HH*(1.12+1.0*exp(-l_sq((r-R+0.9*UU)/(2.2*UU))))*gFar, tA=min(top/asc,
             #if defined(SKIN)||defined(SEA)
