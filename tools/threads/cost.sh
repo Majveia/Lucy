@@ -1,0 +1,3 @@
+#!/bin/sh
+# what path and song cost in a 960x540 frame, ridden and while the wave runs: cost.sh world ...
+d=$(dirname "$0"); PRE="$(cat "$d/cost.js"); async function AFTER(i){ await COST(['ridden','wave'][i]); }" "$d/moments.sh" cost 960x540 1 "2.2,3.1" "w:0-9 pulse:2.3" "$@"

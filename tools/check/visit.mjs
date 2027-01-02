@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+/** A visitor's first minutes in a finished build: gate, film, both skips, free flight, surge. Waits for states, not for seconds, so it also works at one frame per second.
+ *  node tools/check/visit.mjs <base url> [out prefix] [WxH[t]]      (t = touch) */
+import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+const [,, url, out = 'shots/visit', size = '240x135'] = process.argv; const touch = size.endsWith('t'), [w, h] = size.replace('t', '').split('x').map(Number);
+const b = await chromium.launch({ args: ['--use-angle=gl-egl', '--use-gl=angle', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--mute-audio'], env: { ...process.env, LIBGL_ALWAYS_SOFTWARE: '1', GALLIUM_DRIVER: 'llvmpipe', EGL_PLATFORM: 'surfaceless', LP_NUM_THREADS: '4' } });
+const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch })).newPage(); p.setDefaultTimeout(600000); const t0 = Date.now(), s = () => ((Date.now() - t0) / 1000).toFixed(0) + 's'; let bad = 0; const seen = new Set();
+p.on('console', m => { const t = m.text(), k = t.slice(0, 160); if (!['error', 'warning'].includes(m.type()) || /GPU stall|Automatic fallback|AudioContext/i.test(t) || seen.has(k)) return; seen.add(k); if (m.type() === 'error') bad++; console.log(s(), `[${m.type()}]`, t.slice(0, 300)); }); p.on('pageerror', e => { bad++; console.log(s(), '[pageerror]', String(e.stack ?? e).slice(0, 500)); });
+const st = () => p.evaluate(() => { const x = window.__LUCY__?.ctx, f = x?.story?.film; return JSON.stringify({ realm: x?.realm?.id, film: f?.name ?? null, t: +(f?.t ?? -1).toFixed(1), playing: !!f?.playing, speed: +(x?.player?.speed ?? 0).toFixed(1) }); });
+const until = async (name, f, ms = 900000) => { const ok = await p.waitForFunction(f, null, { polling: 200, timeout: ms }).then(() => true).catch(() => false); if (!ok) bad++; console.log(s(), ok ? 'ok   ' : 'NEVER', name, await st()); };
+const shot = n => p.screenshot({ path: `${out}-${n}.png` }).catch(e => console.log(s(), 'no picture', n, String(e).slice(0, 80))); const tap = () => (touch ? p.touchscreen.tap(w / 2, h / 2) : p.mouse.click(w / 2, h / 2)); const twice = async () => { await tap(); await p.waitForTimeout(350); await tap(); };
+await p.goto(url, { waitUntil: 'load' }); await until('gate', () => !!window.__LUCY__?.ctx?.realm || !!document.getElementById('oops')); await p.waitForTimeout(1500); await shot('gate');
+await tap(); await until('the film runs', () => { const f = window.__LUCY__.ctx.story.film; return f?.playing && f.t > 1.2; }); await shot('film');
+await twice(); await until('first skip: the title', () => { const x = window.__LUCY__.ctx, f = x.story.film; return !f || f.t > 45; }); await shot('title');
+await twice(); await until('second skip: free flight', () => { const x = window.__LUCY__.ctx; return x.realm?.id === 'deep' && !x.story.film?.playing && !x.story.busy; }); await shot('free');
+if (!touch) { await p.evaluate(() => { const q = window.__LUCY__.ctx.player.pos; window.__from = [q.x, q.y, q.z]; }); await p.keyboard.down('w'); await until('W moves the rider', () => { const q = window.__LUCY__.ctx.player.pos, a = window.__from; return Math.hypot(q.x - a[0], q.y - a[1], q.z - a[2]) > 25; }); await p.keyboard.down('Shift'); await until('Shift surges', () => window.__LUCY__.ctx.player.surge > 0.6); await shot('surge'); }
+await b.close(); console.log(s(), bad ? `PROBLEMS ${bad}` : 'clean'); process.exit(bad ? 1 : 0);

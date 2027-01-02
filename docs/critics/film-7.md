@@ -1,0 +1,19 @@
+# The opening film, independent critic, round 7 (eight blind pairs: 7 and 17 s from round 6, 28, 38, 58 s from round 4, 49 s from round 3, 56 and 64 s from round 5, against round 7; 3, 24 and 34 s alone; 1280x720)
+Result of the blind test: the new version was preferred in 4 of 8 pairs (the older one: 7, 28, 38, 56).
+Scores: 3 s 6.1, 7 s 6.6, 17 s 7.5, 24 s 6.0, 28 s 6.7, 34 s 7.1, 38 s 5.8, 49 s 7.8, 56 s 7.0, 58 s 7.4, 64 s 7.2; average 6.8 (rounds 1, 3, 4, 5, 6: 4.0, 6.5, 7.0, 6.6, 6.6), lowest originality 5.7, WOWED: no.
+1. **38 s (older frame won against "an upside-down doll in a porthole"):** in the older one a stock crystal ball pasted over the shot. The drop has to touch the story: light from it on the lid, on lashes, on her cheek.
+2. **24 and 28 s, the eye:** lid rims smooth brown tubing, the waterline a white wire, lashes straight needles planted like a brush, the iris lace repeats radially: "a diagram of an eye". Waterline broken into wet glints at 30-60 %, lashes curved and clumped (40 % fewer on the lower lid), skin folds and pores, one soft curved reflection of the sky across cornea and iris, the iris asymmetric.
+3. **34 s / older 28 s, hand:** banded fingertips, a pale peg of a thumb.
+4. **56 s (older frame won: "the rays feel like weather; the hard halo is a lens preset"):** no drawn ring here; the light itself may end at that radius. Finger edges with a warm translucent rim of 1-2 px, her face half a stop up, no bright line between the finger roots.
+5. **64 s:** sun a flat cream lamp with speckle: limb 30 % darker, core just under clipping; hills in two layers with haze between; ripples at her feet.
+6. **7 s (older frame won: "a place with depth and a horizon; the new one is a keyhole vignette that throws away three quarters of the screen"):** the night must be wide; the figure is a bowling pin: a gap between arm and torso, knees bent, head lifted to the light, haze behind the head 30 % up.
+**Protect:** 49 s: one circle, one raised arm, one horizon, real black. The sepia and ivory of the whole film: "do not let anyone add teal".
+**The one bold move:** make it one unbroken circle, one centre (640,350), one radius (210), dissolving into each other without the circle ever moving, and cut every other sphere, ring and halo. "The audience would realise that the first point of light, her eye and the universe were the same shape all along." (This is what round 7 does; the critic saw three older frames between the new ones. See the comparison of the two films as a whole below.)
+
+## Both films as a whole, blind (ten frames each, round 6 as cut A, round 7 as cut B; another critic, a director and editor)
+**Better film: round 7**, 7.3 against 6.3 (idea 8, continuity 8, rhythm 6, story 7, climax 8, originality 7, chill 7). "It is about one thing, a circle. Each image hands its shape to the next, so I feel the thought *she looked up, and the looking became everything* without being told." Round 6: "a string of handsome set pieces".
+Where round 7 loses its audience:
+1. **24-34 s:** the same eye, the same size, dead centre, three times: a slideshow. At 24 s far closer and off-axis (the three-quarter view of round 6), then the cut to frontal at 28 s.
+2. **38 s:** the upside-down figure reads as a hanged doll or a snow globe. Under a second as a passage, or she turns upright as we pass through.
+3. **56 s:** the halo round the hand looks stuck on top. The black hole's own rim with the diameter and centre of 49 s, or none.
+**The one change that would make it unforgettable:** lock the circle through 17, 24, 34, 49, 58 and 64 s, and put her raised FINGERTIPS ON ITS RIM ONLY ONCE, at 58 s, on the title. Until then her hand falls short. "That turns a motif into a reach that takes millions of years to land, and the player's flight at 64 starts from the touch."

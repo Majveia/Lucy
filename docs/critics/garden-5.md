@@ -1,0 +1,11 @@
+# The Garden, independent critic, round 5 (four blind pairs, round 4 against round 5: play, tree, pool, awakened; 1280x720; stopped by the weekly limit before landing)
+Result of the blind test: the new version was preferred in 3 of 4 pairs (the older one: awakened).
+Scores of the preferred images: play 6.9, tree 7.6 ("nearly a shipped frame"), pool 6.9, awakened 6.9; average 7.1 (rounds 1-4: 6.0, 6.7, 6.6, 7.0), lowest material truth and craft 6.0, WOWED: no.
+1. **play, flowers (x 480-1010, y 550-720):** identical flat eight-point stars on wire stems. Three bloom shapes with cupped, overlapping petals, sizes 0.4 to 1, tilted up to 40 degrees; 60 % less emission, kept in the hearts, petal tips to amber #B8741A. (paths builder)
+2. **pool, root wall (y 260-470):** an extruded embankment with corduroy stripes. 5-7 separate roots of unequal thickness with gaps, no regular knobs, bark scale varying threefold, dark ground contacts.
+3. **awakened (older frame), ground (y 470-630):** outlines on a void; raised relief, veins at two finer scales, a falloff from the trunk (100 % to 20 %), 5-8 % of the light on the grass between. The new frame "crops the geometry, and its striped ground shouts over the tree".
+4. **play, rider (x 550-690, y 420-580):** a 2-3 px warm rim on the sun's side, a board with a surface and a contact glow, the orbs halved; at night 1.6 times larger with a lit halo.
+5. **tree, distance (x 150-500, y 345-500):** ruins like textured boxes, the beast a paper shape, the fog a ruled band. Chipped tops, ledges, one collapsed diagonal; rim and ground shadow for the beast; the fog's edge billowing by 20-40 px.
+6. **tree, stream (y 540-700):** a grey ribbon. Sunk below the grass, ragged banks, overhanging blades, width varying by 30 %, sky blue and gold in it.
+**Protect:** tree: doorway, shaft of light and S-path under the dark crown. awakened: the radial geometry against real black with gold as the only voice (the whole mandala in the frame).
+**The one bold move:** the doorway is the SINGLE SACRED LIGHT in all four views: meadow and sky a full stop darker, one hard, long shaft through visible air over rider, water and grass, every shadow radiating from it. At night the mandala ignites out of that same door, travelling from root to petal to sky. "I want one light that the whole world obeys."
